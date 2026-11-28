@@ -36034,3 +36034,28 @@ is not needed, and later reads skip it.
 * test(encryption): use rstest cases for the AGS1 header test
 
 Drops the test that pinned which ranges the reader fetches.",59731e8e8559d4a17e850d983dde629400ed90e6,3700,false,,1,99,6,crates
+apache/iceberg-rust,fe8a8886c699106d1c2603c095ee3cef02d56e53,fe8a888,ump45nose,52391318+ump45nose@users.noreply.github.com,2026-11-28T20:25:46Z,GitHub,noreply@github.com,2026-11-28T20:25:46Z,fix(scan): promote date column bounds to timestamp (#3522),"* fix(scan): promote date column bounds to timestamp
+
+Date columns promoted to timestamp or timestamp_ns keep day-count
+lower/upper bounds in older manifests. Convert those bounds to midnight
+of each day (including 4-byte date payloads under a timestamp schema) so
+bound pruning keeps working across the promotion. Dates that overflow
+the target range return DataInvalid.
+
+Partition date→timestamp is not promoted: the spec rules that out for
+identity transforms.
+
+Closes #3503
+
+* refactor: move date-to-timestamp conversion into temporal.rs
+
+Address review: the day-count conversion helpers now live next to the
+other date conversions in spec/values/temporal.rs, PrimitiveLiteral::promote_to
+documents that it does not cover date -> timestamp (use Datum::promote_to),
+and the column-stats bound promotion in scan/task.rs handles the new
+Result return of Datum::promote_to.",28970e0f27e0af2e937f7ef2114a77f85f55a8a8,3522,false,,7,398,23,crates
+apache/iceberg-rust,3cef7b693e53a3f8c31c9ee1172de298546a8969,3cef7b6,Xander,zander181@googlemail.com,2026-11-28T20:29:03Z,GitHub,noreply@github.com,2026-11-28T20:29:03Z,deps: upgrade aes-gcm to 0.11 (#3781),"aes 0.8 and polyval 0.6 only use the ARMv8 AES and PMULL instructions
+when built with --cfg aes_armv8 and --cfg polyval_armv8, which a library
+cannot set for its users, so encryption fell back to software on
+aarch64. aes-gcm 0.11 pulls in aes 0.9 and polyval 0.7, which detect the
+instructions at runtime.",fe8a8886c699106d1c2603c095ee3cef02d56e53,3781,false,,4,53,67,Cargo.lock; Cargo.toml; crates
