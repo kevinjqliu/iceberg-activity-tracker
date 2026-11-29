@@ -9981,3 +9981,20 @@ configuration to the custom catalog.
 
 test_missing_uri patched the configuration with a MagicMock rather than a
 Config, so it now patches an empty Config again.",0b8b26a8992fd04a0372875795347a1cf4a24ee7,4301,false,,3,17,4,pyiceberg; tests
+apache/iceberg-python,67447eb31be8b2ed7944e4cc5d418fd7db0d9fa5,67447eb,Noritaka Sekiyama,noritaka.sekiyama@databricks.com,2026-11-29T16:07:59Z,GitHub,noreply@github.com,2026-11-29T16:07:59Z,Test manifest cache size without reloading pyiceberg.manifest (#4517),"The cache size tests reloaded pyiceberg.manifest to pick up a new
+configuration. A reload replaces the module's classes, so test modules
+that imported them earlier, such as tests/table/test_validate.py, fail
+when they run afterwards. Build a _ManifestCache directly and patch it
+in with monkeypatch instead; the size is read when the cache is created.
+
+Generated-by: Claude Code",7864d4c34e90711da363041bc5de4bdeff777823,4517,false,,1,37,58,tests
+apache/iceberg-python,366ecaa6443bacb9c0a84b1329d7c86388121040,366ecaa,Prateek Rai,165780365+prateek11rai@users.noreply.github.com,2026-11-29T16:14:54Z,GitHub,noreply@github.com,2026-11-29T16:14:54Z,docs: Document the doc field metadata key for PyArrow schemas (#4515),Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>,67447eb31be8b2ed7944e4cc5d418fd7db0d9fa5,4515,false,Claude Opus 5.5,1,3,1,mkdocs
+apache/iceberg-python,c73bee86489b4d1c8d634b441c13efdede21cd3e,c73bee8,dor-bernstein,160585775+dor-bernstein@users.noreply.github.com,2026-11-29T16:40:58Z,GitHub,noreply@github.com,2026-11-29T16:40:58Z,Add s3.allow-delayed-open property for PyArrowFileIO (#4518),"pyarrow's S3 output stream starts a multipart upload when a file is
+opened unless S3FileSystem(allow_delayed_open=True) is set, so every
+object PyArrowFileIO writes (manifests, manifest lists, metadata.json)
+costs CreateMultipartUpload + UploadPart + CompleteMultipartUpload.
+With the flag on, objects under the 10 MiB part size go out as a single
+PutObject. pyarrow exposes the option from 21.0.0, so the property is
+guarded the same way as s3.ssl.ca-cert.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",366ecaa6443bacb9c0a84b1329d7c86388121040,4518,false,Claude Opus 5.5,4,69,1,mkdocs; pyiceberg; tests
