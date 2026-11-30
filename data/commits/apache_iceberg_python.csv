@@ -9998,3 +9998,105 @@ PutObject. pyarrow exposes the option from 21.0.0, so the property is
 guarded the same way as s3.ssl.ca-cert.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",366ecaa6443bacb9c0a84b1329d7c86388121040,4518,false,Claude Opus 5.5,4,69,1,mkdocs; pyiceberg; tests
+apache/iceberg-python,31cda8edd9813ea9b862bed9060b5020df8286f8,31cda8e,Bethvour Chike,50747359+bethvourc@users.noreply.github.com,2026-11-30T04:29:49Z,GitHub,noreply@github.com,2026-11-30T04:29:49Z,Use transaction metadata in dynamic_partition_overwrite (#4221),Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>,c73bee86489b4d1c8d634b441c13efdede21cd3e,4221,false,Claude Opus 5.5,2,56,1,pyiceberg; tests
+apache/iceberg-python,b56c043373c9ffb28aad63666725ffdae1d5c140,b56c043,dhairya05,83921853+Dhairya-007@users.noreply.github.com,2026-11-30T04:38:31Z,GitHub,noreply@github.com,2026-11-30T04:38:31Z,Infra: Stop syncing the environment when stamping the nightly version (#4510),"* Infra: Stop syncing the environment when stamping the nightly version
+
+The nightly PyPI build has failed every night since 2026-11-26, at the
+""Set version with RC"" step:
+
+    run: uv version ""$VERSION""
+
+`uv version <value>` re-locks the project and syncs the environment unless
+told otherwise -- `--frozen` is documented as ""Update the version without
+re-locking the project"". The sync resolves the dev group against the default
+interpreter, and #4395 added 3.15 to this workflow's `setup-python` list,
+which makes 3.15 the default. pyarrow has no CPython 3.15 wheels yet, so uv
+falls back to building it from source and the step dies in CMake looking for
+Arrow -- the same gap that commit already noted when it set
+`CIBW_TEST_SKIP: ""cp315-*""`.
+
+Nothing here needs a synced environment: the step only has to stamp the
+version into pyproject.toml, and cibuildwheel builds the wheels with its own
+interpreters afterwards.
+
+Reproduced against this commit with 3.15 as the interpreter:
+
+    $ UV_PYTHON=3.15 uv version ""0.12.0.dev20261128002500""
+    ... CMake Error at CMakeLists.txt:294 (find_package):
+          Could not find a package configuration file provided by ""Arrow""
+    hint: `pyarrow` (v25.0.1) was included because `pyiceberg:dev` depends on
+          `pyspark[connect]` which depends on `pyarrow`
+    exit 1
+
+    $ UV_PYTHON=3.15 uv version --frozen ""0.12.0.dev20261128002500""
+    pyiceberg 0.12.0 => 0.12.0.dev20261128002500
+    exit 0
+
+Then `uv build --sdist` produces
+`pyiceberg-0.12.0.dev20261128002500.tar.gz`, so the stamped version still
+reaches the artifact.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+
+* Switch to `--no-sync`
+
+---------
+
+Co-authored-by: Claude Opus 5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",31cda8edd9813ea9b862bed9060b5020df8286f8,4510,false,Claude Opus 5; Fokko Driesprong,1,5,1,.github
+apache/iceberg-python,070695f01a2bcc459a75d31c1321399c7f99614c,070695f,Gonzalo Peña-Castellanos,goanpeca@gmail.com,2026-11-30T04:44:05Z,GitHub,noreply@github.com,2026-11-30T04:44:05Z,docs: Document checksum env vars for S3-compatible stores (#4506),,b56c043373c9ffb28aad63666725ffdae1d5c140,4506,false,,1,7,0,mkdocs
+apache/iceberg-python,044af24b95079b7f3edebc50f2934aa0538fa048,044af24,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-11-30T05:07:53Z,GitHub,noreply@github.com,2026-11-30T05:07:53Z,Keep a SQL catalog namespace after removing its last property (#4503),"A namespace without tables exists only through its rows in
+iceberg_namespace_properties, so update_namespace_properties with
+removals covering every property made the namespace disappear.
+Store the minimal `exists` property again when the last one is removed.",070695f01a2bcc459a75d31c1321399c7f99614c,4503,false,,2,23,2,pyiceberg; tests
+apache/iceberg-python,4ed947850b9e15e84a753f884e0712fe6c747a55,4ed9478,prabhleen2317,119912717+prabhleen2317@users.noreply.github.com,2026-11-30T05:20:45Z,GitHub,noreply@github.com,2026-11-30T05:20:45Z,Test: Cover untested datetime micros/nanos converters (#4501),"Add unit tests for datetime helper functions that had no coverage:
+micros_to_time, micros_to_timestamptz, micros_to_hours, and the
+nanos_to_* family (timestamp, time, days, months, years). These power
+the partition transforms and were previously untested.",044af24b95079b7f3edebc50f2934aa0538fa048,4501,false,,1,62,0,tests
+apache/iceberg-python,c0448bcaae7423e3a9de0caf79a4743c8c97e801,c0448bc,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-11-30T07:41:59Z,GitHub,noreply@github.com,2026-11-30T07:41:59Z,Use NullableList / NullableProperties throughout codebase (#4497),"REST: Read an explicit null in scan planning responses as an empty list
+
+Move NullableList and NullableProperties to typedef so they can be shared,
+and use them for delete-files, file-scan-tasks, plan-tasks,
+delete-file-references and storage-credentials in scan planning responses,
+and for NamespaceResponse.properties. Java reads a null for these fields as
+absent.",4ed947850b9e15e84a753f884e0712fe6c747a55,4497,false,,4,41,36,pyiceberg; tests
+apache/iceberg-python,84bcfbc3e043b910f0d6b68a8af4f6ae46389467,84bcfbc,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-11-30T09:08:47Z,GitHub,noreply@github.com,2026-11-30T09:08:47Z,Preserve falsy non-empty values in property helper functions (#4489),"property_as_int(), property_as_float(), and get_first_property_value()
+used truthiness checks (`if value := properties.get(...)`), causing
+explicitly configured falsy values such as 0, 0.0, or False to be
+silently ignored and replaced by defaults or fallback keys.
+
+Match property_as_bool() semantics by checking `is not None and value != """"`
+so explicit zero/False values are preserved while None and empty strings
+continue to fall back to defaults or subsequent keys, and widen
+property_as_int and property_as_float to accept Mapping[str, Any]
+(matching Properties callers).",c0448bcaae7423e3a9de0caf79a4743c8c97e801,4489,false,,2,27,5,pyiceberg; tests
+apache/iceberg-python,2e4cd90798f1366c4e3754ebdd3127e4b8f72805,2e4cd90,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-30T11:09:12Z,GitHub,noreply@github.com,2026-11-30T11:09:12Z,"Make partition_type fields optional, as Java does (#4530)","A partition value can be NULL even when its source column is required: the
+column can sit in a NULL optional struct, and a v1 void transform always
+produces NULL. The required field made append and overwrite fail while
+writing the manifest entry.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",84bcfbc3e043b910f0d6b68a8af4f6ae46389467,4530,false,Isaac,3,41,2,pyiceberg; tests
+apache/iceberg-python,d90e2056abe48b3eafab1718c0e5f8e4ec932ea1,d90e205,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T11:30:51Z,GitHub,noreply@github.com,2026-11-30T11:30:51Z,Write manifests to the transaction's metadata location (#4523),"Snapshot producers wrote manifests and manifest lists using the location
+provider of the table the transaction started from, while data files use
+the transaction's metadata. A transaction that changes the location or
+write.metadata.path before writing would split its files between the old
+and new paths. Use the transaction's metadata for both, as Java does.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",2e4cd90798f1366c4e3754ebdd3127e4b8f72805,4523,false,Claude Opus 5.5,2,34,4,pyiceberg; tests
+apache/iceberg-python,79a87ed378a24fe2f8a603b5ca128ca88ffd7be1,79a87ed,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T11:41:29Z,GitHub,noreply@github.com,2026-11-30T11:41:29Z,Add `dictionary_columns` to incremental append scan Arrow reads (#4521),"Add `dictionary_columns` to `IncrementalAppendScan` Arrow reads
+
+`DataScan.to_arrow` and `to_arrow_batch_reader` accept `dictionary_columns`,
+but the `IncrementalAppendScan` equivalents did not, even though the shared
+Arrow helpers already thread the option through. Forward it with the same
+signature and docstring as `DataScan`.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",d90e2056abe48b3eafab1718c0e5f8e4ec932ea1,4521,false,Claude Opus 5.5,2,47,4,pyiceberg; tests
+apache/iceberg-python,7f4391bda2da5b15ff53bb768c4ccb3e029b0f5a,7f4391b,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T12:22:43Z,GitHub,noreply@github.com,2026-11-30T12:22:43Z,Detect a landed commit after another writer expires one of its snapshots (#4520),"A transaction that adds several snapshots counted a failed commit as
+landed only if all of them were in the refreshed table. No ref points at
+the earlier snapshots once the last one is committed on top, so another
+writer can expire them before the check. The transaction then deleted
+the files of the snapshot that landed, or committed it again and failed.
+
+A commit adds all of its snapshots or none, so check for any of them.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",79a87ed378a24fe2f8a603b5ca128ca88ffd7be1,4520,false,Claude Opus 5.5,2,93,6,pyiceberg; tests
