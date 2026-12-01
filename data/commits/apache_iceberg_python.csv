@@ -10100,3 +10100,163 @@ the files of the snapshot that landed, or committed it again and failed.
 A commit adds all of its snapshots or none, so check for any of them.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",79a87ed378a24fe2f8a603b5ca128ca88ffd7be1,4520,false,Claude Opus 5.5,2,93,6,pyiceberg; tests
+apache/iceberg-python,2d61a814d17ec7a12e8115ef6d76fa2371237b77,2d61a81,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-11-30T14:08:05Z,GitHub,noreply@github.com,2026-11-30T14:08:05Z,Core: Fall back to zstandard when stdlib compression.zstd is missing (#4498),"* Core: Fall back to zstandard when stdlib compression.zstd is missing
+
+PEP 784 makes compression.zstd optional, so on Python 3.14+ builds
+without libzstd the Avro codec import failed at module load and broke
+reading any manifest, and Puffin imports failed the same way when the
+zstandard package was missing. Move the backend selection into a shared
+pyiceberg.utils.zstd module that tries the stdlib module first, then the
+zstandard package, and only raises ImportError on use when neither is
+available.
+
+Refs #4495
+
+* Tests: Import ZStandardCodec from its defining module in puffin tests
+
+mypy with no_implicit_reexport rejects importing ZStandardCodec through
+the pyiceberg.avro.codecs package, which does not explicitly re-export
+it. Import it from pyiceberg.avro.codecs.zstandard_codec instead.
+
+* Tests: Accept stdlib zstd wording for truncated frames in puffin tests
+
+On Python 3.14 the stdlib compression.zstd backend reports a truncated
+frame as 'Compressed data ended before the end-of-stream marker was
+reached', which the existing match terms do not cover, so the truncated
+frame and concatenated frames tests failed on 3.14 only. Widen both
+matches with end-of-stream.
+
+* Core: Bump zstandard floor to 0.19.0 and align the fallback with stdlib
+
+The fallback relies on ZstdDecompressionObj.eof and unused_data, so zstandard 0.19.0 is the oldest safe release on Python < 3.14. Empty input now raises the same ZstdError as the stdlib, the module exposes the active backend's ZstdError, and Puffin calls the shared module directly.
+
+* Tests: Move zstd codec tests to the avro file tests and cover the fallback
+
+The codec tests belong with the other codec tests in tests/avro/test_file.py, with exact ZstdError assertions. A new subprocess test blocks only compression.zstd while zstandard is installed and roundtrips through the fallback.
+
+* Core: Make the zstd helper private and test backend selection in-process
+
+Rename pyiceberg/utils/zstd.py to pyiceberg/utils/_zstd.py so compress, decompress and ZstdError do not become public API. Replace the subprocess backend tests with patch.dict and importlib.reload tests, and revert the unrelated beautifulsoup4 churn in uv.lock so only the zstandard specifier changes.
+
+---------
+
+Co-authored-by: TEJA P C <pcteja@users.noreply.github.com>",7f4391bda2da5b15ff53bb768c4ccb3e029b0f5a,4498,false,TEJA P C,7,183,58,pyiceberg; pyproject.toml; tests; uv.lock
+apache/iceberg-python,11dab8274b951c633d52818e1f5c4bf9efbce5ca,11dab82,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-30T14:26:23Z,GitHub,noreply@github.com,2026-11-30T14:26:23Z,REST: Send an empty pageToken on the first paginated request (#4511),"* REST: Send an empty pageToken on the first paginated request
+
+When rest-page-size is set, the first list request sent pageSize without pageToken, so servers returned all results in one response or failed. Send an empty pageToken to opt in to pagination, and keep blank query values when signing with SigV4.
+
+* REST: Always send an empty pageToken on list requests
+
+Match the Java client by sending pageToken= on the first request even when rest-page-size is unset, so servers paginate with their default page size instead of returning everything in one response.
+
+Parametrize the pagination test over namespaces, tables, and views, and assert the canonical query string that gets signed so a blank pageToken cannot be dropped from the signature.",2d61a814d17ec7a12e8115ef6d76fa2371237b77,4511,false,,2,108,16,pyiceberg; tests
+apache/iceberg-python,78d5ea7dfbc7db28ca075a04aedc6a83ab5b1b2c,78d5ea7,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-30T14:29:07Z,GitHub,noreply@github.com,2026-11-30T14:29:07Z,Core: Decode dictionary arrays before applying Arrow partition transforms (#4340),"* Decode dictionary arrays before applying Arrow partition transforms
+
+* Core: Decode dictionary arrays in PyArrow transform methods
+
+Decode only in the transforms that need it instead of the shared Arrow wrapper, drop the catalog behavior test since it is not catalog specific, and parameterize the transform test to cover all transforms.",11dab8274b951c633d52818e1f5c4bf9efbce5ca,4340,false,,2,54,6,pyiceberg; tests
+apache/iceberg-python,71c342268dc8b09217c8db2b74db5ef77513dabc,71c3422,chenjian2664,chenjian2664@gmail.com,2026-11-30T15:10:52Z,GitHub,noreply@github.com,2026-11-30T15:10:52Z,Fix moving a column that was deleted and added back in the same update (#4365),"Deleting a column, adding it back under the same name and then moving it
+in one update_schema() raised a bare StopIteration: the move resolved the
+name to the deleted field. Check the columns added in the update first,
+and track their names in case-aware form so case_sensitive=False also
+finds them, as Java's SchemaUpdate.findForMove does.
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",78d5ea7dfbc7db28ca075a04aedc6a83ab5b1b2c,4365,false,Fokko Driesprong; Isaac,2,37,5,pyiceberg; tests
+apache/iceberg-python,2df97e85e538cb1682219189931b0a42a8cf3792,2df97e8,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T15:48:10Z,GitHub,noreply@github.com,2026-11-30T15:48:10Z,Ignore unset keys when removing table properties (#4522),"* Ignore unset keys when removing table properties
+
+Applying a property removal popped each key, so the commit failed with a
+KeyError if another writer had already removed the property. Skip keys
+that aren't set, as the REST catalog does, and treat a removal of only
+unset keys as a no-op.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Record property removals even when none of the keys are set
+
+As Java's TableMetadata.Builder.removeProperties does, only an empty
+removal is skipped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",71c342268dc8b09217c8db2b74db5ef77513dabc,4522,false,Claude Opus 5.5,4,35,6,pyiceberg; tests
+apache/iceberg-python,307337c797970425efc3fa87be2bd962ba70f088,307337c,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-30T16:59:58Z,GitHub,noreply@github.com,2026-11-30T16:59:58Z,REST: Allow disabling remote signing with s3.remote-signing-enabled (#4134),"* REST: Allow disabling remote signing with an empty s3.signer
+
+Closes #3888
+
+* Use s3.remote-signing-enabled instead of an empty s3.signer",2df97e85e538cb1682219189931b0a42a8cf3792,4134,false,,4,49,0,mkdocs; pyiceberg; tests
+apache/iceberg-python,95226ce1d116465fd06405e168700fb8e2add850,95226ce,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-30T17:07:01Z,GitHub,noreply@github.com,2026-11-30T17:07:01Z,Reject v3-only types and initial defaults in schema updates on pre-v3 tables (#4160),"* Reject v3-only types and initial defaults in schema updates on pre-v3 tables
+
+* Refresh table after Spark upgrades it to v3 in test_initial_default
+
+* Check format version compatibility in UpdateSchema._commit",307337c797970425efc3fa87be2bd962ba70f088,4160,false,,5,66,1,pyiceberg; tests
+apache/iceberg-python,788bf30ed8d62d1e5e00a1fd1f8ca92fd6e33b69,788bf30,Pralay Ghosh,ghoshp83@users.noreply.github.com,2026-11-30T17:43:13Z,GitHub,noreply@github.com,2026-11-30T17:43:13Z,fix(deletion-vector): reject a bitmap count larger than the payload (#3992),"_deserialize_bitmap read an 8-byte count and used it directly as a loop
+bound, so a small blob could declare a large number of bitmaps. Reading
+past the payload surfaced as an IndexError from the native bitmap
+decoder. Validate the count against the remaining bytes, since every
+bitmap contributes at least a 4-byte key.",95226ce1d116465fd06405e168700fb8e2add850,3992,false,,2,15,0,pyiceberg; tests
+apache/iceberg-python,32eee6f991d15086470b6a76ff85547596864bd1,32eee6f,Fokko Driesprong,fokko@apache.org,2026-11-30T18:07:39Z,GitHub,noreply@github.com,2026-11-30T18:07:39Z,AGENTS: Add visitors section (#4539),I noticed a few PRs that started building recursion on their own.,788bf30ed8d62d1e5e00a1fd1f8ca92fd6e33b69,4539,false,,1,13,0,AGENTS.md
+apache/iceberg-python,a9f306338dcdfe5ba5207f5fa020a5d9cb5555a7,a9f3063,Stefan Wang,1fannnw@gmail.com,2026-11-30T18:28:52Z,GitHub,noreply@github.com,2026-11-30T18:28:52Z,PyArrow: Preserve field IDs on dictionary batch reads (#4475),Signed-off-by: 1fanwang <1fannnw@gmail.com>,32eee6f991d15086470b6a76ff85547596864bd1,4475,false,,2,6,6,pyiceberg; tests
+apache/iceberg-python,2f6ea847879217aac712cc6cf579d87e30e56b87,2f6ea84,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-30T18:30:47Z,GitHub,noreply@github.com,2026-11-30T18:30:47Z,Map add_files columns by the file's own field IDs (#4359),"* Map add_files columns by the file's own field IDs
+
+add_files matched each Parquet column path against the table's current
+names, so a renamed column or a list element named item failed with
+KeyError, and a reused name recorded statistics under the wrong field ID.
+The mapping now uses the file's own paths and field IDs, and a file column
+whose field ID the table lacks is rejected with the existing ""more columns""
+ValueError.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test add_files with field IDs swapped relative to the names
+
+A file whose ""a"" is field ID 2 and ""b"" is field ID 1 must record its
+bounds by field ID; on main both filters prune the file.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Explain the file path spelling in the parquet path mapping
+
+Column paths spell a list element item, while path_in_schema spells it element. The mapping is
+keyed by the file paths on purpose, so a later cleanup does not change the keys.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",a9f306338dcdfe5ba5207f5fa020a5d9cb5555a7,4359,false,Isaac,2,179,4,pyiceberg; tests
+apache/iceberg-python,3c497ad0f4f5a80b92edc3fcf3f42ac26896ffc1,3c497ad,Stefan Wang,1fannnw@gmail.com,2026-11-30T18:52:44Z,GitHub,noreply@github.com,2026-11-30T18:52:44Z,Preserve a ref's retention policy when its snapshot moves (#4020),"* Preserve a ref's retention policy when its snapshot moves
+
+Branch writes and current-snapshot moves rebuilt refs without carrying their retention fields, clearing policies that create_branch had set. Preserve the existing ref's max ref age, max snapshot age, and min snapshots to keep on those move paths. Refs without retention stay unset.
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>
+
+* Set main's retention through a ref update in the rollback test
+
+create_branch now rejects an existing ref name, so the test can no
+longer use it to put a retention policy on main.
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>
+
+---------
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>",2f6ea847879217aac712cc6cf579d87e30e56b87,4020,false,,3,143,0,pyiceberg; tests
+apache/iceberg-python,d0e3410f16761ef4dcf0557e29a27df7ce8d4ced,d0e3410,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T19:17:26Z,GitHub,noreply@github.com,2026-11-30T19:17:26Z,Fix writes to partition specs with several fields on one source column (#4519),"PartitionKey looked up each value's partition field by its source column
+and raised ""Cannot have redundant partitions"" when the spec had more than
+one field on that column, such as void(a) and bucket[4](a) after changing
+a transform on v1, or identity(a) and bucket[4](a) on v2. Each value
+already names its partition field, so use it.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",3c497ad0f4f5a80b92edc3fcf3f42ac26896ffc1,4519,false,Claude Opus 5.5; Kevin Liu; Copilot App,2,41,7,pyiceberg; tests
+apache/iceberg-python,d86ec6fe124218520073babdb4ff7ebe83761eac,d86ec6f,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-11-30T21:50:12Z,GitHub,noreply@github.com,2026-11-30T21:50:12Z,Fix UpdateStatistics.remove_statistics overwriting prior queued updates (#4488),"UpdateStatistics.remove_statistics() assigned self._updates = (...)
+instead of appending via self._updates += (...), silently discarding
+any preceding set_statistics() or remove_statistics() calls queued in
+the same UpdateStatistics batch or context manager.
+
+Append the RemoveStatisticsUpdate to self._updates so chained and
+context-manager statistics updates preserve all pending operations,
+matching the documented UpdateStatistics behavior.",d0e3410f16761ef4dcf0557e29a27df7ce8d4ced,4488,false,,2,111,1,pyiceberg; tests

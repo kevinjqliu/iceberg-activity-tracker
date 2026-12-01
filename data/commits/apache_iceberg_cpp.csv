@@ -10370,3 +10370,111 @@ promotions, temporal types, decimal precision and width, binary/fixed and
 UUID values. Cache each column's Bloom filter per row group and load only
 Bloom payloads during planning. Preserve split selection, file-relative
 row positions and inherited row IDs after pruning.",9180634f12af42d1b8bd42f2fc4858cd39bfa2d7,1114,false,,8,1447,1,src
+apache/iceberg-cpp,11be7bd0c796f9ab544d922f6b565691d8e6f8de,11be7bd,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-11-30T17:42:25-08:00,GitHub,noreply@github.com,2026-12-01T09:42:25+08:00,feat(view): add view metadata types and validation (#1069),"Deliver the view format v1 metadata model beside its table equivalent:
+
+- ViewVersion carries version-id, schema-id, timestamp-ms, summary,
+  representations, optional default catalog, and required default namespace.
+- Representations are SQL (sql, dialect) or opaque unknown types preserved
+  for round trips, modeled as a variant with GetSql and RepresentationType
+  helpers.
+- ViewMetadata carries view-uuid, format-version, location, schemas,
+  current-version-id, versions, version-log, and properties, with
+  CurrentVersion/VersionById/CurrentSchema/SchemaById accessors returning
+  NotFound for missing entries.
+- Validate() checks view-v1 invariants without applying table-format schema
+  restrictions: supported format version, non-empty UUID/location, listed
+  schemas/versions with unique IDs, current-version and schema references,
+  non-empty default namespaces, non-empty SQL representations with at most
+  one per dialect under ASCII case folding, and non-empty unknown
+  representation types.
+- Add StringUtils::EqualsIgnoreCaseAscii for the ASCII-only dialect folding;
+  existing Unicode-aware EqualsIgnoreCase is unchanged.
+- view_metadata_test validates synthetic metadata: every invariant violated
+  one at a time with asserted error kinds, accepted shapes including unknown
+  representations, accessor NotFound behavior, and equality.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f3f569f5fe84a876db6bc57abdf19aa6086f3115,1069,false,Isaac,11,978,1,src
+apache/iceberg-cpp,60447e78c3bcb738efb85f09b734b9aaea0cd72c,60447e7,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-12-01T01:59:08-08:00,GitHub,noreply@github.com,2026-12-01T17:59:08+08:00,feat(data): Support split and parallel scans - Part-4: bounded parallel Arrow reader (#1167),"## What this PR does
+
+Adds `ParallelScanReader` (`iceberg/data/parallel_scan_reader.h`), which reads the groups of a `FileScanTaskGroupStream` (from #1113) with a fixed set of workers on a caller-provided executor and returns one Arrow C stream.
+
+```cpp
+auto groups = scan->PlanTasksStream();
+auto stream = ParallelScanReader::Open(
+    std::move(*groups), {.reader_options = reader_options,
+                         .executor = &executor,
+                         .worker_count = 8,
+                         .max_queued_batches = 16,
+                         .max_queued_bytes = 64 << 20});
+```
+
+## How it works
+
+```
+                          ParallelScanReader::Open(groups, options)
+                                       │ validate options, build the projected Arrow schema,
+                                       │ make one FileScanTaskReader + ArrowBatchSizer per worker
+                                       v
+  ┌──────────────────────────────── workers 1..N ────────────────────────────────┐
+  │                                                                              │
+  │  ClaimGroup()                                                                │
+  │    yield if busy; otherwise call groups->Next() outside all locks            │
+  │    (one worker at a time)          │                                         │
+  │                                    ├─ group ──> release token, read it       │
+  │                                    ├─ end   ──> destroy group stream, done   │
+  │                                    └─ error ──> Stop(error)                  │
+  │                                                                              │
+  │  for each task in the group, in order:                                       │
+  │    reader.Open(task) ──> check task schema == projected schema               │
+  │      for each batch:                                                         │
+  │        sizer.Measure(batch)   preflight overflow checks, then sum buffer     │
+  │                               spans (children, dictionaries, variadic)       │
+  │        TryEnqueue(worker)      admit the head ticket if it fits;             │
+  │                                otherwise keep the batch and yield            │
+  └───────────────────────────────────────┬──────────────────────────────────────┘
+                                          v
+                ┌──────────── output queue ─────────────┐
+                │ admit when:                           │
+                │   count < max_queued_batches  AND     │
+                │   charge <= max_queued_bytes:         │
+                │     queued + charge <= budget         │
+                │   charge >  max_queued_bytes:         │
+                │     queue is empty (sole batch)       │
+                └───────────────────┬───────────────────┘
+                                    v
+                    get_next ──> pop front, subtract charge, wake producers
+                                 (caller owns the array from here)
+                    end of stream when all workers finished and the queue is empty
+
+  Stop(error)  (first error wins)        release() between callbacks
+    stop new work                           stop new work
+    release queued batches                  release queued batches
+    get_next returns EIO;                   wait for running callbacks and submissions
+    get_last_error() gives the message      destroy the group stream
+                                            returned arrays stay valid
+```
+
+- **Planning.** Workers claim groups through a planning token: only one calls the single-pass group stream at a time, and never under a lock. The stream is destroyed as soon as it is exhausted, so planning metrics are reported at EOF.
+- **Reading.** Each worker owns a `FileScanTaskReader`. Residual filters are always enforced (`apply_residuals` is forced on). The projected schema must contain every field referenced by the task residual. Each task stream's schema is compared with the projected schema before its batches are read.
+- **Queue.** Batches enter a queue bounded by count (`max_queued_batches`) and by charged bytes (`max_queued_bytes`). Producers are admitted in FIFO order. A batch larger than the byte budget enters only an empty queue, as its sole batch. Zero-byte batches still count toward the batch limit. A worker holds at most one completed batch while it waits and yields its executor thread.
+- **Charging.** `ArrowBatchSizer` currently estimates a batch's charge as the checked sum of the spans of all present buffers, including children, dictionaries, and variadic buffers. Before nanoarrow sizes anything, it checks offsets, lengths, buffer, child, and dictionary counts, and every layout-dependent size product for overflow. List views and run-end encoded arrays are rejected.
+- **Errors and release.** The first planning, read, schema, or sizing error stops new work, releases queued batches, and is returned from the next `get_next` as `EIO`. For task read errors, `get_last_error()` includes the file path and, for splits, the byte range. Releasing the stream between callbacks stops the workers, releases batches that were not returned, and waits for running callbacks; batches already returned stay valid. Queued executor callbacks that run later see the stop flag and return.
+
+`iceberg_data` now links `Threads::Threads` unconditionally, including with `ICEBERG_SPDLOG=OFF`.
+
+The queue limits bound admission, not process memory: format reader buffers, delete indexes, and arrays already returned to the caller are outside the budget. The header documents this, the per-worker memory estimate, and the preconditions (registered format factories, a `FileIO` that supports concurrent reads, immutable task metadata, a read executor that outlives the stream and its accepted callbacks, a planning executor that outlives the stream, and matching `case_sensitive`).
+
+## Tests
+
+The parallel reader and batch sizer tests are part of `scan_test` (`ICEBERG_BUILD_BUNDLE=ON`). The parallel reader unit tests use hand-built groups and a scoped fake reader registered for Parquet and Avro:
+
+- zero, one, and many groups; 1 versus N workers return the same rows; mixed formats in a group; residuals enforced
+- task-local order across interleaved groups
+- executor submission failures, planning handoff, and workers yielding under queue backpressure
+- schema mismatch, open failure, read failure (with the file range in the message), reader exceptions, and planning failures and exceptions; errors are sticky
+- bytes binding before count, count binding before bytes, zero-byte batches, oversized singletons, and mixed small and oversized batches
+- releasing between callbacks while producers wait, releasing without reading, and callers keeping a returned array after release; every fake array is released exactly once
+- the group stream is destroyed at the end of planning, and its destructor can query metrics
+- `ArrowBatchSizer`: fixed width, sliced, variable width, nested, dictionary, string view, zero-column structs, unsupported list views, and overflow and malformed-count rejections
+
+A planned historical scan also checks that a missing residual field is reported rather than silently dropping rows. The bundle-enabled `scan_test` passes locally. Real Parquet and Avro tables are covered in Part-5. `pre-commit` is clean.",11be7bd0c796f9ab544d922f6b565691d8e6f8de,1167,false,,18,3359,76,cmake_modules; src
