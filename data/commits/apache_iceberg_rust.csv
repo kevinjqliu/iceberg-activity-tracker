@@ -36078,3 +36078,44 @@ Schema conversion reads ListView and LargeListView as Iceberg lists, and metadat
 ---------
 
 Co-authored-by: Hung <hung@Hungs-Mac-mini.local>",3cef7b693e53a3f8c31c9ee1172de298546a8969,3632,false,Hung,4,1071,202,crates
+apache/iceberg-rust,f38775a89621479e81da598604b663129f1a1c9d,f38775a,Oleks V,comphead@users.noreply.github.com,2026-12-01T13:28:18Z,GitHub,noreply@github.com,2026-12-01T13:28:18Z,fix(reader): read list views as lists (#3467),"* fix(reader): read list views as lists
+
+parquet-rs reads a Parquet LIST as ListView or LargeListView when the
+file's embedded Arrow schema says so. arrow-schema 60.1.0 made
+Fields::filter_leaves descend into list views
+(https://github.com/apache/arrow-rs/commit/a8306d68e57527a6b929a15cf046bd8550e995ea),
+but Iceberg still cannot read them. arrow_schema_to_schema has no list
+view arm, and RecordBatchTransformer cannot promote a list view to List.
+
+Add ListView and LargeListView arms to the FixedSizeList hint rewrite
+from https://github.com/apache/iceberg-rust/pull/3629, and rename it to
+coerce_list_layouts. PresenceWalk no longer sees a list view, so its
+list view arm folds into the List arm.
+
+Closes https://github.com/apache/iceberg-rust/issues/3393
+
+* test(reader): read list views through a name mapping and fallback IDs
+
+- test_read_list_view_columns also writes the file without field IDs, as
+  a LargeListView, and reads it through a name mapping and through
+  fallback IDs.
+- test_coerce_list_layouts gives every field an ID and nests a list view
+  under a large list view.
+- The presence walk case also counts leaves through a LargeListView.
+- apply_name_mapping_to_field asserts in debug builds that no list view
+  reaches it, and the argument doc states the precondition.
+
+* Update crates/iceberg/src/arrow/reader/projection.rs
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>
+
+* docs(reader): give only the transformer reason for the list layout rewrite
+
+arrow_schema_to_schema converts list views once
+https://github.com/apache/iceberg-rust/pull/3632 lands, so name only the
+reason that holds either way: RecordBatchTransformer converts neither a
+fixed-size list nor a list view.
+
+---------
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>",5b7a1017fc92a016e3682f965e14f6f464fbcc31,3467,false,Matt Butrovich,3,261,205,crates

@@ -10260,3 +10260,602 @@ the same UpdateStatistics batch or context manager.
 Append the RemoveStatisticsUpdate to self._updates so chained and
 context-manager statistics updates preserve all pending operations,
 matching the documented UpdateStatistics behavior.",d0e3410f16761ef4dcf0557e29a27df7ce8d4ced,4488,false,,2,111,1,pyiceberg; tests
+apache/iceberg-python,0bef230bb09b77f664bcc7fe70fb75fc7e311d75,0bef230,ayush,ayushkumarsaha32@gmail.com,2026-12-01T16:05:31Z,GitHub,noreply@github.com,2026-12-01T16:05:31Z,Fix truncate string upper bound producing an unencodable lone surrogate (#4516),"* Fix truncate string upper bound producing an unencodable lone surrogate
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+* Address review: match Java's UnicodeUtil exactly on surrogate and trailing code points
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+Co-authored-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>",d86ec6fe124218520073babdb4ff7ebe83761eac,4516,false,Ayush Kumar Saha,2,38,8,pyiceberg; tests
+apache/iceberg-python,52d070c7107a5dcf3b7b2a9e11f727a049c5153f,52d070c,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-01T20:25:15Z,GitHub,noreply@github.com,2026-12-01T20:25:15Z,Add ty to CI (#4546),,0bef230bb09b77f664bcc7fe70fb75fc7e311d75,4546,false,,4,54,28,.github; Makefile; pyproject.toml; uv.lock
+apache/iceberg-python,66c896df8af05e699cba1c0819c209297ec2398d,66c896d,ZIHAN DAI,99155080+PDGGK@users.noreply.github.com,2026-12-01T20:50:59Z,GitHub,noreply@github.com,2026-12-01T20:50:59Z,Write each row once when an identity partition has both -0.0 and 0.0 (#4274),"* Write each row once when an identity partition has both -0.0 and 0.0
+
+_determine_partitions groups rows by partition value and then selects
+each group with an equality filter. group_by keeps -0.0 and 0.0 apart,
+but -0.0 == 0.0, so both partitions selected the rows of both, and every
+such row was written twice. Match the sign of zero as well, the same way
+NaN is already selected with is_nan.
+
+* Match the sign of zero with a single comparison
+
+* Apply suggestion from @rambleraptor
+
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+
+* Sorry
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",52d070c7107a5dcf3b7b2a9e11f727a049c5153f,4274,false,Alex Stephen; Fokko Driesprong; Kevin Liu; Copilot App,3,49,0,pyiceberg; tests
+apache/iceberg-python,1960c0d548ebdb356b6cdd7c4e193d8585c3bd11,1960c0d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-01T21:18:31Z,GitHub,noreply@github.com,2026-12-01T21:18:31Z,Replace strictyaml with PyYAML (#4548),"* Replace strictyaml with PyYAML
+
+strictyaml is no longer maintained. BaseLoader keeps every scalar as a string, which matches how .pyiceberg.yaml is parsed today.
+
+* Add PyYAML type stubs for mypy
+
+The yaml import needs types-PyYAML in the pre-commit mypy environment.
+
+* Prefer CBaseLoader and expand scalar preservation test
+
+- Use yaml.CBaseLoader with yaml.BaseLoader fallback when loading
+  .pyiceberg.yaml since Config() is instantiated across runtime paths.
+- Cover NO, null, ~, empty values, and ISO dates in scalar-preservation
+  config tests.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",66c896df8af05e699cba1c0819c209297ec2398d,4548,false,Copilot App; Kevin Liu,5,48,24,.pre-commit-config.yaml; pyiceberg; pyproject.toml; tests; uv.lock
+apache/iceberg-python,d54414000f2ae3690ed69bed46f11432d8b159ff,d544140,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-01T21:19:18Z,GitHub,noreply@github.com,2026-12-01T21:19:18Z,Build: Bump virtualenv in uv.lock (#4541),"Resolves all 12 open Dependabot alerts on virtualenv (dev-only via pytest-checkdocs).
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",1960c0d548ebdb356b6cdd7c4e193d8585c3bd11,4541,false,Copilot App,1,6,6,uv.lock
+apache/iceberg-python,677296c63ce7031ec78358e091c4abc099bb4fab,677296c,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-01T22:48:30Z,GitHub,noreply@github.com,2026-12-01T22:48:30Z,Remove experimental DataFusion TableProvider integration (#4547),"pyiceberg-core removed the DataFusion TableProvider export
+(apache/iceberg-rust#3143) because it bypassed PyIceberg's scan path
+and tightly coupled pyiceberg-core to DataFusion's FFI ABI.
+
+Breaking changes:
+- Remove experimental Table.__datafusion_table_provider__
+- Remove the optional datafusion extra (moved to dev for upsert tests)
+- Drop the <0.11.0 upper bound on pyiceberg-core and bump lockfile to 0.11.0
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",d54414000f2ae3690ed69bed46f11432d8b159ff,4547,false,Copilot App,7,28,205,.github; mkdocs; pyiceberg; pyproject.toml; tests; uv.lock
+apache/iceberg-python,e0538f711c596c2fe2853f80631f4858113d3718,e0538f7,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-02T01:56:10Z,GitHub,noreply@github.com,2026-12-02T01:56:10Z,Fix case-insensitive parent namespace match in SqlCatalog.namespace_exists (#4164),"* Fix case-insensitive parent namespace match in SqlCatalog.namespace_exists
+
+The parent-namespace check uses LIKE, which SQLite evaluates
+case-insensitively for ASCII. With only `sales.eu` present,
+`namespace_exists(""SALES"")` returned True, so `create_table(""SALES.t"")`
+succeeded in a namespace that does not exist and `create_namespace(""SALES"")`
+failed with NamespaceAlreadyExistsError. Re-check the LIKE matches with a
+case-sensitive prefix comparison so the result matches the exact-equality
+lookups used elsewhere in the catalog.
+
+* Compare the parent namespace prefix in SQL and keep LIMIT 1
+
+namespace_exists filtered the LIKE matches in Python, which needed a
+DISTINCT over the whole namespace subtree and compared names
+case-sensitively even on backends whose collation makes ""="" case-
+insensitive. Compare the prefix with substr() = '<namespace>.' in the
+query instead, next to the index-friendly LIKE, so the lookup stops at
+the first row again and follows the same rules as the exact namespace
+lookups elsewhere in the catalog.
+
+Add the reproduction from #4163: with only sales.eu, creating a table in
+SALES raises NoSuchNamespaceError and creating the SALES namespace works.
+
+* Test IcebergTables branch in case-sensitive parent namespace check
+
+Create a table in sales.eu so namespace_exists(""SALES"") exercises both
+the IcebergTables and IcebergNamespaceProperties queries.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",677296c63ce7031ec78358e091c4abc099bb4fab,4164,false,Copilot App; Kevin Liu,2,28,2,pyiceberg; tests
+apache/iceberg-python,ad93f400744e546d25513d408b84bb548f90c7f9,ad93f40,Vibhu Mishra,128738942+vibhuthespeedst@users.noreply.github.com,2026-12-02T02:02:12Z,GitHub,noreply@github.com,2026-12-02T02:02:12Z,PyArrow: Keep the row count when a scan selects no columns (#4161),"* PyArrow: Keep the row count when a scan selects no columns
+
+Closes #4137
+
+Generated-by: AI assistant
+
+* Use self._arrow_schema after merging main",e0538f711c596c2fe2853f80631f4858113d3718,4161,false,,2,22,0,pyiceberg; tests
+apache/iceberg-python,a7e99dca22ee0e78fc6b992b15837eb98248849a,a7e99dc,Yuya Ebihara,ebyhry@gmail.com,2026-12-02T02:09:18Z,GitHub,noreply@github.com,2026-12-02T02:09:18Z,Build: Use ubuntu-24.04 for jobs hanging on ubuntu-slim (#4585),Cache tar/zstd steps stall on ubuntu-slim until job timeout.,ad93f400744e546d25513d408b84bb548f90c7f9,4585,false,,3,3,3,.github
+apache/iceberg-python,bcfa4fd63c76c59178d87c39abcd0343595ed3da,bcfa4fd,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:10Z,GitHub,noreply@github.com,2026-12-02T05:03:10Z,Build: Bump the codeql-action group across 1 directory with 2 updates (#4552),"Bumps the codeql-action group with 2 updates in the / directory: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.1 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...915412ff23e8b7659517e607487dbeae018f2934)
+
+Updates `github/codeql-action/analyze` from 4.39.1 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...915412ff23e8b7659517e607487dbeae018f2934)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a7e99dca22ee0e78fc6b992b15837eb98248849a,4552,false,dependabot[bot],1,2,2,.github
+apache/iceberg-python,e891956b844b8b51b6c8acb57c5948cb6f7c8861,e891956,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:33Z,GitHub,noreply@github.com,2026-12-02T05:03:33Z,Build: Bump actions/setup-python from 7.0.0 to 7.1.0 (#4553),"Bumps [actions/setup-python](https://github.com/actions/setup-python) from 7.0.0 to 7.1.0.
+- [Release notes](https://github.com/actions/setup-python/releases)
+- [Commits](https://github.com/actions/setup-python/compare/5fda3b95a4ea91299a34e894583c3862153e4b97...6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-python
+  dependency-version: 7.1.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",bcfa4fd63c76c59178d87c39abcd0343595ed3da,4553,false,dependabot[bot],8,14,14,.github
+apache/iceberg-python,846607321d8046c24e5612ff235f0d33dc1d3f95,8466073,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:37Z,GitHub,noreply@github.com,2026-12-02T05:03:37Z,Build: Bump actions/setup-java from 6.1.0 to 6.3.0 (#4556),"Bumps [actions/setup-java](https://github.com/actions/setup-java) from 6.1.0 to 6.3.0.
+- [Release notes](https://github.com/actions/setup-java/releases)
+- [Commits](https://github.com/actions/setup-java/compare/b843ebf9b913146b38da2eaa7aeddf76074ae1ad...d1374f8ac74474200d16ef8ecee22c7ae7a51880)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-java
+  dependency-version: 6.3.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",e891956b844b8b51b6c8acb57c5948cb6f7c8861,4556,false,dependabot[bot],1,1,1,.github
+apache/iceberg-python,5fc03406f86e3de2327925c90b7f7dea9c6ea0f1,5fc0340,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:40Z,GitHub,noreply@github.com,2026-12-02T05:03:40Z,Build: Bump cachetools from 7.2.5 to 8.0.2 (#4558),"Bumps [cachetools](https://github.com/tkem/cachetools) from 7.2.5 to 8.0.2.
+- [Changelog](https://github.com/tkem/cachetools/blob/master/CHANGELOG.rst)
+- [Commits](https://github.com/tkem/cachetools/compare/v7.2.5...v8.0.2)
+
+---
+updated-dependencies:
+- dependency-name: cachetools
+  dependency-version: 8.0.2
+  dependency-type: direct:production
+  update-type: version-update:semver-major
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",846607321d8046c24e5612ff235f0d33dc1d3f95,4558,false,dependabot[bot],1,7,7,uv.lock
+apache/iceberg-python,0547ddd65556be3550de3f04cd049a4fabf3f1d3,0547ddd,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:43Z,GitHub,noreply@github.com,2026-12-02T05:03:43Z,Build: Bump cython from 3.3.0 to 3.3.1 (#4559),"Bumps [cython](https://github.com/cython/cython) from 3.3.0 to 3.3.1.
+- [Release notes](https://github.com/cython/cython/releases)
+- [Changelog](https://github.com/cython/cython/blob/master/CHANGES.rst)
+- [Commits](https://github.com/cython/cython/compare/3.3.0...3.3.1)
+
+---
+updated-dependencies:
+- dependency-name: cython
+  dependency-version: 3.3.1
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5fc03406f86e3de2327925c90b7f7dea9c6ea0f1,4559,false,dependabot[bot],1,34,34,uv.lock
+apache/iceberg-python,8c0b48f06e906c7033add3d89af3441232cefae8,8c0b48f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:47Z,GitHub,noreply@github.com,2026-12-02T05:03:47Z,Build: Bump google-cloud-bigquery from 3.46.2 to 3.47.0 (#4560),"Bumps [google-cloud-bigquery](https://github.com/googleapis/google-cloud-python) from 3.46.2 to 3.47.0.
+- [Release notes](https://github.com/googleapis/google-cloud-python/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-documentai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-python/compare/google-cloud-bigquery-v3.46.2...google-cloud-bigquery-v3.47.0)
+
+---
+updated-dependencies:
+- dependency-name: google-cloud-bigquery
+  dependency-version: 3.47.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",0547ddd65556be3550de3f04cd049a4fabf3f1d3,4560,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,d0a571b19b4b7cd8a15352ce8833a7d487c89c51,d0a571b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:51Z,GitHub,noreply@github.com,2026-12-02T05:03:51Z,Build: Bump azure-identity from 1.26.0 to 1.27.0 (#4562),"Bumps [azure-identity](https://github.com/Azure/azure-sdk-for-python) from 1.26.0 to 1.27.0.
+- [Release notes](https://github.com/Azure/azure-sdk-for-python/releases)
+- [Commits](https://github.com/Azure/azure-sdk-for-python/compare/azure-identity_1.26.0...azure-identity_1.27.0)
+
+---
+updated-dependencies:
+- dependency-name: azure-identity
+  dependency-version: 1.27.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8c0b48f06e906c7033add3d89af3441232cefae8,4562,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,f8284c8c2624482dae58b2bb95f9cdb384b44321,f8284c8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:54Z,GitHub,noreply@github.com,2026-12-02T05:03:54Z,Build: Bump sqlalchemy from 2.1.6 to 2.1.9 (#4563),"Bumps [sqlalchemy](https://github.com/sqlalchemy/sqlalchemy) from 2.1.6 to 2.1.9.
+- [Release notes](https://github.com/sqlalchemy/sqlalchemy/releases)
+- [Changelog](https://github.com/sqlalchemy/sqlalchemy/blob/main/CHANGES.rst)
+- [Commits](https://github.com/sqlalchemy/sqlalchemy/commits)
+
+---
+updated-dependencies:
+- dependency-name: sqlalchemy
+  dependency-version: 2.1.9
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d0a571b19b4b7cd8a15352ce8833a7d487c89c51,4563,false,dependabot[bot],1,74,74,uv.lock
+apache/iceberg-python,2d446f32020fb4ed9a7f8b5056b6247c46fa2314,2d446f3,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:57Z,GitHub,noreply@github.com,2026-12-02T05:03:57Z,Build: Bump mkdocs-material from 9.8.0 to 9.8.2 (#4564),"Bumps [mkdocs-material](https://github.com/squidfunk/mkdocs-material) from 9.8.0 to 9.8.2.
+- [Release notes](https://github.com/squidfunk/mkdocs-material/releases)
+- [Changelog](https://github.com/squidfunk/mkdocs-material/blob/master/CHANGELOG)
+- [Commits](https://github.com/squidfunk/mkdocs-material/compare/9.8.0...9.8.2)
+
+---
+updated-dependencies:
+- dependency-name: mkdocs-material
+  dependency-version: 9.8.2
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",f8284c8c2624482dae58b2bb95f9cdb384b44321,4564,false,dependabot[bot],2,5,5,pyproject.toml; uv.lock
+apache/iceberg-python,a9caac53e5125b94269998f0fe8e939942c597c9,a9caac5,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:01Z,GitHub,noreply@github.com,2026-12-02T05:04:01Z,Build: Bump duckdb from 2.0.0 to 2.0.1 (#4565),"Bumps [duckdb](https://github.com/duckdb/duckdb-python) from 2.0.0 to 2.0.1.
+- [Release notes](https://github.com/duckdb/duckdb-python/releases)
+- [Commits](https://github.com/duckdb/duckdb-python/compare/v2.0.0...v2.0.1)
+
+---
+updated-dependencies:
+- dependency-name: duckdb
+  dependency-version: 2.0.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2d446f32020fb4ed9a7f8b5056b6247c46fa2314,4565,false,dependabot[bot],1,18,18,uv.lock
+apache/iceberg-python,cfa173bc153bff658001471097eea379f9065eae,cfa173b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:04Z,GitHub,noreply@github.com,2026-12-02T05:04:04Z,Build: Bump pandas from 3.1.0 to 3.1.1 (#4567),"Bumps [pandas](https://github.com/pandas-dev/pandas) from 3.1.0 to 3.1.1.
+- [Release notes](https://github.com/pandas-dev/pandas/releases)
+- [Commits](https://github.com/pandas-dev/pandas/compare/v3.1.0...v3.1.1)
+
+---
+updated-dependencies:
+- dependency-name: pandas
+  dependency-version: 3.1.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a9caac53e5125b94269998f0fe8e939942c597c9,4567,false,dependabot[bot],1,60,60,uv.lock
+apache/iceberg-python,6698190aa9d8b5849bf5961197e1ade836f32736,6698190,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:08Z,GitHub,noreply@github.com,2026-12-02T05:04:08Z,Build: Bump rustfs/rustfs from 1.0.4 to 1.0.6 in /dev (#4568),"Bumps rustfs/rustfs from 1.0.4 to 1.0.6.
+
+---
+updated-dependencies:
+- dependency-name: rustfs/rustfs
+  dependency-version: 1.0.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",cfa173bc153bff658001471097eea379f9065eae,4568,false,dependabot[bot],2,2,2,dev
+apache/iceberg-python,ac387c8ec508a2742928ee3661e10adf2e864636,ac387c8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:13Z,GitHub,noreply@github.com,2026-12-02T05:04:13Z,Build: Bump prek from 0.5.7 to 0.5.11 (#4570),"Bumps [prek](https://github.com/j178/prek) from 0.5.7 to 0.5.11.
+- [Release notes](https://github.com/j178/prek/releases)
+- [Changelog](https://github.com/j178/prek/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/j178/prek/compare/v0.5.7...v0.5.11)
+
+---
+updated-dependencies:
+- dependency-name: prek
+  dependency-version: 0.5.11
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",6698190aa9d8b5849bf5961197e1ade836f32736,4570,false,dependabot[bot],1,13,13,uv.lock
+apache/iceberg-python,9cd334682c5424567297a1acbbf6db33f5bd8488,9cd3346,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:16Z,GitHub,noreply@github.com,2026-12-02T05:04:16Z,Build: Bump amazon/aws-cli from 2.38.5 to 2.42.3 in /dev (#4571),"Bumps amazon/aws-cli from 2.38.5 to 2.42.3.
+
+---
+updated-dependencies:
+- dependency-name: amazon/aws-cli
+  dependency-version: 2.42.3
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ac387c8ec508a2742928ee3661e10adf2e864636,4571,false,dependabot[bot],2,2,2,dev
+apache/iceberg-python,175700c630e4e8be097abfc2ea257ee1d9aed7b4,175700c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:23Z,GitHub,noreply@github.com,2026-12-02T05:04:23Z,Build: Bump google-auth from 2.62.0 to 2.63.1 (#4573),"Bumps [google-auth](https://github.com/googleapis/google-cloud-python) from 2.62.0 to 2.63.1.
+- [Release notes](https://github.com/googleapis/google-cloud-python/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-documentai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-python/compare/google-auth-v2.62.0...google-auth-v2.63.1)
+
+---
+updated-dependencies:
+- dependency-name: google-auth
+  dependency-version: 2.63.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9cd334682c5424567297a1acbbf6db33f5bd8488,4573,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,5f2a6f667b140afa6c21a67511ddaa0fcb37f642,5f2a6f6,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:26Z,GitHub,noreply@github.com,2026-12-02T05:04:26Z,Build: Bump polars from 2.1.0 to 2.2.0 (#4574),"Bumps [polars](https://github.com/pola-rs/polars) from 2.1.0 to 2.2.0.
+- [Release notes](https://github.com/pola-rs/polars/releases)
+- [Commits](https://github.com/pola-rs/polars/compare/py-2.1.0...py-2.2.0)
+
+---
+updated-dependencies:
+- dependency-name: polars
+  dependency-version: 2.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",175700c630e4e8be097abfc2ea257ee1d9aed7b4,4574,false,dependabot[bot],1,13,13,uv.lock
+apache/iceberg-python,2a034cc16e7d5ac8dd77bf265388861646b29b74,2a034cc,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:30Z,GitHub,noreply@github.com,2026-12-02T05:04:30Z,Build: Bump mkdocstrings-python from 2.0.9 to 2.0.11 (#4575),"Bumps [mkdocstrings-python](https://github.com/mkdocstrings/python) from 2.0.9 to 2.0.11.
+- [Release notes](https://github.com/mkdocstrings/python/releases)
+- [Changelog](https://github.com/mkdocstrings/python/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/mkdocstrings/python/compare/2.0.9...2.0.11)
+
+---
+updated-dependencies:
+- dependency-name: mkdocstrings-python
+  dependency-version: 2.0.11
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5f2a6f667b140afa6c21a67511ddaa0fcb37f642,4575,false,dependabot[bot],2,5,5,pyproject.toml; uv.lock
+apache/iceberg-python,4f9ac687c4895383d28d6118785b12c8d7fa7cd1,4f9ac68,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:34Z,GitHub,noreply@github.com,2026-12-02T05:04:34Z,Build: Bump mypy-boto3-dynamodb from 1.43.116 to 1.44.0 (#4576),"Bumps [mypy-boto3-dynamodb](https://github.com/youtype/mypy_boto3_builder) from 1.43.116 to 1.44.0.
+- [Release notes](https://github.com/youtype/mypy_boto3_builder/releases)
+- [Commits](https://github.com/youtype/mypy_boto3_builder/commits)
+
+---
+updated-dependencies:
+- dependency-name: mypy-boto3-dynamodb
+  dependency-version: 1.44.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2a034cc16e7d5ac8dd77bf265388861646b29b74,4576,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,960f06847241608f05c9e54d037349b83ca7fd31,960f068,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:37Z,GitHub,noreply@github.com,2026-12-02T05:04:37Z,Build: Bump jupyterlab from 4.6.4 to 4.6.6 (#4577),"Bumps [jupyterlab](https://github.com/jupyterlab/jupyterlab) from 4.6.4 to 4.6.6.
+
+---
+updated-dependencies:
+- dependency-name: jupyterlab
+  dependency-version: 4.6.6
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",4f9ac687c4895383d28d6118785b12c8d7fa7cd1,4577,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,89a1f5fc3e3f1c14e4f4afdb6a7c084a7fdad1a1,89a1f5f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:41Z,GitHub,noreply@github.com,2026-12-02T05:04:41Z,Build: Bump pydantic from 2.14.1 to 2.14.4 (#4579),"Bumps [pydantic](https://github.com/pydantic/pydantic) from 2.14.1 to 2.14.4.
+- [Release notes](https://github.com/pydantic/pydantic/releases)
+- [Changelog](https://github.com/pydantic/pydantic/blob/main/HISTORY.md)
+- [Commits](https://github.com/pydantic/pydantic/compare/v2.14.1...v2.14.4)
+
+---
+updated-dependencies:
+- dependency-name: pydantic
+  dependency-version: 2.14.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",960f06847241608f05c9e54d037349b83ca7fd31,4579,false,dependabot[bot],1,131,128,uv.lock
+apache/iceberg-python,ebad06e11ceb7f21659520bc04df9746e03737da,ebad06e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:44Z,GitHub,noreply@github.com,2026-12-02T05:04:44Z,Build: Bump mypy-boto3-glue from 1.43.118 to 1.44.8 (#4580),"Bumps [mypy-boto3-glue](https://github.com/youtype/mypy_boto3_builder) from 1.43.118 to 1.44.8.
+- [Release notes](https://github.com/youtype/mypy_boto3_builder/releases)
+- [Commits](https://github.com/youtype/mypy_boto3_builder/commits)
+
+---
+updated-dependencies:
+- dependency-name: mypy-boto3-glue
+  dependency-version: 1.44.8
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",89a1f5fc3e3f1c14e4f4afdb6a7c084a7fdad1a1,4580,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,8d1560efa7061e311a0a629d49ca01267607554f,8d1560e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:48Z,GitHub,noreply@github.com,2026-12-02T05:04:48Z,Build: Bump click from 8.5.0 to 8.5.1 (#4581),"Bumps [click](https://github.com/pallets/click) from 8.5.0 to 8.5.1.
+- [Release notes](https://github.com/pallets/click/releases)
+- [Changelog](https://github.com/pallets/click/blob/main/CHANGES.md)
+- [Commits](https://github.com/pallets/click/compare/8.5.0...8.5.1)
+
+---
+updated-dependencies:
+- dependency-name: click
+  dependency-version: 8.5.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ebad06e11ceb7f21659520bc04df9746e03737da,4581,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,8d1c81425d581f90361644faf2db81aeedca9be8,8d1c814,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:52Z,GitHub,noreply@github.com,2026-12-02T05:04:52Z,Build: Bump huggingface-hub from 2.3.0 to 2.4.0 (#4582),"Bumps [huggingface-hub](https://github.com/huggingface/huggingface_hub) from 2.3.0 to 2.4.0.
+- [Release notes](https://github.com/huggingface/huggingface_hub/releases)
+- [Commits](https://github.com/huggingface/huggingface_hub/compare/v2.3.0...v2.4.0)
+
+---
+updated-dependencies:
+- dependency-name: huggingface-hub
+  dependency-version: 2.4.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8d1560efa7061e311a0a629d49ca01267607554f,4582,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,c6d4d7616e2d448571cd5a50d1550eb68a3ca5b0,c6d4d76,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:57Z,GitHub,noreply@github.com,2026-12-02T05:04:57Z,Build: Bump geoarrow-types from 0.3.0 to 0.4.1 (#4583),"Bumps [geoarrow-types](https://github.com/geoarrow/geoarrow-python) from 0.3.0 to 0.4.1.
+- [Release notes](https://github.com/geoarrow/geoarrow-python/releases)
+- [Commits](https://github.com/geoarrow/geoarrow-python/compare/geoarrow-types-0.3.0...geoarrow-types-0.4.1)
+
+---
+updated-dependencies:
+- dependency-name: geoarrow-types
+  dependency-version: 0.4.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8d1c81425d581f90361644faf2db81aeedca9be8,4583,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,6aaaa8cca951e4285ff5e24c1e777f0e7ad0cbbb,6aaaa8c,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-02T05:08:27Z,GitHub,noreply@github.com,2026-12-02T05:08:27Z,CI: Install only required dependencies in integration test jobs (#4587),"* CI: Install only required dependencies in integration test jobs
+
+- Extract a minimal coverage dependency group and pass --only-group coverage
+  in make coverage-report (dropping uv sync and UV cache in
+  integration-coverage-report).
+- Pass --extra {s3fs,adlfs,gcsfs} --extra pyarrow and scope tests/io/ in
+  make test-{s3,adls,gcs}, and pass --all-extras --no-extra hive-kerberos
+  in make test-integration-{setup,exec}.
+- Drop unused libkrb5-dev and separate make install steps from all
+  python-integration.yml jobs, and disable partial UV cache saves on
+  s3/adls/gcs jobs.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Drop save-cache: false from cloud storage integration jobs
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Keep enable-cache: true on integration-coverage-report
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",c6d4d7616e2d448571cd5a50d1550eb68a3ca5b0,4587,false,Copilot App,4,25,36,.github; Makefile; pyproject.toml; uv.lock
+apache/iceberg-python,4f0de5439dbe1c9e5b1912299239572bb748f628,4f0de54,Yuya Ebihara,ebyhry@gmail.com,2026-12-02T05:18:15Z,GitHub,noreply@github.com,2026-12-02T05:18:15Z,Build: Bump pytest from 9.1.1 to 9.2.0 (#4584),"Bumps [pytest](https://github.com/pytest-dev/pytest) from 9.1.1 to 9.2.0.
+- [Release notes](https://github.com/pytest-dev/pytest/releases)
+- [Changelog](https://github.com/pytest-dev/pytest/blob/main/CHANGELOG.rst)
+- [Commits](https://github.com/pytest-dev/pytest/compare/9.1.1...9.2.0)
+
+---
+updated-dependencies:
+- dependency-name: pytest
+  dependency-version: 9.2.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>",6aaaa8cca951e4285ff5e24c1e777f0e7ad0cbbb,4584,false,,2,7,5,pyproject.toml; uv.lock
+apache/iceberg-python,ee62f8ad24fc5e3c32696abec7e82d7c07b5256f,ee62f8a,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-02T05:24:23Z,GitHub,noreply@github.com,2026-12-02T05:24:23Z,CI: Report failing jobs in required checks (#4588),"* Report failing job names in required CI gate jobs
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Include workflow run URL in required check failure error
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Temp: trigger failure in cibw-dev-env-smoke-test to verify required check output
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Revert ""Temp: trigger failure in cibw-dev-env-smoke-test to verify required check output""
+
+This reverts commit 7194188772777bd278808b842adc0a40af4a7a52.
+
+---------
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",4f0de5439dbe1c9e5b1912299239572bb748f628,4588,false,Copilot App,2,48,10,.github
+apache/iceberg-python,570e06cf9338ace4731525acf9c2ae07a970cef0,570e06c,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-02T11:50:25Z,GitHub,noreply@github.com,2026-12-02T11:50:25Z,Group NaNs with different sign bits into one identity partition (#4434),"_determine_partitions groups identity values by raw bits, so NaNs with different sign
+bits form separate partitions. Each partition selects its rows with is_nan, which matches
+every NaN row, so each NaN row was written into every NaN partition. Canonicalize NaN in
+the partition helper column before grouping. Data is unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ee62f8ad24fc5e3c32696abec7e82d7c07b5256f,4434,false,Isaac,3,34,1,pyiceberg; tests
+apache/iceberg-python,9b8bf2d927efd1186c8cf68988d876038f9202bb,9b8bf2d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:01:30Z,GitHub,noreply@github.com,2026-12-02T12:01:30Z,Build: Bump ray from 2.59.0 to 2.60.1 (#4572),"Bumps [ray](https://github.com/ray-project/ray) from 2.59.0 to 2.60.1.
+- [Release notes](https://github.com/ray-project/ray/releases)
+- [Commits](https://github.com/ray-project/ray/compare/ray-2.59.0...ray-2.60.1)
+
+---
+updated-dependencies:
+- dependency-name: ray
+  dependency-version: 2.60.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",570e06cf9338ace4731525acf9c2ae07a970cef0,4572,false,dependabot[bot],1,19,19,uv.lock
+apache/iceberg-python,383817f25593bc616be6aa4bdff7616df198dbdf,383817f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:01:43Z,GitHub,noreply@github.com,2026-12-02T12:01:43Z,Build: Bump motoserver/moto from 5.0.3 to 5.2.6 in /dev (#4569),"Bumps motoserver/moto from 5.0.3 to 5.2.6.
+
+---
+updated-dependencies:
+- dependency-name: motoserver/moto
+  dependency-version: 5.2.6
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9b8bf2d927efd1186c8cf68988d876038f9202bb,4569,false,dependabot[bot],1,1,1,dev
+apache/iceberg-python,72b652d15cd9c578542d1acaf1c3e6bef685612b,72b652d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:02Z,GitHub,noreply@github.com,2026-12-02T12:02:02Z,Build: Bump pyyaml from 6.0.3 to 6.0.4 (#4557),"Bumps [pyyaml](https://github.com/yaml/pyyaml) from 6.0.3 to 6.0.4.
+- [Release notes](https://github.com/yaml/pyyaml/releases)
+- [Changelog](https://github.com/yaml/pyyaml/blob/6.0.4/CHANGES)
+- [Commits](https://github.com/yaml/pyyaml/compare/6.0.3...6.0.4)
+
+---
+updated-dependencies:
+- dependency-name: pyyaml
+  dependency-version: 6.0.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",383817f25593bc616be6aa4bdff7616df198dbdf,4557,false,dependabot[bot],1,69,51,uv.lock
+apache/iceberg-python,1fb656629cbd44768e46dd890e0b69df4a96d89e,1fb6566,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:14Z,GitHub,noreply@github.com,2026-12-02T12:02:14Z,Build: Bump actions/upload-artifact/merge from 7.0.1 to 7.0.2 (#4555),"Bumps [actions/upload-artifact/merge](https://github.com/actions/upload-artifact) from 7.0.1 to 7.0.2.
+- [Release notes](https://github.com/actions/upload-artifact/releases)
+- [Commits](https://github.com/actions/upload-artifact/compare/043fb46d1a93c77aae656e7c1c64a875d1fc6a0a...cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+
+---
+updated-dependencies:
+- dependency-name: actions/upload-artifact/merge
+  dependency-version: 7.0.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",72b652d15cd9c578542d1acaf1c3e6bef685612b,4555,false,dependabot[bot],2,2,2,.github
+apache/iceberg-python,22d9ece3137d9dd4f5522dfa036554f6ddf4e8f7,22d9ece,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:26Z,GitHub,noreply@github.com,2026-12-02T12:02:26Z,Build: Bump pypa/cibuildwheel from 4.3.4 to 4.3.5 (#4554),"Bumps [pypa/cibuildwheel](https://github.com/pypa/cibuildwheel) from 4.3.4 to 4.3.5.
+- [Release notes](https://github.com/pypa/cibuildwheel/releases)
+- [Changelog](https://github.com/pypa/cibuildwheel/blob/main/docs/changelog.md)
+- [Commits](https://github.com/pypa/cibuildwheel/compare/b9e566a2b284570af229f6c2a33673410d0389a3...f9b966cfadf4109556cadc5bb39ddb72d0ce664e)
+
+---
+updated-dependencies:
+- dependency-name: pypa/cibuildwheel
+  dependency-version: 4.3.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",1fb656629cbd44768e46dd890e0b69df4a96d89e,4554,false,dependabot[bot],2,2,2,.github

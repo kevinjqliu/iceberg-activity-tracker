@@ -10478,3 +10478,68 @@ The parallel reader and batch sizer tests are part of `scan_test` (`ICEBERG_BUIL
 - `ArrowBatchSizer`: fixed width, sliced, variable width, nested, dictionary, string view, zero-column structs, unsupported list views, and overflow and malformed-count rejections
 
 A planned historical scan also checks that a missing residual field is reported rather than silently dropping rows. The bundle-enabled `scan_test` passes locally. Real Parquet and Avro tables are covered in Part-5. `pre-commit` is clean.",11be7bd0c796f9ab544d922f6b565691d8e6f8de,1167,false,,18,3359,76,cmake_modules; src
+apache/iceberg-cpp,c2a97c9e8fda2d736800aa9e2fb0299c56ab4292,c2a97c9,wzhuo,wngzhuo@gmail.com,2026-12-01T22:03:38+08:00,GitHub,noreply@github.com,2026-12-01T22:03:38+08:00,fix(schema): reject moves involving missing fields (#1178),,60447e78c3bcb738efb85f09b734b9aaea0cd72c,1178,false,,2,71,39,src
+apache/iceberg-cpp,a00d75eb68ceb03ca64e0709d91dff81f9994a48,a00d75e,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-12-01T07:51:26-08:00,GitHub,noreply@github.com,2026-12-01T23:51:26+08:00,fix(expression): handle -NaN upper bounds in inclusive and strict metrics evaluator (#1186),"### Problem
+
+Writers like ORC can record NaN for both lower and upper bounds when the first value in a float/double column is NaN, even if finite values are present later in the file. When that value is -NaN (for example, 0.0 / 0.0 on x86-64), pruning is incorrect.
+
+I added unit tests setting upper_bounds to -NaN to confirm my suspicion and saw them fail.
+
+Java implementation checks isNaN(lower) only because Float.compare / Double.compare collapses -NaN to +NaN at the time of comparison, so it doesn't need to handle this case.
+
+I saw the PyIceberg implementation, and it is also doing an explicit check on upper_bounds with a comment to that effect ([visitors.py#L1415-L1417](https://github.com/apache/iceberg-python/blob/fb317b2ad7cf3e144d38a972f4e3c2ab31039598/pyiceberg/expressions/visitors.py#L1415-L1417)).
+
+In existing implementation, -NaN upper bound causes both upper < lit and upper <= lit evaluate true, so without an explicit check for -NaN,
+- InclusiveMetricsEvaluator: Gt, GtEq, Eq, and In return **false**, skipping files that may match.
+- StrictMetricsEvaluator: Lt, LtEq, NotEq, and NotIn return **true**, and could be dropping files.
+
+References:
+* [Java StrictEval](https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/StrictEvalVisitor.java#L155-L202)
+* [Java InclusiveEval](https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/InclusiveEvalVisitor.java#L211-L279)
+
+### Fix
+- Check `upper->IsNaN()` in InclusiveMetricsEvaluator (Gt, GtEq, Eq, In) and return `kRowsMightMatch`.
+- Check `upper.IsNaN()` in StrictMetricsEvaluator (Lt, LtEq, NotEq, NotIn) and return `kRowsMightNotMatch`.
+
+### Tests
+- Added basic unit tests.",c2a97c9e8fda2d736800aa9e2fb0299c56ab4292,1186,false,,4,111,5,src
+apache/iceberg-cpp,7bb9f48f9ed037c0fb49840cb7de5fbd1e99958b,7bb9f48,YinZheng-Sun,57469177+YinZheng-Sun@users.noreply.github.com,2026-12-01T23:51:58+08:00,GitHub,noreply@github.com,2026-12-01T23:51:58+08:00,feat(read): read identity partition columns from file scan tasks (#1068),"Data files imported from Hive may omit identity-partitioned source columns whose values are stored in the partition tuple. This PR carries each file’s writing spec through scan planning, JSON/REST tasks and splits, and supplies identity source constants to Parquet and Avro readers.
+
+### Reading behavior
+
+- Build a per-file `id_to_constant` map keyed by source field ID, using the task’s own historical `PartitionSpec`. Tasks constructed without a spec can still read physical columns. A supplied spec must match the file’s spec ID when present.
+- Pass constants through the existing Avro and Parquet `Project` entry points and select them during recursive field projection, including primitive leaves of existing structs. Both formats use the projected Arrow type for nulls and for promotions such as decimal precision widening.
+- Read the physical column, including stored nulls, when its field ID is present in the file. For a missing ID, use the identity partition value (including null) before name mapping or the initial default, following the [column projection rules](https://iceberg.apache.org/spec/#column-projection). Materialize constants before equality-delete evaluation, including columns needed by deletes but omitted from the output.
+- Preserve upstream row-group filtering, filter binding and case sensitivity. Keep the original two-argument metrics filter interface unchanged; partition constants participate only in projection.
+
+### Scope
+
+Identity source columns only: bucket and other transforms do not reconstruct source values. `_partition`, `_spec_id` and `_file` are not added to this constant map. Nested/struct constant values and reconstruction of an entirely absent parent struct are outside this change. JSON tasks must retain the historical source-type information needed to decode partition values.
+
+The reader flow follows Java’s `PartitionUtil.constantsMap`, `GenericReader` and recursive Parquet reader construction.",a00d75eb68ceb03ca64e0709d91dff81f9994a48,1068,false,,28,507,167,src
+apache/iceberg-cpp,f4bf5b32e0f4c565a96e4934798332566d743483,f4bf5b3,lishuxu,lishuxu@gmail.com,2026-12-02T09:30:39+08:00,GitHub,noreply@github.com,2026-12-02T09:30:39+08:00,feat(rest): support OAuth2 token exchange refresh and recovery (#1132),"Honor `token-exchange-enabled` for credential-based catalog and contextual
+session refreshes. Add Basic-authenticated recovery for expired tokens and
+one final recovery attempt after retries, while preserving session identity
+and public API compatibility.",7bb9f48f9ed037c0fb49840cb7de5fbd1e99958b,1132,false,,12,1328,84,src
+apache/iceberg-cpp,abb946bd4f50616ef7fd3c659b8175bcd78f4d6c,abb946b,Xinli Shang,shangx@uber.com,2026-12-01T23:41:28-08:00,GitHub,noreply@github.com,2026-12-02T15:41:28+08:00,feat(encryption): add EncryptionManager with plaintext and standard implementations (#1071),"Part of the envelope encryption stack for #988.
+
+Adds `EncryptionManager`/`EncryptionManagerRegistry` (the pluggable manager interface
+and factory) and `StandardEncryptionManager`, the envelope encryption manager compatible
+with Java's `StandardEncryptionManager`:
+
+- Table master key in the KMS, key encryption keys (KEKs) wrapped by the KMS and rotated
+  on demand after 730 days (NIST SP 800-57), manifest-list key metadata AES-GCM encrypted
+  by a KEK with the KEK timestamp as AAD.
+- Unwrapped KEKs are reused for up to one hour.
+- The standard manager guards its mutable key state with a single mutex.
+- File wrappers expose raw files and key metadata for format-native encryption and
+  provide an AGS1 stream path. AGS1 reads use the encrypted length from key metadata.
+
+The manager interface, registry, and plaintext implementation live in core. The standard
+implementation is gated behind `ICEBERG_ENCRYPTION` in the bundle. `EncryptionUtil::MakeEncryptionManager`
+selects plaintext for tables without a key ID and uses the registered factory for encrypted tables.
+
+Extends `encryption_test` and `crypto_test` to cover manager selection, manifest-list
+decryption against a Java-produced fixture, key registration/decryption round trips,
+KEK rotation, and unwrapped-key cache expiry.",f4bf5b32e0f4c565a96e4934798332566d743483,1071,false,,36,2452,141,dev; src
+apache/iceberg-cpp,badc3184b39988664feb374910f874f25fbc2314,badc318,Gang Wu,ustcwg@gmail.com,2026-12-02T16:17:29+08:00,GitHub,noreply@github.com,2026-12-02T16:17:29+08:00,ci: run module tests on relevant changes or PR commands (#1202),,abb946bd4f50616ef7fd3c659b8175bcd78f4d6c,1202,false,,6,269,81,.github; mkdocs

@@ -37766,3 +37766,26 @@ handling and error text are unchanged.
 Calls without options still compile. Callers that pass SDK options
 change NewClient(cfg, fn) to NewClient(cfg, awskms.WithClientOptions(fn)).
 The release notes gain a compatibility entry for this.",3956c2b68ddc4914b7f8aaabd43854318921445f,2771,false,,3,27,6,encryption; website
+apache/iceberg-go,a62d635a52e2c52509533d1394fbd38b7c1963d1,a62d635,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-02T02:14:05+01:00,GitHub,noreply@github.com,2026-12-02T02:14:05+01:00,refactor!: use the standard library uuid on Go 1.27 and later (#2766),"Switch table, view, udf, catalog and cmd, tests included, from
+github.com/google/uuid to internal/uuid. internal/uuid/uuid.go is now
+the only file in the module that imports google/uuid.
+
+Call sites use only the API that google/uuid and the Go 1.27 standard
+library uuid package share. uuid.Nil becomes the zero value
+uuid.UUID{}, NewRandom and Must(NewRandom()) become New, NewString
+becomes New().String(), and the Version/Variant check on the REST
+idempotency key becomes the equivalent tests on bytes 6 and 8.
+internal/uuid gains NewV7 for the idempotency key. In tests, NewMD5
+values become fixed MustParse literals and the metadata file location
+tests check the shape of the path instead of pinning the random source
+with SetRand.
+
+No behavior change. iceberg.UUID, internal/uuid.UUID and google/uuid's
+UUID are the same type through aliases, so no exported signature
+changes.",3637784dfe721705477241e2ec77f609ab514c30,2766,false,,17,208,22,internal; literals_test.go; table; uuid_google.go; variant_cast.go; variant_cast_test.go; website
+apache/iceberg-go,e527d2ac65394ac874ea15c85d5a8e1a269137dd,e527d2a,Vishal M Shekhar,tac1ee7@gmail.com,2026-12-02T07:09:31+05:30,GitHub,noreply@github.com,2026-12-02T02:39:31+01:00,fix(cli): report unsupported output values (#2710),,a62d635a52e2c52509533d1394fbd38b7c1963d1,2710,false,,2,43,1,cmd
+apache/iceberg-go,a111caca2b167771c39eee644c83cf35b4cc97ab,a111cac,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-02T03:34:12+01:00,GitHub,noreply@github.com,2026-12-02T03:34:12+01:00,fix(table): fill identity partition columns missing from data files (#2487),"A required field that a data file does not store failed the scan with
+""required field is missing and has no default value"", even when an
+identity partition holds its value. Writers that keep partition columns out
+of their files, as Delta and Hive-style layouts do, hit this. The spec's
+column projection resolves such a field from the partition value first.",e527d2ac65394ac874ea15c85d5a8e1a269137dd,2487,false,,3,890,9,table
