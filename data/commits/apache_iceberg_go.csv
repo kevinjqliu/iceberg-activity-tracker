@@ -37797,3 +37797,29 @@ Go 1.27 builds because google/uuid.UUID no longer satisfies
 iceberg.LiteralType.
 
 Signed-off-by: Harrison Crosse <harrison@crosse.dev>",e037b40032c1b1138b8b80025d61d1d59d28acd1,2788,false,,2,8,2,table
+apache/iceberg-go,5485692126ef94781e5c9b801cb30549b9d8f861,5485692,Ayaan,103879986+AynSiddiqui@users.noreply.github.com,2026-12-04T00:05:27+05:30,GitHub,noreply@github.com,2026-12-03T19:35:27+01:00,feat(catalog/rest): resend keyed requests within the idempotency key lifetime (#2679),,1f6e7db788895bba643174047e02fe920ff4b354,2679,false,,12,1451,293,catalog; website
+apache/iceberg-go,b03e58b8f8de2d0de5c5c3e8cf189af74557e647,b03e58b,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-12-04T03:45:24+08:00,GitHub,noreply@github.com,2026-12-03T20:45:24+01:00,fix(expr): preserve nested column path in SanitizeExpression (#2793),"When sanitizing a bound predicate, `sanitizeVisitor.VisitBound` rebuilt
+the unbound reference from `pred.Term().Ref().Field().Name` (the leaf
+field name only) instead of the canonical dotted column path preserved by
+`boundRef.referenceName()`. As a result, sanitizing bound predicates over
+nested struct fields (such as `user.email == ""alice@example.com""` or
+`bucket[16](user.id) == 5`) dropped the parent struct path (`email`, `id`),
+diverging from both unbound sanitization and `BoundReference` /
+`BoundTransform` JSON marshaling.
+
+Extract a shared `boundRefName` helper (also reused by
+`BoundTransform.MarshalJSON`), use it in `sanitizeVisitor.VisitBound`,
+and add regression tests covering bound nested literal, set, unary,
+transform, and case-insensitive predicates.",5485692126ef94781e5c9b801cb30549b9d8f861,2793,false,,3,93,6,expr_json.go; visitors.go; visitors_test.go
+apache/iceberg-go,e199633db091e158127821ad62c4e5a4f3d15933,e199633,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-04T03:54:45+08:00,GitHub,noreply@github.com,2026-12-03T20:54:45+01:00,fix(cli): preserve milliseconds in expire-snapshots and info (#2794),,b03e58b8f8de2d0de5c5c3e8cf189af74557e647,2794,false,,6,17,12,cmd
+apache/iceberg-go,d34ec9db5f64c8be268964bac5157d1d73d0e55f,d34ec9d,Harrison Crosse,harrison@crosse.dev,2026-12-03T14:55:44-05:00,GitHub,noreply@github.com,2026-12-03T20:55:44+01:00,fix(compaction): reject invalid PackingLookback in Config.Validate (#2784),"Config.Validate did not check PackingLookback. A Config struct literal
+that omitted PackingLookback passed validation with lookback 0, which
+caused internal.PackingIterator to evict every candidate as a single-file
+bin and silently drop all candidates into SkippedFiles whenever
+MinInputFiles was at least 2. Values above math.MaxInt also wrapped
+negative when cast to int.
+
+Reject PackingLookback == 0 and PackingLookback > math.MaxInt in
+Config.Validate.",e199633db091e158127821ad62c4e5a4f3d15933,2784,false,,3,70,9,table; website
+apache/iceberg-go,77da3218797a64be44da57a6d3632fd5394100e3,77da321,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-04T04:56:23+09:00,GitHub,noreply@github.com,2026-12-03T20:56:23+01:00,perf(table): use column bounds for startsWith in the strict metrics evaluator (#2768),,d34ec9db5f64c8be268964bac5157d1d73d0e55f,2768,false,,3,199,2,table
+apache/iceberg-go,603718b4f65f01bb695ba5f220e60c5ab9144b7a,603718b,iceberg-capybara,vuhoangminh97@proton.me,2026-12-03T20:56:41+01:00,GitHub,noreply@github.com,2026-12-03T20:56:41+01:00,fix(table): reject duplicate replacement paths on commit retry (#2750),,77da3218797a64be44da57a6d3632fd5394100e3,2750,false,,5,184,24,table

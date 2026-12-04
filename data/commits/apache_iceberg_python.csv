@@ -10884,3 +10884,164 @@ Catalog properties are typed as strings, and passing ints and floats
 fails the mypy hook in CI.",a9262079ab50c8fbeeb0fe0404e88cedb63aee7c,4592,false,,2,53,2,pyiceberg; tests
 apache/iceberg-python,57994f56709f15478443ed2e20a0b6c503a4df15,57994f5,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-03T11:43:26Z,GitHub,noreply@github.com,2026-12-03T11:43:26Z,feat(dynamodb): accept the Java table-name property (#4593),"Java configs name the catalog table with dynamodb.table-name. Read it
 when table-name is not set, so one config works for both clients.",c7f78348921410028441d246b044198fc682c805,4593,false,,2,18,1,pyiceberg; tests
+apache/iceberg-python,5d2b1237bd64a8eb3d003bd46fa7d3f5ea1cd3d2,5d2b123,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T12:04:38Z,GitHub,noreply@github.com,2026-12-03T12:04:38Z,Use internal values for temporal initial-defaults (#4435),"* Use internal values for temporal initial-defaults
+
+A file that lacks a date, time, timestamp or timestamptz column with a
+non-null initial-default compared the Python value with bound literals,
+which hold days or microseconds.
+Equality and IN dropped matching rows, != kept them, and range predicates raised TypeError.
+Add a private NestedField accessor for the internal form, used by the
+translator, the Avro default reader and Record defaults.
+initial_default is unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Compute the internal initial-default when the field is created
+
+Convert a temporal initial-default to days or microseconds once in
+NestedField.__init__ instead of on every access. initial_default keeps the
+date or datetime.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Convert every initial-default with literal() and read it through a property
+
+Readers and bound literals now use NestedField.initial_default_value instead
+of the private attribute, and the internal value comes from
+literal(initial_default).to(field_type) for every type, not only the
+temporal ones.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",57994f56709f15478443ed2e20a0b6c503a4df15,4435,false,Isaac,9,154,4,pyiceberg; tests
+apache/iceberg-python,ec307ff6df182b661241c64f9fdd61fb2a49d8cc,ec307ff,Azwan Zuharimi,55450377+azwanzuharimi@users.noreply.github.com,2026-12-03T12:18:03Z,GitHub,noreply@github.com,2026-12-03T12:18:03Z,Remove the IN predicate limit so large IN predicates prune files (#4032),"* Prune files on large IN predicates with a min and max check
+
+An IN predicate with more than 200 values returned ROWS_MIGHT_MATCH
+before the file bounds were checked. Above that limit, plan_files kept
+every data file, so a delete or an upsert scanned the whole table.
+
+Keep the exact check at 200 values or fewer. Above the limit, compare
+only the smallest and the largest value against the file bounds. The
+result is always a superset of the exact check.
+
+Closes #4003
+
+* Remove the IN predicate limit from both visitors
+
+The min and max branch gives the same answer as the exact check at the
+first bound. Both scan every value once. The exact check also prunes a
+file when all values sit outside both bounds. Run the exact check for
+all sizes in both visitors.",5d2b1237bd64a8eb3d003bd46fa7d3f5ea1cd3d2,4032,false,,3,103,7,pyiceberg; tests
+apache/iceberg-python,e430f8998940aa4a0526d8a182f7bf7bc10defd7,e430f89,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-03T12:20:17Z,GitHub,noreply@github.com,2026-12-03T12:20:17Z,REST: Send x-amz-content-sha256 for SigV4 requests with a body (#4586),"The SigV4 adapter sets x-amz-content-sha256 only for requests without a
+body. Requests with a body (create namespace or table, commits, renames)
+go out without it, and REST catalogs that require the header reject them.
+Iceberg Java sends the header on every request.
+
+Set it to the hex SHA256 of the body. botocore's SigV4Auth signs this
+header's value as the payload hash when it is present, so the header and
+the signature stay consistent, as in standard SigV4.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",ec307ff6df182b661241c64f9fdd61fb2a49d8cc,4586,false,Claude Opus 5.5,2,49,2,pyiceberg; tests
+apache/iceberg-python,251bfa9ed5205024d10537ba91f1358759af5792,251bfa9,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T13:43:42Z,GitHub,noreply@github.com,2026-12-03T13:43:42Z,Use cachetools to make the manifest content cache thread-safe (#4527),"* Guard the manifest content cache with a lock
+
+Scan planning reads manifests on a thread pool through the FileIO's ContentCache,
+an OrderedDict without a lock, so planning could raise ""OrderedDict mutated during
+iteration"" or a KeyError. Guard get, put and clear with one lock per cache, keep
+storage reads outside it, and pickle a snapshot of the entries taken under it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Use cachetools for the manifest content cache
+
+ContentCache had no lock, so concurrent scan planning could fail. As
+suggested in review, read through a cachetools TTLCache with
+cached(lock=...) instead, keep the cached reader as a transient FileIO
+attribute, and drop ContentCache.
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",e430f8998940aa4a0526d8a182f7bf7bc10defd7,4527,false,Isaac; Fokko Driesprong,6,119,185,pyiceberg; tests
+apache/iceberg-python,a98f1a208d1e54c32c0badef3d81d2a9ccf480d7,a98f1a2,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T19:12:48Z,GitHub,noreply@github.com,2026-12-03T19:12:48Z,Fix moving a nested column added in the same schema update (#4606),"* Fix moving a nested column added in the same schema update
+
+add_column recorded the new column's parent as the path passed in, so a
+field added to a list or map of structs, or under a struct spelled in
+another case, could not be moved in the same update. Record the parent by
+the resolved struct's name in the schema, as for existing fields.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Register a column added in the same update under its schema name
+
+add_column registered the new column for moves only under the path
+passed in, so (""points"", ""z"") could not be moved as points.element.z,
+and after deleting a column of that name the move hit a StopIteration.
+Register both names; the first test now uses table_v2 like its neighbours.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Register a field added to a struct named """" as .z, not z
+
+find_column_name returns """" for a top-level struct named """", which the
+schema-name registration treated as the table root, so adding ("""", ""z"")
+also registered ""z"" and moving the top-level z raised StopIteration.
+Check for None instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",251bfa9ed5205024d10537ba91f1358759af5792,4606,false,Isaac,2,81,3,pyiceberg; tests
+apache/iceberg-python,64bdf5db21a61e0089097dba633295d61c92e6cf,64bdf5d,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T19:13:29Z,GitHub,noreply@github.com,2026-12-03T19:13:29Z,Fix StartsWith filters on dictionary-encoded columns (#4605),"* Fix StartsWith filters on dictionary-encoded columns
+
+pc.starts_with has no kernel for dictionary arrays, so LIKE 'ap%' raised in scans, deletes and
+overwrites when a string column was read as a dictionary (dictionary_columns, or a file written
+from a pandas categorical). Read the field of StartsWith and NotStartsWith as the Arrow type of its
+Iceberg type (large_string or large_binary), which decodes dictionaries and keeps binary prefixes.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Link the Arrow issue for string kernels on dictionary input
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",a98f1a208d1e54c32c0badef3d81d2a9ccf480d7,4605,false,Isaac,2,84,8,pyiceberg; tests
+apache/iceberg-python,114a96730d5c46b4f0b3c6dc5e6cc612b4f77115,114a967,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-04T09:35:25Z,GitHub,noreply@github.com,2026-12-04T09:35:25Z,Use the table's format version in union_by_name (#4604),"* Use the table's format version in union_by_name
+
+union_by_name converted a PyArrow schema with format_version=2 unless the caller passed another
+version, so on a v3 table timestamp[ns] and null columns were rejected with an error naming v2.
+format_version now defaults to None, which means the format version of the table being updated,
+the same version that the schema update checks the new schema against at commit.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test an explicit format_version and document union_by_name errors
+
+A mutant that always used the table's version still passed, so also check that format_version=2 on
+a v3 table rejects timestamp[ns]. List the PyArrow conversion errors in the docstring's Raises.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Widen the union_by_name Raises text for unsupported PyArrow types
+
+UnsupportedPyArrowTypeException is raised for any unsupported PyArrow
+type, not only for types that depend on the format version.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",64bdf5db21a61e0089097dba633295d61c92e6cf,4604,false,Isaac,3,40,3,pyiceberg; tests
+apache/iceberg-python,9abf5b1919f5767b8bd70a8fc9135183a7026257,9abf5b1,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-04T09:39:23Z,GitHub,noreply@github.com,2026-12-04T09:39:23Z,Make the content cache expiry test pass on Windows with Python 3.12 (#4611),"time.monotonic() advances in 15.6 ms steps on Windows before Python 3.13,
+and the TTLCache from #4527 reads it, so a 10 ms sleep often leaves the
+1 ms entry unexpired and the windows-unit-test (3.12) job fails. Sleep
+50 ms instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",114a96730d5c46b4f0b3c6dc5e6cc612b4f77115,4611,false,Isaac,1,2,1,tests
