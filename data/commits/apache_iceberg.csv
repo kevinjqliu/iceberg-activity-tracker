@@ -10867,3 +10867,35 @@ apache/iceberg,56c11c953d28c0547a058635babebefddfc26dcb,56c11c9,Pratham Manja,pr
 apache/iceberg,6f13ddda5f5d4d9388594c5897088539b3a108b2,6f13ddd,Bryan Keller,5475421+bryanck@users.noreply.github.com,2026-12-03T15:22:41-08:00,GitHub,noreply@github.com,2026-12-03T15:22:41-08:00,Core: Set classloader for loading format models (#19310),,56c11c953d28c0547a058635babebefddfc26dcb,19310,false,,1,5,1,core
 apache/iceberg,3747194049915f33c5accb5455273550cba04d0c,3747194,Bryan Keller,5475421+bryanck@users.noreply.github.com,2026-12-03T16:11:48-08:00,GitHub,noreply@github.com,2026-12-03T16:11:48-08:00,Core: Set classloader for loading internal format classes (#19311),,6f13ddda5f5d4d9388594c5897088539b3a108b2,19311,false,,1,5,1,core
 apache/iceberg,9cbc9ccf9ac738ddf4eea01e5db916d641e2268e,9cbc9cc,Eric Yang,jiwen624@gmail.com,2026-12-04T02:59:30-07:00,GitHub,noreply@github.com,2026-12-04T10:59:30+01:00,"Core, Flink: Fix silent duplicate rows or rows not in the branch when streaming from a branch (#19099)",,3747194049915f33c5accb5455273550cba04d0c,19099,false,,4,182,5,core; flink
+apache/iceberg,bba8c0d735bb1b4550aa6cb3e11f57ce8b7919b0,bba8c0d,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-04T14:52:19+01:00,GitHub,noreply@github.com,2026-12-04T14:52:19+01:00,"Aliyun, API, AWS, Core, ORC, Snow: Replace input loops with parameterized tests (#19320)",Generated-by: Claude Code (Claude Opus 5.5),9cbc9ccf9ac738ddf4eea01e5db916d641e2268e,19320,false,,41,1488,1550,AGENTS.md; aliyun; api; aws; core; orc; snowflake
+apache/iceberg,e90b320191e6a3183696c7149cbc6d237fffca73,e90b320,Hongyue Zhang,hongyue.apache@gmail.com,2026-12-04T17:45:42+01:00,GitHub,noreply@github.com,2026-12-04T08:45:42-08:00,Spark 4.2: List statistics files from the end version in RewriteTablePath (#19044),"Spark 4.2: List statistics files from the end version in RewriteTablePath
+
+RewriteTablePath listed the statistics and partition statistics files of every staged version file. An incremental copy re-listed the start version's statistics files, which an earlier copy already moved. After ExpireSnapshots deleted a snapshot's statistics files, older version files still referenced them, so the file list named files that no longer exist. Statistics and partition statistics files are now listed from the end version only, leaving out those the start version holds.
+
+Co-authored-by: Maximilian Michels <mxm@apache.org>
+Generated-by: Claude Code",bba8c0d735bb1b4550aa6cb3e11f57ce8b7919b0,19044,false,Maximilian Michels,2,144,3,spark
+apache/iceberg,2fb2243b6077f27980805bbf20d7fd36293860a1,2fb2243,Maximilian Michels,mxm@apache.org,2026-12-04T19:06:28+01:00,GitHub,noreply@github.com,2026-12-04T10:06:28-08:00,Spark: Add benchmark for reads after writing equality deletes (#19145),"* Spark: Add benchmark for reads after many upsert commits
+
+The existing equality delete benchmarks attach one equality delete file to
+one data file, which understates the read cost of streaming upserts. In a
+streaming job, every checkpoint commits an equality delete file that applies
+to all older data files in its partition, so data files collect hundreds or
+thousands of delete files between compactions.
+
+This PR adds a benchmark that models Flink upsert commits on a table with 10
+million rows. It compares scan planning and vectorized Spark reads after 100
+to 1000 commits, with the deletes stored as equality delete files or as
+deletion vectors, on an unpartitioned and a bucketed table. The setup
+verifies the delete files attached to each data file and checks the live rows
+against the expected row count and checksum.",e90b320191e6a3183696c7149cbc6d237fffca73,19145,false,,1,498,0,spark
+apache/iceberg,e6aff98b2e32e4ebce7da3d0381f7551fb9d9655,e6aff98,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-04T21:31:03+01:00,GitHub,noreply@github.com,2026-12-04T21:31:03+01:00,"API, Azure, Core, Delta-Lake, Flink, GCP, Snowflake, Spark: Remove redundant String.format in AssertJ assertions (#19323)",,2fb2243b6077f27980805bbf20d7fd36293860a1,19323,false,,59,136,227,AGENTS.md; aliyun; api; azure; core; data; delta-lake; flink; gcp; snowflake; spark
+apache/iceberg,d991c9fc12db2f70daadde283d7081bf2b898c16,d991c9f,Huaxin Gao,huaxin.gao11@gmail.com,2026-12-04T17:22:43-08:00,GitHub,noreply@github.com,2026-12-04T17:22:43-08:00,Core: Add class loader regression tests for register(String) (#18800),"* Core: Register internal Parquet using Iceberg's class loader
+
+* Move class loader registration test into TestInternalData
+
+* Use Iceberg's class loader in FormatModelRegistry too
+
+* move testClasspath() to TestHelpers
+
+* Simplify class loader regression tests",e6aff98b2e32e4ebce7da3d0381f7551fb9d9655,18800,false,,2,42,0,core
+apache/iceberg,8161bf778f2d8df727d3f196314e99db29f22cb6,8161bf7,Eric Yang,jiwen624@gmail.com,2026-12-05T01:00:56-07:00,GitHub,noreply@github.com,2026-12-05T09:00:56+01:00,Flink: Backport: Fix silent duplicate rows or rows not in the branch when streaming from a branch (#19329),Backports #19099,d991c9fc12db2f70daadde283d7081bf2b898c16,19329,false,,4,302,6,flink

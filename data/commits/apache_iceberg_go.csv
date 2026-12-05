@@ -37823,3 +37823,345 @@ Reject PackingLookback == 0 and PackingLookback > math.MaxInt in
 Config.Validate.",e199633db091e158127821ad62c4e5a4f3d15933,2784,false,,3,70,9,table; website
 apache/iceberg-go,77da3218797a64be44da57a6d3632fd5394100e3,77da321,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-04T04:56:23+09:00,GitHub,noreply@github.com,2026-12-03T20:56:23+01:00,perf(table): use column bounds for startsWith in the strict metrics evaluator (#2768),,d34ec9db5f64c8be268964bac5157d1d73d0e55f,2768,false,,3,199,2,table
 apache/iceberg-go,603718b4f65f01bb695ba5f220e60c5ab9144b7a,603718b,iceberg-capybara,vuhoangminh97@proton.me,2026-12-03T20:56:41+01:00,GitHub,noreply@github.com,2026-12-03T20:56:41+01:00,fix(table): reject duplicate replacement paths on commit retry (#2750),,77da3218797a64be44da57a6d3632fd5394100e3,2750,false,,5,184,24,table
+apache/iceberg-go,1ae960e553f013ff4bc5dbf7be9b6536f8159d38,1ae960e,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T19:49:16+05:30,GitHub,noreply@github.com,2026-12-04T15:19:16+01:00,fix(table): copy the metadata builder and table under the lock in Transaction.Scan (#2789),"Scan read t.meta (txnMeta and Build) and t.tbl's fields without t.mx,
+while apply swaps t.meta and ExpireSnapshots swaps t.tbl under it, so
+calling Scan concurrently with SetProperties or ExpireSnapshots on the
+same transaction was a data race. Copy the builder and read the table
+under the lock, then build the scan from those, as #2732 does for
+StagedTable.
+
+Fixes #2736",603718b4f65f01bb695ba5f220e60c5ab9144b7a,2789,false,,2,124,5,table
+apache/iceberg-go,0f2ad5e023f50120abe916cfce93a42e1cbd0fe1,0f2ad5e,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T19:49:41+05:30,GitHub,noreply@github.com,2026-12-04T15:19:41+01:00,perf(table): hash NDV sketch values from Arrow buffers (#2735),"ComputeNDVs converted every non-null value to an Iceberg literal and
+called MarshalBinary before updating the Theta sketch, costing an
+interface conversion and allocations per value.
+
+Write the single-value serialization straight from the Arrow array for
+boolean, int, long, float, double, date, time, timestamp (all units),
+decimal128, string, binary, fixed and uuid columns, and fall back to the
+literal path for anything else, including strings under binary, fixed
+or uuid columns, which the literal path converts. The bytes are
+identical, so sketches do not change.
+
+Fixes #2616",1ae960e553f013ff4bc5dbf7be9b6536f8159d38,2735,false,,3,416,0,table
+apache/iceberg-go,0d9df7a72ed793a0187827c824605aa41e7f18c1,0d9df7a,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:09+01:00,GitHub,noreply@github.com,2026-12-04T15:20:09+01:00,fix(compaction): prevent collisions between partition keys (#2749),,0f2ad5e023f50120abe916cfce93a42e1cbd0fe1,2749,false,,12,696,334,table; website
+apache/iceberg-go,08f80bc297015e28a6a2c6ffeb223abca49ce39c,08f80bc,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:26+01:00,GitHub,noreply@github.com,2026-12-04T15:20:26+01:00,fix(io): publish MemFS writer contents once (#2743),,0d9df7a72ed793a0187827c824605aa41e7f18c1,2743,false,,2,151,10,io
+apache/iceberg-go,74a8b28c76b92a9a5ae67bb659bf613daa691f89,74a8b28,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:44+01:00,GitHub,noreply@github.com,2026-12-04T15:20:44+01:00,fix(table): retain shared position deletes during compaction (#2681),,08f80bc297015e28a6a2c6ffeb223abca49ce39c,2681,false,,9,1067,117,table; website
+apache/iceberg-go,9a5596d45d407eb98129fec20556c35e520dd4fa,9a5596d,Badal Prasad Singh,badal@datazip.io,2026-12-04T21:37:02+05:30,GitHub,noreply@github.com,2026-12-04T11:07:02-05:00,ci: replace pull_request_target in the labeler workflow (#2809),"* ci
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",74a8b28c76b92a9a5ae67bb659bf613daa691f89,2809,false,,2,68,4,.github
+apache/iceberg-go,5ece42484a07b512ab3de92dc5c72c09d6299989,5ece424,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T18:33:43+01:00,GitHub,noreply@github.com,2026-12-04T12:33:43-05:00,ci: retry the Apache RAT download in the license check (#2777),"* ci: retry the Apache RAT download in the license check
+
+dev/check-license fetched the RAT jar with a plain curl, so an HTTP
+error from Maven Central was saved as the jar and a single bad response
+failed the license check with nothing retried.
+
+Pass --fail so curl treats HTTP errors as failures, and retry three
+times with --retry-all-errors. Write with -o instead of a shell redirect
+so each retry starts the file over rather than appending to it.
+--show-error prints curl's error when it gives up. The wget fallback
+gets --tries=3. The .part file, the unzip check, the messages and the
+exit codes are unchanged.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: cap curl retry time and use wget's default tries
+
+Stop retrying the RAT download with curl after 60 seconds, and drop
+--tries=3 from wget since its default already retries 20 times.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",9a5596d45d407eb98129fec20556c35e520dd4fa,2777,false,,1,1,1,dev
+apache/iceberg-go,f0b4fd76eec5c2d55aae8c36dcfde1dea42c715c,f0b4fd7,Matt Topol,zotthewizard@gmail.com,2026-12-04T12:58:15-05:00,GitHub,noreply@github.com,2026-12-04T12:58:15-05:00,fix(table): repair uuid imports after the partition key move (#2813),"#2749 moved the canonical partition key encoding from conflict_validation.go into table/internal/partition_key.go after #2764 had switched that code to internal/uuid. The merge left an unused internal/uuid import in conflict_validation.go, so the table package no longer compiles, and partition_key.go kept a direct github.com/google/uuid import.
+
+Since #2766, iceberg.UUID is the standard library uuid.UUID on Go 1.27 and later, so the google/uuid case in AppendCanonicalPartitionValue no longer matched UUID partition values there. Use internal/uuid in partition_key.go and its test, and drop the unused import.",5ece42484a07b512ab3de92dc5c72c09d6299989,2813,false,,3,2,3,table
+apache/iceberg-go,da532e10d77a8006579c29025c07ac21923dc9dd,da532e1,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T19:07:47+01:00,GitHub,noreply@github.com,2026-12-04T13:07:47-05:00,feat(catalog)!: accept a scoped FileIO registry when loading catalogs (#2800),Co-authored-by: ViktorBystrov72 <18964918+ViktorBystrov72@users.noreply.github.com>,f0b4fd76eec5c2d55aae8c36dcfde1dea42c715c,2800,false,ViktorBystrov72,17,209,48,catalog; website
+apache/iceberg-go,8a64bd7012a17b338665dc7f9c52a10af94df3cd,8a64bd7,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T23:38:36+05:30,GitHub,noreply@github.com,2026-12-04T13:08:36-05:00,fix(maintenance): keep full snapshot history for orphan cleanup (#2790),"* fix(maintenance): keep full snapshot history for orphan cleanup
+
+clean-orphan-files now loads REST tables with full snapshot history, as
+expire-snapshots does. Table.Refresh reloads a table that was loaded with
+full history through FullSnapshotHistoryLoader, so the refreshes inside
+orphan cleanup no longer fall back to a refs-only load and fail.
+
+Fixes #2690
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+* docs(maintenance): describe full-history loads for orphan cleanup
+
+api.md and the unreleased notes still said a server override that forces
+refs mode blocks deletion and that clean-orphan-files rejects refs mode.
+A LoadTableWithFullSnapshotHistory load now stays complete across
+refreshes, so name it in the DeleteOrphanFiles doc as well.
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+---------
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>",da532e10d77a8006579c29025c07ac21923dc9dd,2790,false,,9,182,14,catalog; cmd; table; website
+apache/iceberg-go,7c118162049b48cfeefe293e4299137091be9315,7c11816,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:09:25+09:00,GitHub,noreply@github.com,2026-12-04T13:09:25-05:00,fix(table): keep files with no matching rows in copy-on-write deletes (#2779),"Fixes #2778
+
+A copy-on-write `Delete` or filtered `Overwrite` rewrote data files that had no matching rows. The new file was an identical copy, and the snapshot removed and re-added it.
+
+For example, with one file holding `a`, `NULL`, `c`, `d`, deleting `name = 'b'` gave:
+
+| | added-data-files | deleted-data-files |
+|---|---|---|
+| main | 1 (4 records) | 1 (4 records) |
+| this PR | 0 | 0 |
+
+Spark's copy-on-write `DELETE` also rewrites only the files that hold matching rows.
+
+### Cause
+
+- `classifyFilesForFilteredDeletions` picks files from their stats, so it can only say a file *might* match. `b` lies between `a` and `d`, so the file is picked.
+- `rewriteFilesWithFilter` then rewrites every picked file. It never checks whether a row was actually dropped.
+- Every picked file is also passed to the concurrent-delete validator, so a concurrent delete against an untouched file failed the commit with `ErrConflictingDeleteFiles`.
+
+### Fix
+
+- Before rewriting a file, check whether the rewrite would drop any row. The check judges rows the same way as the rewrite of that file.
+  - When the rewrite preserves row lineage (v3), the check reads the file projected to the table schema and applies the survivor filter after the scan. Type promotion and initial defaults apply first.
+  - Otherwise it scans the filter columns with the negated survivor filter and stops at the first row.
+  - In both cases the file's existing deletes are applied.
+- If no row would be dropped, keep the file as it is.
+  - No rewrite, and no remove or add in the snapshot.
+  - Its position deletes, deletion vector and equality deletes stay live.
+  - It is not passed to the validator.
+- If no file changes, the delete still commits an empty snapshot. Go already does this when no file's stats match, and Java and Spark do the same.",8a64bd7012a17b338665dc7f9c52a10af94df3cd,2779,false,,6,420,23,table
+apache/iceberg-go,4982d1f0c01ae79b0ed92905d7b91858e7247d3b,4982d1f,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:11:42+09:00,GitHub,noreply@github.com,2026-12-04T13:11:42-05:00,fix(table): reject nulls in required fields when writing data files (#2782),"Fixes #2781
+
+`Transaction.Append` and `AppendTable` accepted nulls in required fields and wrote them as zero values. The commit succeeded, the manifest reported no nulls for the column, and a scan returned `0` or `""""`. A non-null struct whose required child was null was read back as a null struct, and a null element in a `list<int required>` column made the column unreadable after a scan.
+
+### Cause
+
+[`WriteRecords`](https://github.com/apache/iceberg-go/blob/3637784d/table/write_records.go#L208) checks the Arrow schema against the table schema, but `Append` passes the reader straight to [`recordsToDataFiles`](https://github.com/apache/iceberg-go/blob/3637784d/table/transaction.go#L1033-L1038). Nothing on the write path looks at the data. Even `WriteRecords` lets through a batch whose Arrow field is non-nullable but holds nulls. The Parquet writer then writes the column as required and drops the validity bitmap.
+
+### Fix
+
+- `checkRequiredNulls` walks the projected batch with the file schema. It returns `ErrInvalidArgument` and names the field when a required field holds a null and all of its parents are non-null. Nulls under a null optional struct, list or map are allowed.
+- `RollingDataWriter` runs the check right after `toRequestedSchema`. `Append`, `AppendTable`, `Overwrite`, dynamic partition overwrite, copy-on-write rewrites and `WriteRecords` all go through it.
+- Nullable Arrow fields that hold no nulls are still accepted, as before.
+- `TestPartitionedLogicalTypesRequireIntFieldIDCase` wrote nulls into required columns. The test now fills every row, since it is about partition values for logical types.
+- `defaultDataFileWriter.writeFile` runs the same check, so equality delete writes to unpartitioned tables are covered too.
+- An unknown Arrow null count counts as a possible null, so those values are inspected.
+- `RollingDataWriter.Add` returns the first error the stream reported, instead of `ErrWriterClosed` or the context error.",7c118162049b48cfeefe293e4299137091be9315,2782,false,,7,454,17,table; website
+apache/iceberg-go,ba00881d132102c4ae6ecf917c167ed5dc100a89,ba00881,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:14:00+09:00,GitHub,noreply@github.com,2026-12-04T13:14:00-05:00,fix(table): compare promoted float columns as double in row filters (#2806),"Fixes #2805
+
+After a `float` column was promoted to `double`, a row filter on old data files rounded the double literal to a float. A scan with `f > 1.1` missed a row written as `1.1f`, which reads back as `1.100000023841858`. A v2 copy-on-write `Delete` with the same filter kept the row.
+
+### Cause
+
+- `scanTranslator.VisitBound` translates the filter to the file's column names, and the caller binds it to the file schema.
+- In an old file the column is `float`, so binding converts the literal with `Float64Literal.To(Float32Type)`, which rounds it.
+- The record filter compared against the rounded literal. So did the row group statistics, dictionary and bloom filter checks, which translate the filter in `compileFileFilterPlan` and in the uncached pruning path of `processRecordsWithPlans`.
+
+### Fix
+
+- When the file column is `float` and the table column is `double`, `promotedFloatPredicate` rewrites the predicate instead of rounding the literal.
+- A float widens to a double exactly. So a literal with no exact float value is replaced by the floats just below and above it.
+  - `<` and `<=` become `<=` the float below.
+  - `>` and `>=` become `>=` the float above.
+  - `=` becomes `= below AND = above`, which no row matches. `!=` becomes `!= below OR != above`. A NULL row stays NULL, also under `NOT`.
+  - `IN` and `NOT IN` drop the members with no exact float value. When no member is left, they become the `=` or `!=` form above.
+- Literals beyond the float range use `MaxFloat32` and infinity as the neighbors.
+- Predicates whose literals have an exact float value are translated as before.
+
+Java widens the float values to double while reading instead. The rewrite gives the same rows. It keeps the comparison on the file's own type, so row group, dictionary and bloom filter pruning keep working unchanged.",4982d1f0c01ae79b0ed92905d7b91858e7247d3b,2806,false,,3,346,0,table; visitors.go; visitors_test.go
+apache/iceberg-go,af73783106714dd49f7774d15a41563435337bee,af73783,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T20:44:18+01:00,GitHub,noreply@github.com,2026-12-04T14:44:18-05:00,fix: write float and double JSON values with a fraction (#2783),"* fix: write float and double JSON values with a fraction
+
+encoding/json writes the float values 0.0 and 1.0 as 0 and 1. The spec
+(Appendix D) allows any JSON number for float and double, but Java's
+SingleValueParser only accepts a number with a fraction or an exponent
+and rejects 0 and 1. As a result:
+
+- a v3 table created by iceberg-go with a float or double default of
+  0.0 writes ""initial-default"": 0 into metadata.json, which Java's
+  SchemaParser fails to read
+- a REST scan-planning filter such as d = 1.0 is sent as ""value"": 1,
+  which a Java REST server's ExpressionParser rejects
+
+Float32Literal and Float64Literal now append "".0"" when the encoded
+number has no fraction or exponent, and NestedField does the same for
+float and double initial-default and write-default. Int defaults also
+decode to float64, so the default check is gated on the field type and
+int defaults are still written as ints. Reading is unchanged and still
+accepts both forms.
+
+Floats nested inside list, map or struct defaults built in Go are not
+changed here. Nested defaults read from JSON keep their original text.
+
+The relaxed Java reader is being discussed on dev@
+(""[DISCUSS] Accept any JSON number for float and double in
+SingleValueParser""). This change keeps iceberg-go readable by Java
+versions that are already deployed.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor: return float literals for float and double defaults
+
+Float32Literal and Float64Literal already write the fraction and reject
+non-finite values, so the RawMessage path is not needed.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",ba00881d132102c4ae6ecf917c167ed5dc100a89,2783,false,Isaac,4,87,2,expr_json.go; expr_json_test.go; types.go; types_test.go
+apache/iceberg-go,028b182ff8ef7aec8618d3f6431b580d1280eaf7,028b182,Harshil Valecha,harshilvalecha@gmail.com,2026-12-05T01:55:44+05:30,GitHub,noreply@github.com,2026-12-04T15:25:44-05:00,feat(cli): add remove-dangling-deletes command (#2816),"Fixes #2720.
+
+Adds an `iceberg remove-dangling-deletes` subcommand over `PlanDanglingDeleteFiles` / `RemoveDanglingDeleteFiles` (#2408), modeled on `clean-orphan-files`, so a full maintenance pass (compact, dangling deletes, expire, orphans) can run from the CLI.
+
+```
+iceberg remove-dangling-deletes <table> [--branch BRANCH] [--dry-run] [--yes]
+```
+
+- `--dry-run` lists the dangling delete files (path, content, and the referenced data file for deletion vectors) without committing.
+- Without `--dry-run`, text output shows the plan first and asks for confirmation, which `--yes` skips. JSON output prints only the final result, so one run produces one JSON document.
+- `--branch` defaults to `main`. A branch that doesn't exist is rejected, since a transaction on it would fork it from `main` on commit.
+- `RemoveDanglingDeleteFiles` plans again on the same transaction state. The command refuses to commit if it stages a different number of files than the plan it showed.",af73783106714dd49f7774d15a41563435337bee,2816,false,,6,491,0,cmd; website
+apache/iceberg-go,153ece98e60e3137ee7f4d905c601df82bc4294a,153ece9,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-05T04:26:04+08:00,GitHub,noreply@github.com,2026-12-04T15:26:04-05:00,docs: note millisecond CLI timestamps in release compatibility notes (#2808),"#2761 updated `iceberg snapshots` and #2794 updated `iceberg expire-snapshots` and `iceberg info` to always emit UTC timestamps with three fractional digits, including `.000Z` on whole seconds. Whole-second-only parsers such as `jq`'s `fromdate` and `fromdateiso8601` reject these values, so scripts upgrading from v0.8.0 can fail without notice. This follow-up documents the compatibility change and migration path as agreed in #2791.",028b182ff8ef7aec8618d3f6431b580d1280eaf7,2808,false,,1,1,0,website
+apache/iceberg-go,31cdf1e1e622270d6cba3097f6757cde6b8308e2,31cdf1e,Jimmy Angelakos,vyruss000@gmail.com,2026-12-04T20:26:08Z,GitHub,noreply@github.com,2026-12-04T15:26:08-05:00,fix(io): read a listed directory with no children as empty in blobfs WalkDir (#2812),"Fixes #2810
+
+## Problem
+
+`walkFS.ReadDir` returns `fs.ErrNotExist` for a directory with no entries and no `name/` marker. ADLS Gen2 with a hierarchical namespace lists such a directory after its last object is deleted, so `WalkDir` and orphan cleanup fail with `readdir <dir>: file does not exist`. #2187 fixed the case where the marker remains.
+
+## Fix
+
+`ReadDir` returns an empty list for a directory with nothing under it. A missing root is still reported by `Stat`.",153ece98e60e3137ee7f4d905c601df82bc4294a,2812,false,,2,70,8,io
+apache/iceberg-go,dfbcf6b36c1ab4b116195a5626bf2f576cc0b801,dfbcf6b,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:28:34+01:00,GitHub,noreply@github.com,2026-12-04T21:28:34+01:00,test(catalogtest): cover RenameView (#2786),"Add RenameView cases to the catalog conformance suite, following the
+rename cases in Java's ViewCatalogTests: rename within a namespace,
+rename across namespaces, rename of a missing view (ErrNoSuchView),
+rename into a missing namespace (ErrNoSuchNamespace) and rename onto an
+existing view (ErrViewAlreadyExists).
+
+The cases get the capability with catalog.As[RenamableViewCatalog] on
+top of the existing view catalog helper and skip catalogs that do not
+implement it, so no Config flag is needed. Rename-to-self is left out
+because its result is backend-specific.",31cdf1e1e622270d6cba3097f6757cde6b8308e2,2786,false,,2,151,1,catalog
+apache/iceberg-go,e462f44d23e76a315191f74bd55dc2d09be888f5,e462f44,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:29:34+01:00,GitHub,noreply@github.com,2026-12-04T21:29:34+01:00,docs: keep the notes for changes after v0.8.0 under unreleased (#2796),"describe changes merged after the v0.8.0 tag: iceberg.UUID as the
+standard library type on Go 1.27 (#2766), Transaction.ExpireSnapshots
+taking a context (#2763), AuthManager.AuthHeader taking a context
+(#2770) and awskms.NewClient taking client options (#2771). Move them,
+text unchanged, to ""Unreleased compatibility notes"" below the
+dynamodb.NewCatalog note.
+
+Two v0.8.0 notes were also reworded for those later changes. Put back
+the wording that holds for the tag: ExpireSnapshotsWithContext controls
+the staging request, and AuthHeaderWithContext returns when the
+caller's context ends.
+
+Part of #2062.",dfbcf6b36c1ab4b116195a5626bf2f576cc0b801,2796,false,,1,6,6,website
+apache/iceberg-go,64c85cb5271e656654e4b8685672e00237979816,64c85cb,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:34:47+01:00,GitHub,noreply@github.com,2026-12-04T15:34:47-05:00,ci: add a merge queue with required CI gates (#2724),"* ci: add a merge queue with required CI gates
+
+Test every PR against current main before it lands. #2655 merged on a
+stale green and left main's table tests failing to compile until #2706.
+
+The workflows that gate a merge (Go, Go Integration, Audit and Verify,
+CodeQL, zizmor, ASF Allowlist Check and the license check) now also run
+on merge_group. Go and Go Integration each get an aggregate job,
+go-ci-required and go-integration-required, which runs with always() and
+fails unless every job it needs succeeded. This gives branch protection
+stable names, since the matrix job names include the Go and Spark
+versions.
+
+Audit and Verify runs on push to every branch, so it now skips
+gh-readonly-queue/** pushes. Otherwise a push run on the queue's SHA would
+share its concurrency group and could cancel the merge_group run.
+
+.asf.yaml now lists the required contexts and drops strict, because the
+queue does the rebase onto main. It also adds a merge_queue ruleset on
+the default branch with the same settings as apache/iceberg-python: squash,
+one entry built and merged at a time, 90 minute check timeout. API
+compatibility, the labeler and the CodeQL upload status stay out of the
+required set.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: move branch protection into rulesets to match pyiceberg
+
+Replace classic protection with a Default Branch Protection ruleset, add
+the ASF infra and committer bypass actors, move the required checks into
+the Merge Queue ruleset, and build two entries with a 180 minute timeout.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: run required gate jobs on ubuntu-slim
+
+The gate jobs only run a bash check, so a slim runner is enough and
+usually picks up faster than ubuntu-latest.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Matt Topol <matt@columnar.tech>",e462f44d23e76a315191f74bd55dc2d09be888f5,2724,false,Matt Topol,8,93,9,.asf.yaml; .github
+apache/iceberg-go,ad887286bcdf2151b3f278d72759d4f99964b1c8,ad88728,Mohamed Reguigui,mohamedreguigui2004@gmail.com,2026-12-04T21:53:52Z,GitHub,noreply@github.com,2026-12-04T21:53:52Z,fix(io): use the storage domain from ADLS locations (#2814),"* fix(io): use the storage domain from ADLS locations
+
+* docs(io): describe the storage domain derived from ADLS locations
+
+---------
+
+Co-authored-by: Matt Topol <matt@columnar.tech>",64c85cb5271e656654e4b8685672e00237979816,2814,false,Matt Topol,3,50,3,io; website
+apache/iceberg-go,58271b9adcfc672b252e652b323b015e838ec989,58271b9,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T22:06:09Z,GitHub,noreply@github.com,2026-12-04T22:06:09Z,perf(table): fold identity partition constants once per file task (#2820),"Convert a file's identity partition constants and fold the row and
+row-group filters with them once per file task, and pass the results
+down, instead of converting the constants on every record batch in
+projectToRequestedSchema and folding the row-group filter again in
+processRecordsWithPlans. The check that skips the cached filter plans
+for a folded filter moves into one helper shared by recordsFromTask and
+producePosDeletesFromTask.
+
+Fixes #2755
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",ad887286bcdf2151b3f278d72759d4f99964b1c8,2820,false,Matt Topol,3,110,50,table
+apache/iceberg-go,e86db0ae42beecdf06deceec821cfc3cf326a4e6,e86db0a,Harrison Crosse,harrison@crosse.dev,2026-12-04T22:21:18Z,GitHub,noreply@github.com,2026-12-04T22:21:18Z,perf(table): stream bin-pack compaction scans without task reordering (#2818),"* perf(table): stream bin-pack compaction scans without task reordering
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(table): note bin-pack batch interleaving on WithCompactionScanConcurrency
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",58271b9adcfc672b252e652b323b015e838ec989,2818,false,Matt Topol,5,546,46,table
+apache/iceberg-go,43e3820a05ef2d185f231b1605051d6f1b1547c5,43e3820,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-05T00:35:23Z,GitHub,noreply@github.com,2026-12-05T00:35:23Z,test(catalogtest): cover UpdateView (#2785),"* test(catalogtest): cover UpdateView
+
+Add UpdateView cases to the shared catalog conformance suite for every
+catalog that implements catalog.UpdatableViewCatalog. They check that a
+set-properties update shows up on the returned view and on a fresh
+LoadView, that a remove-properties update drops the key again, that
+updating a missing view returns catalog.ErrNoSuchView, and that a stale
+AssertViewUUID requirement returns table.ErrCommitFailed and leaves the
+view's properties unchanged.
+
+The cases are registered after LoadMissingView. Catalogs without the
+capability skip them. Version updates are left for a follow-up.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* test(catalogtest): skip UpdateView cases when the catalog does not support them
+
+Probe UpdateView and skip on ErrNotImplemented, as the other capability
+helpers do, and mention UpdatableViewCatalog in the package doc.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",e86db0ae42beecdf06deceec821cfc3cf326a4e6,2785,false,,2,155,2,catalog
