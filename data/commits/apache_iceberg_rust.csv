@@ -36467,3 +36467,51 @@ Co-authored-by: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.
 apache/iceberg-rust,ea17ba2d5e45b744b7ab9726bd5f6655ad285161,ea17ba2,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-05T00:45:41Z,GitHub,noreply@github.com,2026-12-05T00:45:41Z,feat(property-macro): support required property fields (#3810),"* feat(property-macro): support required property fields
 
 * feat(property-macro): support required with parse_properties_with",6cca8cdec6881d057581bdf9cc21c3ad426c0283,3810,false,,24,737,26,crates
+apache/iceberg-rust,018f46becbedb6d00d2bc78eb75cec8bcdf7926a,018f46b,Shawn Chang,schang@apache.org,2026-12-07T11:20:58Z,GitHub,noreply@github.com,2026-12-07T11:20:58Z,feat(transaction): Add MergingSnapshotProducer and ManifestFilter (#3564),"* feat(transaction): Add MergingSnapshotProducer and ManifestFilter
+
+- Add MergingSnapshotProducer as a Transaction state to store deleted files
+- Add ManifestFilterManager to cache the manifests across transaction attempts
+- Widen removed files' partition values to the current schema's types when
+  building the summary key, as Java's manifest reader does
+
+* address review: build ManifestFilterManager with a builder
+
+The removal conditions (content, files to remove, fail_missing_delete_paths,
+dangling DVs) are fixed at build time; the per-attempt cache has no setter,
+so after build() the only way to change a manager is filter().
+
+* address review: PartitionSpec::resolve, shared test helpers
+
+- Add PartitionSpec::resolve(schema, partition) -> Result<Struct>, which
+  widens a stored partition value to the type the schema declares now
+  (int -> long, float -> double). build_summary resolves a removed file's
+  partition before rendering the summary key; the unit tests move to
+  spec/partition.rs with it.
+- Move the snapshot producers' test helpers (data_file, append_to,
+  with_snapshot) into the crate-level test_utils module.
+
+* address review: AttemptContext, reject a blob range on a non-Puffin file
+
+- AttemptContext bundles what one attempt writes against (table,
+  snapshot id, commit UUID, manifest counter, owned artifacts) and
+  allocates manifest paths, so ManifestFilterManager::filter takes it
+  instead of five per-attempt arguments and both producers' added
+  manifests go through the same path allocation.
+- RemovedFileIdentity::try_of fails for a file that carries a blob range
+  but is not a Puffin file, or carries half a range. The manager keeps
+  the files as named and converts them per attempt, so the error comes
+  out of filter() and cannot be skipped.",ea17ba2d5e45b744b7ab9726bd5f6655ad285161,3564,false,,11,2189,137,crates
+apache/iceberg-rust,676f62db8d220d128d173912f8ef1dcd5bd3664f,676f62d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-07T11:21:38Z,GitHub,noreply@github.com,2026-12-07T11:21:38Z,chore(deps): Bump zstd from 0.13.3 to 0.14.3 (#3792),"Bumps [zstd](https://github.com/gyscos/zstd-rs) from 0.13.3 to 0.14.3.
+- [Release notes](https://github.com/gyscos/zstd-rs/releases)
+- [Commits](https://github.com/gyscos/zstd-rs/compare/v0.13.3...v0.14.3)
+
+---
+updated-dependencies:
+- dependency-name: zstd
+  dependency-version: 0.14.3
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",018f46becbedb6d00d2bc78eb75cec8bcdf7926a,3792,false,dependabot[bot],1,7,7,Cargo.lock
