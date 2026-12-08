@@ -38414,3 +38414,274 @@ updated-dependencies:
 
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",6bb260fe6993f138cd61b3ce76a0fc12e27d1e47,2834,false,dependabot[bot],1,2,2,.github
+apache/iceberg-go,f5aa89b4af3aebbc4730b817039551d5b86bd933,f5aa89b,Anshu Raj Bisoyi,anshurajbisoyi98@gmail.com,2026-12-07T18:44:59Z,GitHub,noreply@github.com,2026-12-07T18:44:59Z,fix(table): infer partitions from footer bounds in none and counts metrics modes (#2729),"* fix(table): infer partitions from footer bounds in none and counts metrics modes
+
+Partition inference skipped footer bounds for columns in none or counts
+metrics mode, so importing a file partitioned on such a column recorded a
+null partition. Keep those bounds for inference and validation only; the
+metrics mode still controls what is written to the manifest.
+
+Fixes #2716
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* fix(table): reject partition inference for files with nulls and values
+
+Parquet bounds describe only non-null values, so a file holding both
+nulls and values was assigned the non-null partition and IS NULL scans
+skipped its null rows. Track complete null counts in every metrics mode
+and refuse to infer a partition when they show the source column has
+both.
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* fix(table): read extra footer stats only for partition sources
+
+Remove a leftover invalidateCol loop that broke the build after merging
+main. Read bounds and null counts outside the metrics mode only for
+partition source columns, so other none and counts columns behave as on
+main. Keep a null count reported by any row group even when another row
+group omits its null count.
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* docs: add compatibility notes for partition inference changes
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+---------
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",539dc8b017c7f162625d177d5549266c80d2b611,2729,false,Matt Topol,6,215,10,table; website
+apache/iceberg-go,3a1c4b1a7277b9f749f719c5679152134357f1cf,3a1c4b1,iceberg-capybara,vuhoangminh97@proton.me,2026-12-07T18:49:50Z,GitHub,noreply@github.com,2026-12-07T18:49:50Z,fix(table): apply historical nested defaults when filtering rows (#2747),"* fix(table): apply historical nested defaults when filtering rows
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): cover nested defaults in copy-on-write deletes
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): preserve partition constants for nested defaults
+
+* fix(table): preserve copy-on-write filter errors
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",f5aa89b4af3aebbc4730b817039551d5b86bd933,2747,false,Minh Vu; Iceberg Capybara,4,318,13,table
+apache/iceberg-go,9f680ac79ef8737cdcb6f1e6d7973b46f44848c1,9f680ac,iceberg-capybara,vuhoangminh97@proton.me,2026-12-07T18:58:17Z,GitHub,noreply@github.com,2026-12-07T18:58:17Z,perf(table): decode v2 snapshot history directly (#2746),"* perf(table): decode v2 snapshot history directly
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* perf(table): document eager metadata parser tradeoffs
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): satisfy metadata lint
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): avoid mutating metadata fuzz seeds
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",3a1c4b1a7277b9f749f719c5679152134357f1cf,2746,false,Minh Vu; Iceberg Capybara,4,745,13,table
+apache/iceberg-go,ce9d7855d76f3e5178a4742170ff73fa844470d0,ce9d785,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-07T18:58:23Z,GitHub,noreply@github.com,2026-12-07T18:58:23Z,fix(table): read Parquet files with partial field IDs by ID only (#2687),"* fix(table): read Parquet files with partial field IDs by ID only
+
+A file with a field ID at any depth is resolved by ID alone; the name
+mapping applies only to files without field IDs. Fields without an ID,
+lists without an element ID and maps without a key or value ID are
+absent. Do not restore the per-field mapping fallback: it mixes two
+resolution modes in one file, which the spec's Column Projection rules
+exclude.
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): do not read columns under an absent field
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): reject add-files of a file with partial field IDs
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): give the id column a field ID in the timestamp millis tests
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): cover equality deletes and rewrites of files with partial field IDs
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* docs: note the effects of partial field IDs on existing tables and delete files
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",9f680ac79ef8737cdcb6f1e6d7973b46f44848c1,2687,false,,8,721,9,table; website
+apache/iceberg-go,07cb8057a600e72f96e834c26527932801d73479,07cb805,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-07T19:09:18Z,GitHub,noreply@github.com,2026-12-07T19:09:18Z,fix(compaction): honor delete thresholds for small rewrite groups (#2833),"* fix(compaction): honor delete thresholds for small rewrite groups
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+* style(compaction): add blank lines before returns
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+---------
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>",ce9d7855d76f3e5178a4742170ff73fa844470d0,2833,false,,2,133,28,table
+apache/iceberg-go,00105515c4ac8ae5ef5934bf7b092c8dc0d67dff,0010551,Harrison Crosse,harrison@crosse.dev,2026-12-07T19:10:29Z,GitHub,noreply@github.com,2026-12-07T19:10:29Z,perf(table): cache writer schema projection with zero-copy relabel fast path (#2831),"* perf(table): cache writer schema projection with zero-copy relabel fast path
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): update lastInputSchema on structurally equal schema cache hit
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",07cb8057a600e72f96e834c26527932801d73479,2831,false,,3,1941,12,table
+apache/iceberg-go,f3915a10bae3ec8b03bbd95fab8e410d3b992f9f,f3915a1,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-12-07T19:12:29Z,GitHub,noreply@github.com,2026-12-07T19:12:29Z,fix: write temporal column defaults as ISO-8601 strings (#2717),"* fix: write temporal column defaults as ISO-8601 strings
+
+Date, time and timestamp defaults were written to metadata JSON as the
+underlying integer, such as ""initial-default"":17486, which Java's
+SingleValueParser rejects, so Java could not load the table. Scans also
+failed on the spec's string form, as written by Java, when projecting a
+column missing from a data file.
+
+Write these defaults in the spec's JSON single-value form, rewriting
+numeric defaults from older iceberg-go versions too, and parse the string
+form in defaultToScalar.
+
+Closes #2715
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* fix: keep nanosecond temporal defaults exact and store them as strings
+
+Numeric date, time and timestamp defaults from older iceberg-go versions
+were decoded through float64, so a timestamp_ns default such as
+1510871468123456789 was rewritten 21ns off. Decode them as int64 and keep
+the spec's string form, the form Java writes.
+
+NewSchema now stores temporal defaults as these strings too, as it does
+for binary and fixed defaults, so a schema equals itself after a
+metadata round trip.
+
+Writing a date or timestamp default outside the years 0000 to 9999, or
+a time outside a single day, now fails instead of writing a string that
+cannot be parsed back.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* test: expect ISO-8601 timestamptz defaults in TestTimestampTzDefaults
+
+#2726 added TestTimestampTzDefaults asserting typed Timestamp and
+TimestampNano defaults. Temporal defaults are now stored as ISO-8601
+strings, so assert the string forms instead.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",00105515c4ac8ae5ef5934bf7b092c8dc0d67dff,2717,false,Claude Opus 5.5,9,503,22,defaults.go; defaults_test.go; schema.go; table; types.go; types_test.go; website
+apache/iceberg-go,9240ae2588d5698befd4773c68593b931ef9610e,9240ae2,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-07T19:17:24Z,GitHub,noreply@github.com,2026-12-07T19:17:24Z,test(catalogtest): cover table and view name collisions (#2797),"* test(catalogtest): cover table and view name collisions
+
+Add three conformance cases for catalogs with views:
+CreateViewOverExistingTable, CreateTableOverExistingView and, when the
+catalog supports renaming tables, RenameTableOntoExistingView. Each
+asserts that the call fails and that the object already at that name is
+unchanged: the table still loads with TableSchema, and the view still
+has its schema, SQL and dialect.
+
+The error may be either ErrTableAlreadyExists or ErrViewAlreadyExists.
+SQL and Hive return the sentinel for the object that exists, while REST
+maps a 409 to the sentinel for the call being made, so the suite
+accepts both rather than picking one behavior.
+
+Catalogs without views skip the cases.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* test(catalogtest): check the source table survives a rejected rename
+
+Also reword the collision sentinel comment: which sentinel comes back
+varies by catalog and operation.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",f3915a10bae3ec8b03bbd95fab8e410d3b992f9f,2797,false,,2,113,0,catalog
+apache/iceberg-go,766da6bc1d146872cc2b79f9e1b03a70549bce86,766da6b,Badal Prasad Singh,badal@datazip.io,2026-12-07T19:23:44Z,GitHub,noreply@github.com,2026-12-07T19:23:44Z,fix(table): validate commits that create a branch against main (#2807),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",9240ae2588d5698befd4773c68593b931ef9610e,2807,false,,4,312,18,table
+apache/iceberg-go,55a4fb9e3de1c07a73955d14c946a81cad768b1c,55a4fb9,Colton Loftus,70598503+C-Loftus@users.noreply.github.com,2026-12-07T19:27:27Z,GitHub,noreply@github.com,2026-12-07T19:27:27Z,feat(table): prune Parquet row groups with GEOMETRY bbox statistics (#2795),"* Add geometry row group bbox pruning
+
+* respond to feedback
+
+* address feedback",766da6bc1d146872cc2b79f9e1b03a70549bce86,2795,false,,11,315,18,expr_bbox_test.go; exprs.go; table; visitors.go
+apache/iceberg-go,38c81b6b5c6ce3ee2f8c6da1d37890cefb52aecb,38c81b6,Badal Prasad Singh,badal@datazip.io,2026-12-07T19:29:00Z,GitHub,noreply@github.com,2026-12-07T19:29:00Z,"fix(table): key partition writers by partition values, not path (#2801)","* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",55a4fb9e3de1c07a73955d14c946a81cad768b1c,2801,false,,4,144,19,table
+apache/iceberg-go,2306fcb79a1d280c52d3e71735af3e94b36730eb,2306fcb,TT1nKer,hostsjimi@gmail.com,2026-12-07T19:33:33Z,GitHub,noreply@github.com,2026-12-07T19:33:33Z,feat(table): skip delete manifests that cannot apply to a row-limited scan (#2848),"* feat(table): skip delete manifests that cannot apply to a row-limited scan
+
+An unfiltered, row-limited local scan stops opening manifests once the
+manifest-list row counts cover the limit, but only when the snapshot has
+no delete manifests. Keep that shortcut when no delete can apply to the
+selected data: take the shortest prefix of data manifests whose row
+counts reach the limit and whose minimum sequence numbers are strictly
+greater than every delete manifest's sequence number, and plan it
+without the delete manifests. Unknown counts or sequence numbers, or an
+insufficient prefix, keep the existing planner.
+
+Closes #2756
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+
+* test(table): cover equality deletes in row-limited planning
+
+Add an equality delete case to the row-limited planning tests: an older
+equality delete manifest is skipped, and one committed with its data, as
+an upsert writer does, keeps the full plan and is attached only to the
+older data file. taskDeleteCounts now counts all three kinds of delete
+files.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+
+---------
+
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",38c81b6b5c6ce3ee2f8c6da1d37890cefb52aecb,2848,false,Claude Opus 5.5,3,502,23,table

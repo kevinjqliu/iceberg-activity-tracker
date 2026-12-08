@@ -10609,3 +10609,47 @@ updated-dependencies:
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",3569059a4b5723edd249e2566bc7b8cc30ce0674,1216,false,dependabot[bot],1,1,1,.github
 apache/iceberg-cpp,73ea6ee6a09dd5cdbbe9856a8723f21d77197c8f,73ea6ee,Haoxiang Meng,52441206+fairytale0828@users.noreply.github.com,2026-12-07T11:23:08+08:00,GitHub,noreply@github.com,2026-12-07T11:23:08+08:00,fix(parquet): accept large_string and large_binary from stored Arrow schema (#1204),Co-authored-by: kiwimeng <kiwimeng@tencent.com>,8ba59f317a89dcf6f3d93c2b459a0fd13c072e8b,1204,false,kiwimeng,2,34,2,src
+apache/iceberg-cpp,ffbc22421890970a1c24fe8938f5e59766886e0c,ffbc224,Manu Zhang,OwenZhang1990@gmail.com,2026-12-08T09:52:23+08:00,GitHub,noreply@github.com,2026-12-08T09:52:23+08:00,fix(metadata): validate snapshot bounds at catalog and build boundaries (#1206),"## Why
+
+If a retained snapshot has a sequence number above the table's `last-sequence-number`, a subsequent commit can reuse an already assigned sequence number. Iceberg Java rejects that inconsistency when it constructs table metadata; C++ should also reject it before using or persisting the metadata.
+
+## What
+
+- Check the retained-snapshot sequence bound and the v1 zero-sequence rule at metadata file, REST, and builder boundaries, outside JSON serde.
+- Preserve Java's existing add-time exemption for parentless snapshots and leave row-lineage rules unchanged.
+- If a successful REST commit returns inconsistent metadata, log the validation failure and return `CommitStateUnknown` so the client preserves staged files and does not replay the POST.",73ea6ee6a09dd5cdbbe9856a8723f21d77197c8f,1206,false,,8,205,6,src
+apache/iceberg-cpp,6e732c9fb60bc2226079be175536daa34c76033b,6e732c9,Xiening Dai,xndai@users.noreply.github.com,2026-12-08T00:01:31-08:00,GitHub,noreply@github.com,2026-12-08T16:01:31+08:00,feat(stats): derive content_stats types and stats field IDs (#1128),"Closes #1127. Part of #1107.
+
+Adds `ContentStatsUtil` (`src/iceberg/stats/content_stats_util.{h,cc}`) for the v4 `content_stats` struct, following the spec's [Content Stats](https://iceberg.apache.org/spec/#content-stats) section (apache/iceberg#14234; `total_bytes` from apache/iceberg#18308). `BaseId`, `FieldId` and `StatOffset` map between table field IDs and stats IDs (`10_000 + 200 * field-id`, and 9000/9200 for `_last_updated_sequence_number`/`_row_id`). `StatsWriteType(schema, MetricsConfig)` builds the struct a writer puts in manifests: bounds for `truncate`/`full` (`geo_lower`/`geo_upper` structs for geo types), the counts, `nan_value_count` for float/double, `total_bytes` for variable-length types, and no stats for fields in lists or maps. `StatsReadType(schema, field_ids)` builds the projection a reader asks for.
+
+This ports Java's `StatsUtil` with one difference. The spec includes `null_value_count` for optional fields only, but Java writes it for every field since apache/iceberg#17413, and a required field inside an optional struct can still be null. The write type follows the spec, and the read type also projects the count for required fields, so stats written by Java are read.
+
+## Testing
+
+New `content_stats_util_test.cc` (13 tests, in `schema_test`):
+
+- **ID math**: `BaseId`, `FieldId` and `StatOffset` round-trip every offset for several field IDs, including the last storable ID (999_949), plus the reserved `_last_updated_sequence_number`/`_row_id` ranges, the unassigned 9_400-9_999 (NotSupported) and out-of-range IDs (InvalidArgument).
+- **Spec examples**: the `id`/`data` and geometry `location` examples from the spec, compared field by field (IDs, names, types, docs), with `geo_lower`/`geo_upper` for geometry and geography.
+- **Types and modes**: every primitive type plus variant, required and optional (which stats are present and the bound types); `none`/`counts`/`truncate`/`full` and per-column overrides through `MetricsConfig`.
+- **Schema shapes**: nested structs (`_`-joined names), fields in lists and maps skipped, field IDs too large to store.
+- **Read type**: mode `full`, deduplicated and sorted, unknown IDs ignored, covers the write type; projected with `Project()` against Java-shaped stats (required `null_value_count` read) and spec-shaped stats (read as null).
+
+`cmake --build`, the full ctest suite, `pre-commit` and clang-tidy 22.1.8 pass locally.",ffbc22421890970a1c24fe8938f5e59766886e0c,1128,false,,7,1173,0,src
+apache/iceberg-cpp,ac788ce95761043b6af375c4e15ced48aa397f60,ac788ce,advancedxy,807537+advancedxy@users.noreply.github.com,2026-12-08T16:02:16+08:00,GitHub,noreply@github.com,2026-12-08T16:02:16+08:00,fix: exclude void transforms from redundancy check for v1 partition evolution (#1218),,6e732c9fb60bc2226079be175536daa34c76033b,1218,false,,3,59,14,src
+apache/iceberg-cpp,6c464298741973d6f6398b34752bd7bc70e21ec8,6c46429,wzhuo,wngzhuo@gmail.com,2026-12-08T16:04:05+08:00,GitHub,noreply@github.com,2026-12-08T16:04:05+08:00,fix: accept any JSON number for float and double in LiteralFromJson (#1212),"The spec defines float and double single values as JSON numbers, but
+LiteralFromJson only accepted floating-point literals, so whole-number
+literals such as 0 were rejected. Accept any JSON number, and reject
+values that overflow to infinity.",ac788ce95761043b6af375c4e15ced48aa397f60,1212,false,,2,87,6,src
+apache/iceberg-cpp,2f392e72263b026b7a2ee8470260c6016d067d5e,2f392e7,wzhuo,wngzhuo@gmail.com,2026-12-08T16:05:28+08:00,GitHub,noreply@github.com,2026-12-08T16:05:28+08:00,test: run the partition-transforms surface of iceberg-verification (#1173),"Add the partition-transforms surface to verification_test, covering all
+eight subdirectories: identity, bucket, truncate, year, month, day, hour
+and void.
+
+Each case binds `input.transform` to `input.source_type` through
+TransformFromString and Transform::Bind, checks that the result type is
+one of `decoded.result_types`, and applies the bound transform to each
+input value. Values are decoded from the surface's language-neutral form
+through LiteralFromJson, except that long values are decimal strings in
+this surface. Expected values are decoded under the result type and
+compared as literals, so offset-equivalent timestamptz strings and
+scale-preserving decimals compare by value. Failures are labeled
+`result_type` or `values[<index>]` as the surface README requires.",6c464298741973d6f6398b34752bd7bc70e21ec8,1173,false,,6,231,20,src

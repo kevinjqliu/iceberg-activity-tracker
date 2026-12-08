@@ -36515,3 +36515,46 @@ updated-dependencies:
 
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",018f46becbedb6d00d2bc78eb75cec8bcdf7926a,3792,false,dependabot[bot],1,7,7,Cargo.lock
+apache/iceberg-rust,23093d726a07cfb0359fa213354412a3b3321375,23093d7,Xander,zander181@googlemail.com,2026-12-07T21:31:26Z,GitHub,noreply@github.com,2026-12-07T21:31:26Z,deps: bump serde_json to 1.0.157 (#3852),"* deps: bump serde_json to 1.0.157
+
+Fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650, which fail the security
+audit.
+
+* deps: raise the serde_json minimum to 1.0.157
+
+So iceberg can't build against serde_json versions affected by
+RUSTSEC-2026-0649 and RUSTSEC-2026-0650.",676f62db8d220d128d173912f8ef1dcd5bd3664f,3852,false,,2,3,3,Cargo.lock; Cargo.toml
+apache/iceberg-rust,c7e676cfff5192c43c812fb451dcc17049a37365,c7e676c,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-08T01:32:19Z,GitHub,noreply@github.com,2026-12-08T01:32:19Z,refactor(hms): derive catalog configuration from properties (#3104),"* refactor(hms): derive catalog configuration from properties
+
+Use the shared property derive for HMS settings while retaining address and warehouse validation and transport fallback behavior.
+
+Tracks [apache/iceberg-rust#3098](https://github.com/apache/iceberg-rust/issues/3098).
+
+Generated-by: Codex
+
+* refactor(hms): derive Default on builder and expand properties tests
+
+* refactor(hms): validate required address and warehouse in properties",23093d726a07cfb0359fa213354412a3b3321375,3104,false,,4,300,95,Cargo.lock; crates
+apache/iceberg-rust,7e3ea1409b776bb7f9e33ef8a45aa3dc8c12afbb,7e3ea14,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-08T09:11:49Z,GitHub,noreply@github.com,2026-12-08T09:11:49Z,refactor(catalog)!: return the committed metadata from update_table (#3784),"* refactor(catalog)!: return the committed metadata from update_table
+
+Catalog::update_table and SessionCatalog::update_table now return an
+UpdateTableResult with the table's metadata and metadata location after
+the commit, and Transaction applies that metadata to its own table. The
+table keeps its FileIO, so a REST catalog's table config and vended
+credentials survive a commit, as in Java, where a commit only updates the
+metadata.
+
+Table keeps the KMS client it was built with, so the committed table's
+encryption manager is rebuilt from the new metadata: it knows keys other
+writers added, and follows a commit that turns encryption on, rotates the
+key or turns it off. The table keeps its object cache. If the manager
+can't be rebuilt, such as without a KMS client, the commit still
+succeeds and the table keeps its encryption state, with a warning.
+
+* refactor: drop the encryption manager rebuild after a commit
+
+* fix: add the metadata's new keys to the encryption manager in with_metadata
+
+* refactor: rebuild the encryption manager in with_metadata
+
+* test: replace the REST commit test with an update_table suite",c7e676cfff5192c43c812fb451dcc17049a37365,3784,false,,29,385,92,crates

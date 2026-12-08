@@ -11045,3 +11045,77 @@ and the TTLCache from #4527 reads it, so a 10 ms sleep often leaves the
 50 ms instead.
 
 Co-authored-by: Isaac <no-reply@databricks.com>",114a96730d5c46b4f0b3c6dc5e6cc612b4f77115,4611,false,Isaac,1,2,1,tests
+apache/iceberg-python,7ebad1b540e2748bec935e485ba77bf38b3cbb35,7ebad1b,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-07T22:22:42Z,GitHub,noreply@github.com,2026-12-07T22:22:42Z,Glue: Keep Glue column comments on commit (#4644),"Every commit rebuilds the Glue StorageDescriptor columns from the Iceberg
+schema, so a comment added to a column in Glue (for example in the Glue
+console) was dropped on the next append or property change. Java's
+IcebergToGlueConverter keeps the existing Glue comment when the field has
+no doc. Do the same: the field doc still wins when set.",9abf5b1919f5767b8bd70a8fc9135183a7026257,4644,false,,2,46,2,pyiceberg; tests
+apache/iceberg-python,a21229fab35691e42dd39937048c9e83e9630b50,a21229f,Shawn,118158941+kevinWangSheng@users.noreply.github.com,2026-12-07T22:23:09Z,GitHub,noreply@github.com,2026-12-07T22:23:09Z,docs: Drop pyarrow.use-large-types-on-read from the configuration docs (#4639),"docs: Remove the pyarrow.use-large-types-on-read property
+
+The property was deprecated in 0.10.0 and removed in 0.11.0 (#2983).
+Setting it no longer changes the types that table scans return.
+
+Generated-by: Claude Code (claude-opus-5-5)",7ebad1b540e2748bec935e485ba77bf38b3cbb35,4639,false,,1,0,10,mkdocs
+apache/iceberg-python,a4bb76caa06b7ba0b2361826f1f126584c0f1dde,a4bb76c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-07T22:25:18Z,GitHub,noreply@github.com,2026-12-07T22:25:18Z,Build: Bump filelock from 4.2.1 to 4.3.0 (#4633),"Bumps [filelock](https://github.com/tox-dev/filelock) from 4.2.1 to 4.3.0.
+- [Release notes](https://github.com/tox-dev/filelock/releases)
+- [Changelog](https://github.com/tox-dev/filelock/blob/main/docs/changelog.rst)
+- [Commits](https://github.com/tox-dev/filelock/compare/4.2.1...4.3.0)
+
+---
+updated-dependencies:
+- dependency-name: filelock
+  dependency-version: 4.3.0
+  dependency-type: indirect
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a21229fab35691e42dd39937048c9e83e9630b50,4633,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,32f6330ccbd97b39fc6fb521cfec88e5943e71a7,32f6330,Anish Mehta,145196704+anishmehta24@users.noreply.github.com,2026-12-07T22:41:12Z,GitHub,noreply@github.com,2026-12-07T22:41:12Z,Accept the Z designator in timestamptz strings (#4015),"* Accept the Z designator in timestamptz strings
+
+* Accept lowercase z and timestamps without seconds",a4bb76caa06b7ba0b2361826f1f126584c0f1dde,4015,false,,2,27,6,pyiceberg; tests
+apache/iceberg-python,331079d84550acca35b6ce233e56d4560c289968,331079d,Tom Ron,rontom@gmail.com,2026-12-07T22:45:59Z,GitHub,noreply@github.com,2026-12-07T22:45:59Z,Skip set-properties updates that change nothing (#4632),"Setting properties to the values they already have still recorded the update, bumping last_updated_ms and defeating the catalogs' skip-commit check, so a metadata version was written for a commit that changes nothing. Record the update only when the merged properties differ from the current ones, matching the remove-properties handler (#4545) and Java's PropertiesUpdate.",32f6330ccbd97b39fc6fb521cfec88e5943e71a7,4632,false,,3,43,0,pyiceberg; tests
+apache/iceberg-python,7c6f38dd8b51dfbc1a5208b7052e354bed726c54,7c6f38d,Daeseong Kim,a9251992@gmail.com,2026-12-07T22:47:30Z,GitHub,noreply@github.com,2026-12-07T22:47:30Z,Skip remove-snapshots commits that change nothing (#4638),"ExpireSnapshots stages a RemoveSnapshotsUpdate even when no snapshot is
+selected. Applying it with no snapshot ids still recorded the update, so
+update_table_metadata bumped last_updated_ms and defeated the catalogs'
+skip-commit check: an expiration that expires nothing wrote a new metadata
+JSON, added a metadata-log entry and swapped the catalog pointer.
+
+Record the update only when there are snapshots to remove, the same way
+the remove-properties handler returns early. Java likewise leaves the
+table metadata unchanged when nothing is expired.
+
+Co-authored-by: DE-Dobby <232288366+DE-Dobby@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",331079d84550acca35b6ce233e56d4560c289968,4638,false,DE-Dobby; Claude Opus 5.5,3,48,0,pyiceberg; tests
+apache/iceberg-python,c3d653905147dd14d2c0c4796f83dc3a1d9efc94,c3d6539,Sparsh,77487266+iSparshP@users.noreply.github.com,2026-12-07T22:58:44Z,GitHub,noreply@github.com,2026-12-07T22:58:44Z,Docs: document the Transaction write API (#1008) (#3809),"* Docs: document the Transaction write API and add a Delete subsection (#1008)
+
+* Docs: soften Table API atomicity wording per review
+
+upsert may produce more than one snapshot while still committing
+atomically, so describe the Table API as committing atomically rather
+than as a single snapshot.
+
+* docs: reword transaction api paragraph for readability
+
+---------
+
+Co-authored-by: iSparshP <isparshprakash@gmail.com>",7c6f38dd8b51dfbc1a5208b7052e354bed726c54,3809,false,iSparshP,1,30,0,mkdocs
+apache/iceberg-python,b7d89e23b03fa104603b923aae86c382609121ef,b7d89e2,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-07T23:15:07Z,GitHub,noreply@github.com,2026-12-07T23:15:07Z,Core: Retry commits on catalogs that only expose the current snapshot (#4333),"* Retry appends when the catalog hides the starting snapshot
+
+* Validate the commit window from the starting snapshot id
+
+Match Java's MergingSnapshotProducer.validationHistory: walk back from the
+branch head to the starting snapshot id and only require the snapshots after
+it. CommitWindow now keeps just the id, so deletes and overwrites can retry on
+catalogs that no longer expose the starting snapshot, as long as the history
+still connects to it. A broken chain raises ValidationException with Java's
+message instead of failing up front.
+
+The sequence number lookup falls back to INITIAL_SEQUENCE_NUMBER when the
+starting snapshot is missing, and the validate helpers use Java's
+parent/startingSnapshotId naming.
+
+* Core: Shrink the retry diff and cover a hidden-base conflict
+
+Keep the existing validate parameter names and Args order, and only pass the starting snapshot as an id. Reorder CommitWindow fields and require base_id so a missing argument fails.
+
+Add a retry test where the starting snapshot is hidden and a concurrent delete of the same rows must still raise.",c3d653905147dd14d2c0c4796f83dc3a1d9efc94,4333,false,,4,251,96,pyiceberg; tests
