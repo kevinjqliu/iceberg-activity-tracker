@@ -1,0 +1,2045 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-go,31c1c25bf60041d757ccffd9e360324009868434,31c1c25,Ayaan,103879986+AynSiddiqui@users.noreply.github.com,2026-11-23T23:02:42+05:30,GitHub,noreply@github.com,2026-11-23T12:32:42-05:00,fix(table): keep v2 position deletes when a v3 delete writes a file's first DV (#2669),"* fix(table): keep v2 position deletes when a v3 delete writes a file's first DV
+
+When a v3 merge-on-read Delete gives a data file its first deletion vector,
+merge the positions from that file's v2 position delete files into the DV
+and remove the file-scoped ones in the same snapshot, as Java's
+BaseDVFileWriter does. Partition-scoped files are kept.
+
+Fixes #2604
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+
+* fix(table): load only folded v2 position deletes and document non-replay
+
+Pass the partial files' paths to readDeletesForPaths so a partition-wide v2
+delete file no longer loads every target into memory. Add a test that fails
+without foldPositionDeletes skipping files that already have a DV, and note in
+the Delete docs and the unreleased compatibility notes that dropping v2
+position delete files makes the commit non-replayable.
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+
+---------
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>",51e815ff403795fb5eed4006507fccea79673572,2669,false,,5,342,14,table; website,112,7,119,"base; fix; important area: table; strategic: deletion vector, v3; summary signal: deletion vector; deletion vector signal; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.24",Kafka Connect: fix table UUID check,- fix(table): keep v2 position deletes when a v3 delete writes a file's first DV (#2669) (Thanks Ayaan!)
+apache/iceberg-go,b6050faa333a8e016f8f1d8ba1e934c19ab9d0ca,b6050fa,Vu,europeantimlapses@gmail.com,2026-11-19T14:22:47+01:00,GitHub,noreply@github.com,2026-11-19T14:22:47+01:00,feat(catalog)!: support isolated FileIO registries (#2612),,bc7d187598f7a3d99eb3e65436d5d79821400601,2612,false,,26,1434,57,catalog; view; website,111,6,117,base; feature/api verb; important area: catalog; strategic: catalog; community signal: fileio; large file count; large churn; multi-area change; has PR number; LanceDB similarity 0.19,Make StandardEncryptionManager serializable,- feat(catalog)!: support isolated FileIO registries (#2612) (Thanks Vu!)
+apache/iceberg-go,028b182ff8ef7aec8618d3f6431b580d1280eaf7,028b182,Harshil Valecha,harshilvalecha@gmail.com,2026-12-05T01:55:44+05:30,GitHub,noreply@github.com,2026-12-04T15:25:44-05:00,feat(cli): add remove-dangling-deletes command (#2816),"Fixes #2720.
+
+Adds an `iceberg remove-dangling-deletes` subcommand over `PlanDanglingDeleteFiles` / `RemoveDanglingDeleteFiles` (#2408), modeled on `clean-orphan-files`, so a full maintenance pass (compact, dangling deletes, expire, orphans) can run from the CLI.
+
+```
+iceberg remove-dangling-deletes <table> [--branch BRANCH] [--dry-run] [--yes]
+```
+
+- `--dry-run` lists the dangling delete files (path, content, and the referenced data file for deletion vectors) without committing.
+- Without `--dry-run`, text output shows the plan first and asks for confirmation, which `--yes` skips. JSON output prints only the final result, so one run produces one JSON document.
+- `--branch` defaults to `main`. A branch that doesn't exist is rejected, since a transaction on it would fork it from `main` on commit.
+- `RemoveDanglingDeleteFiles` plans again on the same transaction state. The command refuses to commit if it stages a different number of files than the plan it showed.",af73783106714dd49f7774d15a41563435337bee,2816,false,,6,491,0,cmd; website,97,8,105,"base; feature/api verb; important area: cli; strategic: deletion vector, maintenance; summary signal: maintenance; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.26",OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- feat(cli): add remove-dangling-deletes command (#2816) (Thanks Harshil Valecha!)
+apache/iceberg-go,54271dab0d460efdf6699f0ffde80ddd85f30a79,54271da,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-18T14:34:43+01:00,GitHub,noreply@github.com,2026-11-18T14:34:43+01:00,test(table): add Spark round-trip for dynamic partition overwrite (#2613),,03af0d2df524cc896422db7589d5acc4414d9f05,2613,false,,2,145,0,internal; table,101,3,104,base; feature/api verb; important area: table; strategic: round-trip; summary signal: round-trip; multi-area change; validation/regression test signal; has PR number; LanceDB similarity 0.34; capped LanceDB boost for routine/low-signal commit,Spark: Initial support for 4.1.0 <manuzhang>,- test(table): add Spark round-trip for dynamic partition overwrite (#2613) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,c05b9cf794ee47192c03b1e0ebeae1fdd2482cb7,c05b9cf,Harshil Valecha,harshilvalecha@gmail.com,2026-12-05T15:39:39Z,GitHub,noreply@github.com,2026-12-05T15:39:39Z,perf(table): prune delete manifests by affected files in copy-on-write (#2815),"* perf(table): prune delete manifests by affected files in copy-on-write
+
+Copy-on-write Delete and filtered Overwrite read every live delete file
+of the table before removing or rewriting data files. Read only the
+delete manifests that can hold a delete for the affected files: a
+partitioned manifest is skipped when its spec has no affected files or
+its partition summaries rule out every affected partition, and a
+manifest older than every rewritten file is skipped. Manifests with an
+unpartitioned spec are always read. Merge-on-read is unchanged.
+
+Fixes #2160
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+* test(table): cover a v3 whole-file drop in copy-on-write pruning
+
+Pin that a copy-on-write delete dropping a file whole removes its
+deletion vector while the other partition's survives. Key partition
+tuples with tblutils.AppendPartitionTuple, and keep the merge-on-read
+limitation tracked under #2160.
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+---------
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>",5add6183f290ae7442cb3e627a97af1b530a2c73,2815,false,,2,336,8,table,95,8,103,"base; important area: table; strategic: copy-on-write, deletion vector, manifest, v3; summary signal: copy-on-write, deletion vector; deletion vector signal; medium churn; correctness signal; has PR number; LanceDB similarity 0.26",docs: Add CREATE DATABASE step before CREATE TABLE in Spark quickstart,- perf(table): prune delete manifests by affected files in copy-on-write (#2815) (Thanks Harshil Valecha!)
+apache/iceberg-go,7c118162049b48cfeefe293e4299137091be9315,7c11816,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:09:25+09:00,GitHub,noreply@github.com,2026-12-04T13:09:25-05:00,fix(table): keep files with no matching rows in copy-on-write deletes (#2779),"Fixes #2778
+
+A copy-on-write `Delete` or filtered `Overwrite` rewrote data files that had no matching rows. The new file was an identical copy, and the snapshot removed and re-added it.
+
+For example, with one file holding `a`, `NULL`, `c`, `d`, deleting `name = 'b'` gave:
+
+| | added-data-files | deleted-data-files |
+|---|---|---|
+| main | 1 (4 records) | 1 (4 records) |
+| this PR | 0 | 0 |
+
+Spark's copy-on-write `DELETE` also rewrites only the files that hold matching rows.
+
+### Cause
+
+- `classifyFilesForFilteredDeletions` picks files from their stats, so it can only say a file *might* match. `b` lies between `a` and `d`, so the file is picked.
+- `rewriteFilesWithFilter` then rewrites every picked file. It never checks whether a row was actually dropped.
+- Every picked file is also passed to the concurrent-delete validator, so a concurrent delete against an untouched file failed the commit with `ErrConflictingDeleteFiles`.
+
+### Fix
+
+- Before rewriting a file, check whether the rewrite would drop any row. The check judges rows the same way as the rewrite of that file.
+  - When the rewrite preserves row lineage (v3), the check reads the file projected to the table schema and applies the survivor filter after the scan. Type promotion and initial defaults apply first.
+  - Otherwise it scans the filter columns with the negated survivor filter and stops at the first row.
+  - In both cases the file's existing deletes are applied.
+- If no row would be dropped, keep the file as it is.
+  - No rewrite, and no remove or add in the snapshot.
+  - Its position deletes, deletion vector and equality deletes stay live.
+  - It is not passed to the validator.
+- If no file changes, the delete still commits an empty snapshot. Go already does this when no file's stats match, and Java and Spark do the same.",8a64bd7012a17b338665dc7f9c52a10af94df3cd,2779,false,,6,420,23,table,95,7,102,"base; fix; important area: table; strategic: copy-on-write, deletion vector, rewritefiles, row lineage, v3; summary signal: copy-on-write, deletion vector; deletion vector signal; medium file count; medium churn; has PR number; LanceDB similarity 0.25",Core: Freshness-aware table loading in REST catalog,- fix(table): keep files with no matching rows in copy-on-write deletes (#2779) (Thanks riverandeye!)
+apache/iceberg-go,9304132dcd647c6b7bc48498f107543bcd21d905,9304132,Harshil Valecha,harshilvalecha@gmail.com,2026-11-28T03:28:29+05:30,GitHub,noreply@github.com,2026-11-27T22:58:29+01:00,fix(table): reject deletion vectors with a mismatched partition (#2521),"RowDelta.Commit never checked that an added deletion vector carries the
+partition spec and partition of the data file it references. The spec
+requires them to match, and scans match DVs to data files by path only,
+so a DV built with the current spec after partition evolution committed
+and was applied as if valid.
+
+Resolve each added DV's referenced data file, from the same row delta or
+the current snapshot, and reject the commit when its spec ID or
+partition differs.
+
+Closes #2520",f9c9ea2468a5d55ed5503a8b3592f5c31eb6457d,2521,false,,4,411,15,table,91,8,99,base; fix; important area: table; strategic: deletion vector; summary signal: deletion vector; deletion vector signal; medium churn; has PR number; LanceDB similarity 0.25,"Core, Hive: Detect if a view already exists when registering a table",- fix(table): reject deletion vectors with a mismatched partition (#2521) (Thanks Harshil Valecha!)
+apache/iceberg-go,3a1c4b1a7277b9f749f719c5679152134357f1cf,3a1c4b1,iceberg-capybara,vuhoangminh97@proton.me,2026-12-07T18:49:50Z,GitHub,noreply@github.com,2026-12-07T18:49:50Z,fix(table): apply historical nested defaults when filtering rows (#2747),"* fix(table): apply historical nested defaults when filtering rows
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): cover nested defaults in copy-on-write deletes
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): preserve partition constants for nested defaults
+
+* fix(table): preserve copy-on-write filter errors
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",f5aa89b4af3aebbc4730b817039551d5b86bd933,2747,false,Minh Vu; Iceberg Capybara,4,318,13,table,86,8,94,base; fix; important area: table; strategic: copy-on-write; summary signal: copy-on-write; medium churn; co-authored; correctness signal; has PR number; LanceDB similarity 0.27,Kafka Connect: fix table UUID check,"- fix(table): apply historical nested defaults when filtering rows (#2747) (Thanks iceberg-capybara, Minh Vu, and Iceberg Capybara!)"
+apache/iceberg-go,74a8b28c76b92a9a5ae67bb659bf613daa691f89,74a8b28,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:44+01:00,GitHub,noreply@github.com,2026-12-04T15:20:44+01:00,fix(table): retain shared position deletes during compaction (#2681),,08f80bc297015e28a6a2c6ffeb223abca49ce39c,2681,false,,9,1067,117,table; website,84,9,93,base; fix; important area: table; strategic: compaction; summary signal: compaction; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.30,Kafka Connect: fix table UUID check,- fix(table): retain shared position deletes during compaction (#2681) (Thanks iceberg-capybara!)
+apache/iceberg-go,7eaf5d3cd7eabac291796b6631674b696ae4d236,7eaf5d3,Revanth,revanthcse1@gmail.com,2026-11-30T13:18:11-06:00,GitHub,noreply@github.com,2026-11-30T14:18:11-05:00,feat(catalog/hive): support RenameView (#2713),"* feat(catalog/hive): support RenameView
+
+* test(catalog/hive): pin RenameView view check under the lock",9d1aec597ce5eaf8f3f2320fb939835b85faa2ab,2713,false,,7,475,4,README.md; catalog; website,85,5,90,base; feature/api verb; important area: catalog; strategic: catalog; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.17,Core: Implement register view for REST catalog,- feat(catalog/hive): support RenameView (#2713) (Thanks Revanth!)
+apache/iceberg-go,4982d1f0c01ae79b0ed92905d7b91858e7247d3b,4982d1f,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:11:42+09:00,GitHub,noreply@github.com,2026-12-04T13:11:42-05:00,fix(table): reject nulls in required fields when writing data files (#2782),"Fixes #2781
+
+`Transaction.Append` and `AppendTable` accepted nulls in required fields and wrote them as zero values. The commit succeeded, the manifest reported no nulls for the column, and a scan returned `0` or `""""`. A non-null struct whose required child was null was read back as a null struct, and a null element in a `list<int required>` column made the column unreadable after a scan.
+
+### Cause
+
+[`WriteRecords`](https://github.com/apache/iceberg-go/blob/3637784d/table/write_records.go#L208) checks the Arrow schema against the table schema, but `Append` passes the reader straight to [`recordsToDataFiles`](https://github.com/apache/iceberg-go/blob/3637784d/table/transaction.go#L1033-L1038). Nothing on the write path looks at the data. Even `WriteRecords` lets through a batch whose Arrow field is non-nullable but holds nulls. The Parquet writer then writes the column as required and drops the validity bitmap.
+
+### Fix
+
+- `checkRequiredNulls` walks the projected batch with the file schema. It returns `ErrInvalidArgument` and names the field when a required field holds a null and all of its parents are non-null. Nulls under a null optional struct, list or map are allowed.
+- `RollingDataWriter` runs the check right after `toRequestedSchema`. `Append`, `AppendTable`, `Overwrite`, dynamic partition overwrite, copy-on-write rewrites and `WriteRecords` all go through it.
+- Nullable Arrow fields that hold no nulls are still accepted, as before.
+- `TestPartitionedLogicalTypesRequireIntFieldIDCase` wrote nulls into required columns. The test now fills every row, since it is about partition values for logical types.
+- `defaultDataFileWriter.writeFile` runs the same check, so equality delete writes to unpartitioned tables are covered too.
+- An unknown Arrow null count counts as a possible null, so those values are inspected.
+- `RollingDataWriter.Add` returns the first error the stream reported, instead of `ErrWriterClosed` or the context error.",7c118162049b48cfeefe293e4299137091be9315,2782,false,,7,454,17,table; website,80,7,87,"base; fix; important area: table; strategic: copy-on-write, manifest; summary signal: copy-on-write; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.22",Core: Fix data loss in partial variant shredding,- fix(table): reject nulls in required fields when writing data files (#2782) (Thanks riverandeye!)
+apache/iceberg-go,ba00881d132102c4ae6ecf917c167ed5dc100a89,ba00881,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-05T03:14:00+09:00,GitHub,noreply@github.com,2026-12-04T13:14:00-05:00,fix(table): compare promoted float columns as double in row filters (#2806),"Fixes #2805
+
+After a `float` column was promoted to `double`, a row filter on old data files rounded the double literal to a float. A scan with `f > 1.1` missed a row written as `1.1f`, which reads back as `1.100000023841858`. A v2 copy-on-write `Delete` with the same filter kept the row.
+
+### Cause
+
+- `scanTranslator.VisitBound` translates the filter to the file's column names, and the caller binds it to the file schema.
+- In an old file the column is `float`, so binding converts the literal with `Float64Literal.To(Float32Type)`, which rounds it.
+- The record filter compared against the rounded literal. So did the row group statistics, dictionary and bloom filter checks, which translate the filter in `compileFileFilterPlan` and in the uncached pruning path of `processRecordsWithPlans`.
+
+### Fix
+
+- When the file column is `float` and the table column is `double`, `promotedFloatPredicate` rewrites the predicate instead of rounding the literal.
+- A float widens to a double exactly. So a literal with no exact float value is replaced by the floats just below and above it.
+  - `<` and `<=` become `<=` the float below.
+  - `>` and `>=` become `>=` the float above.
+  - `=` becomes `= below AND = above`, which no row matches. `!=` becomes `!= below OR != above`. A NULL row stays NULL, also under `NOT`.
+  - `IN` and `NOT IN` drop the members with no exact float value. When no member is left, they become the `=` or `!=` form above.
+- Literals beyond the float range use `MaxFloat32` and infinity as the neighbors.
+- Predicates whose literals have an exact float value are translated as before.
+
+Java widens the float values to double while reading instead. The rewrite gives the same rows. It keeps the comparison on the file's own type, so row group, dictionary and bloom filter pruning keep working unchanged.",4982d1f0c01ae79b0ed92905d7b91858e7247d3b,2806,false,,3,346,0,table; visitors.go; visitors_test.go,76,9,85,base; fix; important area: table; strategic: copy-on-write; summary signal: copy-on-write; medium churn; multi-area change; has PR number; LanceDB similarity 0.30,Kafka Connect: fix table UUID check,- fix(table): compare promoted float columns as double in row filters (#2806) (Thanks riverandeye!)
+apache/iceberg-go,da532e10d77a8006579c29025c07ac21923dc9dd,da532e1,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T19:07:47+01:00,GitHub,noreply@github.com,2026-12-04T13:07:47-05:00,feat(catalog)!: accept a scoped FileIO registry when loading catalogs (#2800),Co-authored-by: ViktorBystrov72 <18964918+ViktorBystrov72@users.noreply.github.com>,f0b4fd76eec5c2d55aae8c36dcfde1dea42c715c,2800,false,ViktorBystrov72,17,209,48,catalog; website,81,4,85,base; important area: catalog; strategic: catalog; community signal: fileio; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.13,Core: Add test for freshness-aware table loading with lazy snapshot loading,- feat(catalog)!: accept a scoped FileIO registry when loading catalogs (#2800) (Thanks Andrei Tserakhau and ViktorBystrov72!)
+apache/iceberg-go,f5aa89b4af3aebbc4730b817039551d5b86bd933,f5aa89b,Anshu Raj Bisoyi,anshurajbisoyi98@gmail.com,2026-12-07T18:44:59Z,GitHub,noreply@github.com,2026-12-07T18:44:59Z,fix(table): infer partitions from footer bounds in none and counts metrics modes (#2729),"* fix(table): infer partitions from footer bounds in none and counts metrics modes
+
+Partition inference skipped footer bounds for columns in none or counts
+metrics mode, so importing a file partitioned on such a column recorded a
+null partition. Keep those bounds for inference and validation only; the
+metrics mode still controls what is written to the manifest.
+
+Fixes #2716
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* fix(table): reject partition inference for files with nulls and values
+
+Parquet bounds describe only non-null values, so a file holding both
+nulls and values was assigned the non-null partition and IS NULL scans
+skipped its null rows. Track complete null counts in every metrics mode
+and refuse to infer a partition when they show the source column has
+both.
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* fix(table): read extra footer stats only for partition sources
+
+Remove a leftover invalidateCol loop that broke the build after merging
+main. Read bounds and null counts outside the metrics mode only for
+partition source columns, so other none and counts columns behave as on
+main. Keep a null count reported by any row group even when another row
+group omits its null count.
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+* docs: add compatibility notes for partition inference changes
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+
+---------
+
+Signed-off-by: anshurajbisoyi98-ctrl <anshurajbisoyi98@gmail.com>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",539dc8b017c7f162625d177d5549266c80d2b611,2729,false,Matt Topol,6,215,10,table; website,71,8,79,base; fix; important area: table; strategic: manifest; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.28,Kafka Connect: fix table UUID check,- fix(table): infer partitions from footer bounds in none and counts metrics modes (#2729) (Thanks Anshu Raj Bisoyi and Matt Topol!)
+apache/iceberg-go,0d9df7a72ed793a0187827c824605aa41e7f18c1,0d9df7a,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:09+01:00,GitHub,noreply@github.com,2026-12-04T15:20:09+01:00,fix(compaction): prevent collisions between partition keys (#2749),,0f2ad5e023f50120abe916cfce93a42e1cbd0fe1,2749,false,,12,696,334,table; website,69,10,79,base; fix; strategic: compaction; summary signal: compaction; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.33,Core: Add properties to InMemoryFileIO,- fix(compaction): prevent collisions between partition keys (#2749) (Thanks iceberg-capybara!)
+apache/iceberg-go,7fec85142880c0a84d81cda1f160ea4d64ccf191,7fec851,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:08:15+01:00,GitHub,noreply@github.com,2026-11-20T20:08:15+01:00,refactor(io)!: hide gocloud types in blobfs and gcs behind interfaces (#2635),"blobfs.New returned a struct embedding *blob.Bucket, so every gocloud
+bucket method was part of our API. The struct is now unexported and New
+returns a FileIO interface made of the iceberg-go io interfaces it already
+implemented, plus io.Closer so callers can still close the bucket. The
+struct keeps embedding *blob.Bucket, as agreed on the issue.
+
+NewWriter and Writer exposed *blob.WriterOptions and *blob.Writer and
+gcs.ParseGCSConfig returned *gcsblob.Options. None had callers outside
+their package, so they are unexported. blobfs.New still takes a
+*blob.Bucket on purpose.
+
+No behavior change. The hadoop catalog assertion and the azure and rest
+tests now use the interface, and releases.md gets a compatibility note.
+
+Part of #2062.",c78f76e42e52b4e6e6ee70b97a92f4e89f62a970,2635,false,,8,68,93,catalog; io; website,74,5,79,base; important area: io; strategic: catalog; community signal: fileio; medium file count; multi-area change; has PR number; LanceDB similarity 0.17,Flink: Backport TableMaintenance Support Coordinator Lock to 1.20 and 2.0,- refactor(io)!: hide gocloud types in blobfs and gcs behind interfaces (#2635) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,595da59f5894e46c11369bf7d0c36a577a323436,595da59,Harrison Crosse,harrison@crosse.dev,2026-11-30T14:19:22-05:00,GitHub,noreply@github.com,2026-11-30T14:19:22-05:00,feat(table): convert timestamp millis literals for dictionary and bloom pruning (#2733),"* feat(table): convert timestamp millis literals for dictionary and bloom pruning
+
+Carry FieldType on RowGroupBloomPred and RowGroupDictionaryPred and share
+isTimestampMicrosType with TimestampMillisStatsForType so Parquet
+TIMESTAMP(MILLIS) columns can prune on Iceberg timestamp and timestamptz
+equality and IN predicates instead of skipping all dictionary and bloom
+checks.
+
+Microsecond literals divisible by 1000 are converted to milliseconds in a
+copy-on-write adapter that never mutates shared pruning plans. Non-divisible
+sub-millisecond literals are dropped from IN sets; predicates with no
+millisecond-representable literal short-circuit as unsatisfiable without
+reading dictionary or bloom pages. Non-timestamp or nil field types and
+unexpected byte widths skip pruning conservatively.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): extract selectRowGroups and clarify pruning comments
+
+Address review nits on #2733: extract row-group selection from
+GetRecords into selectRowGroups with an early return on unsatisfiable
+predicates, note on RowGroupBloomPred and RowGroupDictionaryPred that
+collectors must populate FieldType, and add a TODO on the bloom
+allocator check exemption in timestamp millis scan tests.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",7eaf5d3cd7eabac291796b6631674b696ae4d236,2733,false,,5,1088,173,table,71,6,77,base; important area: table; strategic: copy-on-write; summary signal: copy-on-write; medium file count; large churn; has PR number; LanceDB similarity 0.21,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- feat(table): convert timestamp millis literals for dictionary and bloom pruning (#2733) (Thanks Harrison Crosse!)
+apache/iceberg-go,e86db0ae42beecdf06deceec821cfc3cf326a4e6,e86db0a,Harrison Crosse,harrison@crosse.dev,2026-12-04T22:21:18Z,GitHub,noreply@github.com,2026-12-04T22:21:18Z,perf(table): stream bin-pack compaction scans without task reordering (#2818),"* perf(table): stream bin-pack compaction scans without task reordering
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(table): note bin-pack batch interleaving on WithCompactionScanConcurrency
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",58271b9adcfc672b252e652b323b015e838ec989,2818,false,Matt Topol,5,546,46,table,70,6,76,base; important area: table; strategic: compaction; summary signal: compaction; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.21,Core: v4 table metadata location should be optional,- perf(table): stream bin-pack compaction scans without task reordering (#2818) (Thanks Harrison Crosse and Matt Topol!)
+apache/iceberg-go,51e815ff403795fb5eed4006507fccea79673572,51e815f,Tanmay Rauth,t_rauth@apple.com,2026-11-23T05:29:22-08:00,GitHub,noreply@github.com,2026-11-23T14:29:22+01:00,feat(table): compute per-column NDV sketches over a snapshot (#2444),"Add Table.ComputeNDVs, which scans a snapshot and builds a DataSketches
+Theta sketch per top-level primitive column, returning the estimated
+number of distinct values and the serialized sketch keyed by field ID.
+
+Values are hashed using Iceberg single-value serialization, matching the
+encoding other implementations use, so estimates are comparable. Nulls
+are skipped. Explicitly named non-primitive or nested columns are
+rejected, as in Iceberg-Java.
+
+Return NDVStats with the analyzed snapshot, and an empty result when the
+table has no snapshot. Skip geometry/geography by default and reject them
+by name, select only sketched columns in the scan, and report unknown
+names as ErrInvalidArgument. Add type and delete/snapshot test matrices.
+
+Pin the resolved snapshot so columns follow its schema, as Iceberg-Java
+does, rather than the current schema. Skip unknown-typed columns like geo
+ones, document that empty values are not counted, and add nanosecond
+timestamp cases on V3 tables.
+
+Columns is already keyed by field ID. Adding the field back later is
+compatible; removing it after release would not be.",4f5b7f8562347e88d702aa661ba19f8c96a13308,2444,false,,2,948,0,table,69,7,76,"base; important area: table; strategic: v3; community signal: geography, geometry; medium churn; has PR number; LanceDB similarity 0.25",Spark 4.1: Add Merge WriteSummary to Snapshot Summary,- feat(table): compute per-column NDV sketches over a snapshot (#2444) (Thanks Tanmay Rauth!)
+apache/iceberg-go,e4866cd3936d4e08cccbd43918776abeeda43129,e4866cd,Harrison Crosse,harrison@crosse.dev,2026-11-23T13:53:59-05:00,GitHub,noreply@github.com,2026-11-23T13:53:59-05:00,feat(table): add `WithDictionaryColumns` scan option (#2677),"* feat(table): add WithDictionaryColumns scan option
+
+WithDictionaryColumns returns the named string and binary columns as
+Arrow dictionary<int32, utf8|binary> arrays. The Parquet reader reads them
+as dictionaries, and the projection re-encodes any column a file returns
+plain or as a large type, so the declared schema and every batch agree.
+Columns read only for a row filter, delete-file reads and internal scans
+are unaffected.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(table): document filtered scan decoding and defaultToArray context
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",b09b8e1b9d3d06587457377d9635549bc1827e5e,2677,false,,10,939,24,table; website,65,11,76,base; feature/api verb; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.37,REST Spec: Add unregister table endpoint,- feat(table): add `WithDictionaryColumns` scan option (#2677) (Thanks Harrison Crosse!)
+apache/iceberg-go,64c85cb5271e656654e4b8685672e00237979816,64c85cb,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:34:47+01:00,GitHub,noreply@github.com,2026-12-04T15:34:47-05:00,ci: add a merge queue with required CI gates (#2724),"* ci: add a merge queue with required CI gates
+
+Test every PR against current main before it lands. #2655 merged on a
+stale green and left main's table tests failing to compile until #2706.
+
+The workflows that gate a merge (Go, Go Integration, Audit and Verify,
+CodeQL, zizmor, ASF Allowlist Check and the license check) now also run
+on merge_group. Go and Go Integration each get an aggregate job,
+go-ci-required and go-integration-required, which runs with always() and
+fails unless every job it needs succeeded. This gives branch protection
+stable names, since the matrix job names include the Go and Spark
+versions.
+
+Audit and Verify runs on push to every branch, so it now skips
+gh-readonly-queue/** pushes. Otherwise a push run on the queue's SHA would
+share its concurrency group and could cancel the merge_group run.
+
+.asf.yaml now lists the required contexts and drops strict, because the
+queue does the rebase onto main. It also adds a merge_queue ruleset on
+the default branch with the same settings as apache/iceberg-python: squash,
+one entry built and merged at a time, 90 minute check timeout. API
+compatibility, the labeler and the CodeQL upload status stay out of the
+required set.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: move branch protection into rulesets to match pyiceberg
+
+Replace classic protection with a Default Branch Protection ruleset, add
+the ASF infra and committer bypass actors, move the required checks into
+the Merge Queue ruleset, and build two entries with a 180 minute timeout.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: run required gate jobs on ubuntu-slim
+
+The gate jobs only run a bash check, so a slim runner is enough and
+usually picks up faster than ubuntu-latest.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Matt Topol <matt@columnar.tech>",e462f44d23e76a315191f74bd55dc2d09be888f5,2724,false,Matt Topol,8,93,9,.asf.yaml; .github,69,6,75,base; feature/api verb; medium file count; multi-area change; co-authored; release/security/notice signal; has PR number; LanceDB similarity 0.20,"Core, REST: Add support for overwrite in RegisterTableRequest",- ci: add a merge queue with required CI gates (#2724) (Thanks Andrei Tserakhau and Matt Topol!)
+apache/iceberg-go,a4d7f5fabe1b2301eaf0345f0dce9b773e96f634,a4d7f5f,Shruthi,sruthi1reddy3@gmail.com,2026-11-30T09:55:50-08:00,GitHub,noreply@github.com,2026-11-30T12:55:50-05:00,fix(table): allow UpdateColumn on a column added in the same update (#2714),"* fix(table): allow UpdateColumn on a column added in the same update
+
+* fix(table): locate added columns by index and case-normalised name
+
+findFieldForUpdate now returns the parent ID and index of an added column
+
+---------
+
+Co-authored-by: Shruthi Yaramada <shrutyar@amazon.com>",2add117bae2cd07cae35ac608e0d73437259c155,2714,false,Shruthi Yaramada,2,402,13,table,67,7,74,base; feature/api verb; fix; important area: table; medium churn; co-authored; has PR number; LanceDB similarity 0.23,Kafka Connect: fix table UUID check,- fix(table): allow UpdateColumn on a column added in the same update (#2714) (Thanks Shruthi and Shruthi Yaramada!)
+apache/iceberg-go,1575c010beb81620576b8a4cada2590d11184bc2,1575c01,Harrison Crosse,harrison@crosse.dev,2026-11-27T16:54:42-05:00,GitHub,noreply@github.com,2026-11-27T22:54:42+01:00,fix(table): convert Parquet millisecond timestamps to microseconds (#2675),"Iceberg maps a Parquet TIMESTAMP(MILLIS) column to a microsecond timestamp or timestamptz, but DataFileStatsFromMeta recorded raw millisecond manifest bounds (producing wrong order-preserving partition values such as day(ts)), row group pruning compared raw millisecond statistics against microsecond literals, and dictionary and bloom filter lookups compared microsecond bytes against stored milliseconds.
+
+Scale TIMESTAMP(MILLIS) Int64 statistics to microseconds in both DataFileStatsFromMeta (via wrapStatsForType) and parquetStatsBounds, omitting bounds when multiplying by 1000 would overflow int64. Skip dictionary and bloom filter predicates for TIMESTAMP(MILLIS) columns in wrapPqArrowReader.GetRecords so matching row groups are never dropped.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(table): normalize Parquet millisecond timestamps to microseconds on read
+
+Parquet TIMESTAMP(MILLIS) columns map to Iceberg microsecond timestamps, so row filters and equality-delete key encoders expect timestamp[us] arrays. Previously wrapPqArrowReader exposed timestamp[ms] from Schema, PrunedSchema, and GetRecords, causing row filters to fail with a type mismatch and equality deletes on timestamp columns to encode raw millisecond keys that never matched microsecond deletes.
+
+Normalize timestamp[ms] fields (including nested struct, list, map, and dictionary columns) to timestamp[us] in wrapPqArrowReader.Schema, PrunedSchema, and GetRecords while preserving time zones, nullability, and field metadata. Return an error if scaling a non-null millisecond value by 1000 overflows int64, and keep a zero-copy fast path when no millisecond timestamp is present.",0f294d68cc82d61aebfe30d1a040f4e1381897a1,2675,false,,9,2466,42,table,67,6,73,base; fix; important area: table; strategic: manifest; medium file count; large churn; has PR number; LanceDB similarity 0.18,Kafka Connect: Fix CVE-2025-67721 in io.airlift:aircompressor by bumping to 2.0.3,- fix(table): convert Parquet millisecond timestamps to microseconds (#2675) (Thanks Harrison Crosse!)
+apache/iceberg-go,e6d7a447d8dedf8184155d0b22b2e88b62c719bc,e6d7a44,iceberg-capybara,vuhoangminh97@proton.me,2026-11-26T08:56:11+01:00,GitHub,noreply@github.com,2026-11-26T08:56:11+01:00,fix(maintenance): require full snapshot history for orphan cleanup (#2689),"Signed-off-by: kurtoskalacs <vuhoangminh97@gmail.com>
+Co-authored-by: kurtoskalacs <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <europeantimlapses@gmail.com>",0cbb5affc36f116204f44b982df4d2d132029729,2689,false,kurtoskalacs; Vu,9,503,11,catalog; cmd; table; website,68,5,73,base; fix; strategic: maintenance; summary signal: maintenance; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.18,Core: Do not cleanup when CREATE transactions fail with 503,"- fix(maintenance): require full snapshot history for orphan cleanup (#2689) (Thanks iceberg-capybara, kurtoskalacs, and Vu!)"
+apache/iceberg-go,5bcf90fc2bfcec54e7ca96a139cbd5622548e298,5bcf90f,iceberg-capybara,vuhoangminh97@proton.me,2026-12-05T15:39:12Z,GitHub,noreply@github.com,2026-12-05T15:39:12Z,fix(io): preserve native paths when loading FileIO (#2741),"* fix(io): preserve native paths when loading FileIO
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(io): recognize valid URI scheme prefixes
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(io): satisfy URI scheme lint
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(io): match URI scheme lint rule
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(io): clarify native path resolution
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",43e3820a05ef2d185f231b1605051d6f1b1547c5,2741,false,Minh Vu; Iceberg Capybara,3,134,7,io,68,4,72,base; fix; important area: io; community signal: fileio; co-authored; correctness signal; has PR number; LanceDB similarity 0.13,Spark: Add sort_by parameter to rewrite_manifests procedure,"- fix(io): preserve native paths when loading FileIO (#2741) (Thanks iceberg-capybara, Minh Vu, and Iceberg Capybara!)"
+apache/iceberg-go,2a3feee6ccff41391ccee400eecde4f5f9953cbe,2a3feee,Harrison Crosse,harrison@crosse.dev,2026-11-23T12:52:42-05:00,GitHub,noreply@github.com,2026-11-23T12:52:42-05:00,"test(table): add scan row filter regression tests for `StartsWith`, embedded dictionaries and decimals (#2676)","test(table): add scan row-filter regression tests
+
+Add scan row-filter regression tests covering:
+- StartsWith and NotStartsWith predicates (#2416)
+- Embedded Arrow dictionary columns written with stored ARROW:schema (#2425)
+- Decimal(10, 2) IsNull, NotNull, and In predicates (arrow-go#1456, arrow-go#1457)
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",2f5fc8058848f937409404d783b6aefa091060bf,2676,false,,1,257,0,table,68,3,71,base; feature/api verb; important area: table; medium churn; validation/regression test signal; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Docs: Add informational properties section for table comment,"- test(table): add scan row filter regression tests for `StartsWith`, embedded dictionaries and decimals (#2676) (Thanks Harrison Crosse!)"
+apache/iceberg-go,70b256a098126e27ed4868d6956f8a841f7bd9de,70b256a,Vu,europeantimlapses@gmail.com,2026-11-18T18:50:55+01:00,GitHub,noreply@github.com,2026-11-18T18:50:55+01:00,fix(maintenance): reject stale orphan cleanup plans (#2608),,7b6b335397fd99e472526e8e84c42f3f6727de4b,2608,false,,7,499,15,cmd; table; website,65,6,71,base; fix; strategic: maintenance; summary signal: maintenance; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Spark 4.1: Fix distributed planning for CoW operations",- fix(maintenance): reject stale orphan cleanup plans (#2608) (Thanks Vu!)
+apache/iceberg-go,ad887286bcdf2151b3f278d72759d4f99964b1c8,ad88728,Mohamed Reguigui,mohamedreguigui2004@gmail.com,2026-12-04T21:53:52Z,GitHub,noreply@github.com,2026-12-04T21:53:52Z,fix(io): use the storage domain from ADLS locations (#2814),"* fix(io): use the storage domain from ADLS locations
+
+* docs(io): describe the storage domain derived from ADLS locations
+
+---------
+
+Co-authored-by: Matt Topol <matt@columnar.tech>",64c85cb5271e656654e4b8685672e00237979816,2814,false,Matt Topol,3,50,3,io; website,63,6,69,base; fix; important area: io; strategic: storage; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(io): use the storage domain from ADLS locations (#2814) (Thanks Mohamed Reguigui and Matt Topol!)
+apache/iceberg-go,5485692126ef94781e5c9b801cb30549b9d8f861,5485692,Ayaan,103879986+AynSiddiqui@users.noreply.github.com,2026-12-04T00:05:27+05:30,GitHub,noreply@github.com,2026-12-03T19:35:27+01:00,feat(catalog/rest): resend keyed requests within the idempotency key lifetime (#2679),,1f6e7db788895bba643174047e02fe920ff4b354,2679,false,,12,1451,293,catalog; website,64,5,69,"base; important area: catalog, rest; strategic: catalog; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.16",Core: Fix row ID assignment for EXISTING entry during a manifest merge,- feat(catalog/rest): resend keyed requests within the idempotency key lifetime (#2679) (Thanks Ayaan!)
+apache/iceberg-go,dca0ec642f43106d9f3bc84fbc1dae0bfbfc9b4f,dca0ec6,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-24T16:56:12+05:30,GitHub,noreply@github.com,2026-11-24T12:26:12+01:00,"fix(table): allow schema updates with struct, list or map write defaults (#2628)",,58f95650fd83d3af536327d955db3014d6a9bf85,2628,false,,2,86,1,table,60,8,68,base; feature/api verb; fix; important area: table; has PR number; LanceDB similarity 0.27,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,"- fix(table): allow schema updates with struct, list or map write defaults (#2628) (Thanks Shivam Sharma!)"
+apache/iceberg-go,8a64bd7012a17b338665dc7f9c52a10af94df3cd,8a64bd7,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T23:38:36+05:30,GitHub,noreply@github.com,2026-12-04T13:08:36-05:00,fix(maintenance): keep full snapshot history for orphan cleanup (#2790),"* fix(maintenance): keep full snapshot history for orphan cleanup
+
+clean-orphan-files now loads REST tables with full snapshot history, as
+expire-snapshots does. Table.Refresh reloads a table that was loaded with
+full history through FullSnapshotHistoryLoader, so the refreshes inside
+orphan cleanup no longer fall back to a refs-only load and fail.
+
+Fixes #2690
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+* docs(maintenance): describe full-history loads for orphan cleanup
+
+api.md and the unreleased notes still said a server override that forces
+refs mode blocks deletion and that clean-orphan-files rejects refs mode.
+A LoadTableWithFullSnapshotHistory load now stays complete across
+refreshes, so name it in the DeleteOrphanFiles doc as well.
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+
+---------
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>",da532e10d77a8006579c29025c07ac21923dc9dd,2790,false,,9,182,14,catalog; cmd; table; website,61,6,67,base; fix; strategic: maintenance; summary signal: maintenance; medium file count; multi-area change; has PR number; LanceDB similarity 0.20,Core: Avoid exceptions for accessing schema for metadata tables in SnapshotUtil,- fix(maintenance): keep full snapshot history for orphan cleanup (#2790) (Thanks Harshil Valecha!)
+apache/iceberg-go,932fdc21cc9102525c56732fbf3f80c1e54b226b,932fdc2,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-29T16:33:28+05:30,GitHub,noreply@github.com,2026-11-29T12:03:28+01:00,fix(table): allow re-adding a removed partition field name on v1 tables (#2753),"A v1 spec keeps a removed partition field as a void transform under its
+old name, so removing a field and adding a new one with the same name in
+one UpdateSpec failed with a duplicate partition name error. Rename the
+removed field to <name>_<field-id>, as Java's BaseUpdatePartitionSpec
+does.",81bc3b8a9e78521a084796db3f5e3b1795ef7dff,2753,false,,2,87,1,table,60,7,67,base; feature/api verb; fix; important area: table; has PR number; LanceDB similarity 0.24,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- fix(table): allow re-adding a removed partition field name on v1 tables (#2753) (Thanks Shivam Sharma!)
+apache/iceberg-go,736c3872784818c81db111984a232d075041babb,736c387,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-18T14:35:15+01:00,GitHub,noreply@github.com,2026-11-18T14:35:15+01:00,fix(table): assert last-assigned-field-id on UpdateSchema (#2622),"UpdateSchema only required the current schema ID. With commit retries
+enabled by default (#2462), a stale writer could replay an AddSchema
+whose new column reused a field ID that another writer had assigned and
+then dropped. The peer's drop returns the table to the original schema
+ID, so the schema assertion still holds after refresh, and the stale
+column silently reads the dropped column's data.
+
+When UpdateSchema adds a new schema, it now also sends
+AssertLastAssignedFieldID with the transaction base's last-column-id,
+as Java's UpdateRequirements does for AddSchema. The requirement type,
+its REST encoding and local validation in every catalog already exist,
+and the retry path already checks non-rebased requirements against the
+refreshed metadata, so a conflicting writer now fails with
+ErrCommitFailed instead of committing a reused ID. Using the base value
+lets chained schema updates in one transaction dedupe to one
+requirement.
+
+If the stored last-column-id is stale (lower than a field ID in schema
+history), catalogs compare against the stored counter while the
+transaction compares against the builder's raised one. The assertion
+is skipped for that case so schema updates on such tables keep
+working. The first commit writes the raised counter, so later updates
+are protected.
+
+Fixes #2609.",54271dab0d460efdf6699f0ffde80ddd85f30a79,2622,false,,4,93,0,catalog; table; website,60,7,67,base; fix; important area: table; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.23,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(table): assert last-assigned-field-id on UpdateSchema (#2622) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,2f5fc8058848f937409404d783b6aefa091060bf,2f5fc80,Harrison Crosse,harrison@crosse.dev,2026-11-23T12:48:33-05:00,GitHub,noreply@github.com,2026-11-23T12:48:33-05:00,fix(table): start the scan for position deletes lazily (#2673),"writePositionDeletesForFiles started the scan that finds the rows to delete before the delete could still fail. The scan's workers start at once and exit only when their records are read or the context ends. An early return left those workers running, and the position delete files they had read retained, until the caller's context ended. With a context that outlives the delete, each retry after a transient storage error leaked both again.
+
+The scan now starts inside the sequence it returns, so a caller that fails before reading a record never creates workers, and an error from starting the scan is yielded instead of returned.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",aaba0d7bd2df5c1cd71341515e40734328f20d9c,2673,false,,2,214,43,table,59,7,66,base; fix; important area: table; strategic: storage; medium churn; has PR number; LanceDB similarity 0.23,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(table): start the scan for position deletes lazily (#2673) (Thanks Harrison Crosse!)
+apache/iceberg-go,8b3c96972ac8f891fea1652a9d5ff046a27b68aa,8b3c969,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T21:27:55+01:00,GitHub,noreply@github.com,2026-11-20T21:27:55+01:00,fix(table): report a promoted identity partition once in the partitions table and partition statistics (#2637),"After an identity partition source is promoted from int to long (or float
+to double), manifests written before the promotion decode the partition
+value as int32 (float32) and newer ones as int64 (float64). The partition
+aggregate tree keys those apart, so Inspect().Partitions() and partition
+statistics returned two rows for the same partition.
+
+CoercePartition and PartitionAggregateTree.LookupPartition now widen
+int32 to int64 when the partition field is long and float32 to float64
+when it is double. Both widenings are exact, so values that differ still
+land in separate rows. ComparablePartitionKey is unchanged.",7eff76695998c58f62d35ec3f0f5ee90621af9fe,2637,false,,6,193,4,table,59,7,66,"base; fix; important area: table; strategic: manifest, partition statistics; medium file count; has PR number; LanceDB similarity 0.25",Kafka Connect: fix table UUID check,- fix(table): report a promoted identity partition once in the partitions table and partition statistics (#2637) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,55a4fb9e3de1c07a73955d14c946a81cad768b1c,55a4fb9,Colton Loftus,70598503+C-Loftus@users.noreply.github.com,2026-12-07T19:27:27Z,GitHub,noreply@github.com,2026-12-07T19:27:27Z,feat(table): prune Parquet row groups with GEOMETRY bbox statistics (#2795),"* Add geometry row group bbox pruning
+
+* respond to feedback
+
+* address feedback",766da6bc1d146872cc2b79f9e1b03a70549bce86,2795,false,,11,315,18,expr_bbox_test.go; exprs.go; table; visitors.go,58,6,64,base; important area: table; community signal: geometry; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.20,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- feat(table): prune Parquet row groups with GEOMETRY bbox statistics (#2795) (Thanks Colton Loftus!)
+apache/iceberg-go,d34ec9db5f64c8be268964bac5157d1d73d0e55f,d34ec9d,Harrison Crosse,harrison@crosse.dev,2026-12-03T14:55:44-05:00,GitHub,noreply@github.com,2026-12-03T20:55:44+01:00,fix(compaction): reject invalid PackingLookback in Config.Validate (#2784),"Config.Validate did not check PackingLookback. A Config struct literal
+that omitted PackingLookback passed validation with lookback 0, which
+caused internal.PackingIterator to evict every candidate as a single-file
+bin and silently drop all candidates into SkippedFiles whenever
+MinInputFiles was at least 2. Values above math.MaxInt also wrapped
+negative when cast to int.
+
+Reject PackingLookback == 0 and PackingLookback > math.MaxInt in
+Config.Validate.",e199633db091e158127821ad62c4e5a4f3d15933,2784,false,,3,70,9,table; website,57,7,64,base; fix; strategic: compaction; summary signal: compaction; multi-area change; has PR number; LanceDB similarity 0.24,Spark 4.1: Add Merge WriteSummary to Snapshot Summary,- fix(compaction): reject invalid PackingLookback in Config.Validate (#2784) (Thanks Harrison Crosse!)
+apache/iceberg-go,9d1aec597ce5eaf8f3f2320fb939835b85faa2ab,9d1aec5,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T19:45:48+01:00,GitHub,noreply@github.com,2026-11-30T13:45:48-05:00,fix(catalog): keep empty namespace property values (#2740),"Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",a4d7f5fabe1b2301eaf0345f0dce9b773e96f634,2740,false,Minh Vu,2,39,1,catalog,58,6,64,base; fix; important area: catalog; strategic: catalog; co-authored; has PR number; LanceDB similarity 0.19,Core: Do not cleanup when CREATE transactions fail with 503,- fix(catalog): keep empty namespace property values (#2740) (Thanks iceberg-capybara and Minh Vu!)
+apache/iceberg-go,88bce2dd294ab4d83eac188879600df51c04ebe0,88bce2d,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:08:37+01:00,GitHub,noreply@github.com,2026-11-20T20:08:37+01:00,refactor!: fix the remaining initialisms in exported names (#2648),"Rename the last exported identifiers that break Go initialism style,
+following #2307 and #2310:
+
+  table.PropertyUuid              -> table.PropertyUUID
+  table.PropertyCurrentSnapshotId -> table.PropertyCurrentSnapshotID
+  table.ReassignedIds             -> table.ReassignedIDs
+  table.WriteTask.Uuid            -> table.WriteTask.UUID
+  glue.CatalogIdKey               -> glue.CatalogIDKey
+  io.ADLSSasTokenPrefix           -> io.ADLSSASTokenPrefix
+  rest.Oauth2AuthManager          -> rest.OAuth2AuthManager
+  rest.NewOauth2AuthManager       -> rest.NewOAuth2AuthManager
+
+The OAuth2 names now match AuthTypeOAuth2 and WithOAuthToken. Callers,
+tests, doc comments, the nil-source panic message and the website docs
+are updated. Property strings, config keys, JSON and unexported names
+are unchanged, and no deprecated aliases are kept.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",7fec85142880c0a84d81cda1f160ea4d64ccf191,2648,false,,28,112,111,catalog; internal; io; table; website,57,7,64,base; fix; strategic: catalog; large file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.23,"Core, Spark: Rename read.identifier-fields.rely to identifier-fields.rely",- refactor!: fix the remaining initialisms in exported names (#2648) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,c677a641de936e1fa15e243be2bb7c8ad75faf9f,c677a64,Vu,europeantimlapses@gmail.com,2026-11-18T18:09:48+01:00,GitHub,noreply@github.com,2026-11-18T18:09:48+01:00,fix(table): preserve filter sensitivity during conflict checks (#2607),,3d1d6769bff89d2f6277596e3124f3790001d357,2607,false,,7,217,21,table,55,9,64,base; fix; important area: table; medium file count; medium churn; correctness signal; has PR number; LanceDB similarity 0.29,Kafka Connect: fix table UUID check,- fix(table): preserve filter sensitivity during conflict checks (#2607) (Thanks Vu!)
+apache/iceberg-go,2306fcb79a1d280c52d3e71735af3e94b36730eb,2306fcb,TT1nKer,hostsjimi@gmail.com,2026-12-07T19:33:33Z,GitHub,noreply@github.com,2026-12-07T19:33:33Z,feat(table): skip delete manifests that cannot apply to a row-limited scan (#2848),"* feat(table): skip delete manifests that cannot apply to a row-limited scan
+
+An unfiltered, row-limited local scan stops opening manifests once the
+manifest-list row counts cover the limit, but only when the snapshot has
+no delete manifests. Keep that shortcut when no delete can apply to the
+selected data: take the shortest prefix of data manifests whose row
+counts reach the limit and whose minimum sequence numbers are strictly
+greater than every delete manifest's sequence number, and plan it
+without the delete manifests. Unknown counts or sequence numbers, or an
+insufficient prefix, keep the existing planner.
+
+Closes #2756
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+
+* test(table): cover equality deletes in row-limited planning
+
+Add an equality delete case to the row-limited planning tests: an older
+equality delete manifest is skipped, and one committed with its data, as
+an upsert writer does, keeps the full plan and is attached only to the
+older data file. taskDeleteCounts now counts all three kinds of delete
+files.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+
+---------
+
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",38c81b6b5c6ce3ee2f8c6da1d37890cefb52aecb,2848,false,Claude Opus 5.5,3,502,23,table,54,9,63,base; important area: table; strategic: manifest; medium churn; co-authored; has PR number; LanceDB similarity 0.29,[SPEC] Add relative paths to v4 spec,- feat(table): skip delete manifests that cannot apply to a row-limited scan (#2848) (Thanks TT1nKer and Claude Opus 5.5!)
+apache/iceberg-go,3d1d6769bff89d2f6277596e3124f3790001d357,3d1d676,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-18T14:35:48+01:00,GitHub,noreply@github.com,2026-11-18T14:35:48+01:00,fix(table): compare promoted partition values after widening (#2620),"After an identity partition source is promoted (int to long, float to
+double), manifests written before the promotion still decode its
+partition values as int32/float32, while newer manifests decode them as
+int64/float64. Partition comparisons treated those equal values as
+different. A v2 merge-on-read Delete on an old data file therefore
+committed a position delete that scan planning then rejected with
+""partition does not match"" (#2605), and equality deletes in a promoted
+float partition skipped the old data files, so deleted rows came back
+(#2610).
+
+partitionsMatch now widens int32 to int64 and float32 to float64 before
+comparing. This covers the position delete check and
+matchEqualityDeletesToData. The equality delete index already widened
+integers in its single-field key; it now widens float32 to float64 too.
+Both widenings are exact, NaNs still compare equal and -0.0 and +0.0
+still differ. No other type pairs are widened, and
+comparablePartitionKey, which the writers use for partition keys, is
+unchanged.
+
+The longer-term fix is to decode old manifests with the current
+partition type, as Java does; that stays a follow-up.",736c3872784818c81db111984a232d075041babb,2620,false,,4,183,8,table,55,8,63,base; fix; important area: table; strategic: manifest; has PR number; LanceDB similarity 0.27,Kafka Connect: fix table UUID check,- fix(table): compare promoted partition values after widening (#2620) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,07cb8057a600e72f96e834c26527932801d73479,07cb805,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-07T19:09:18Z,GitHub,noreply@github.com,2026-12-07T19:09:18Z,fix(compaction): honor delete thresholds for small rewrite groups (#2833),"* fix(compaction): honor delete thresholds for small rewrite groups
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+* style(compaction): add blank lines before returns
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+---------
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>",ce9d7855d76f3e5178a4742170ff73fa844470d0,2833,false,,2,133,28,table,52,9,61,base; fix; strategic: compaction; summary signal: compaction; has PR number; LanceDB similarity 0.30,"Spark 3.4, 3.5, 4.0, 4.1: Don't Use table FileIO for Spark Checkpoints ( , )",- fix(compaction): honor delete thresholds for small rewrite groups (#2833) (Thanks slfan1989!)
+apache/iceberg-go,3956c2b68ddc4914b7f8aaabd43854318921445f,3956c2b,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T13:32:49+01:00,GitHub,noreply@github.com,2026-12-01T13:32:49+01:00,refactor(catalog/rest)!: take a context in AuthManager.AuthHeader (#2770),"AuthManager.AuthHeader now takes a context.Context, so every auth
+manager receives the request context instead of only those that
+implemented the optional ContextAuthManager interface.
+
+ContextAuthManager and OAuth2AuthManager.AuthHeaderWithContext are
+removed. OAuth2AuthManager.AuthHeader keeps the body AuthHeaderWithContext
+had: it returns early if ctx is done and otherwise waits for the shared
+refresh only until ctx is done. basicAuthManager ignores the context.
+The session transport and the remote signer drop their type assertion
+and pass the request context.
+
+Wire behavior for OAuth2AuthManager is unchanged, since both call sites
+already took the context path for it. Custom AuthManager
+implementations must add the context parameter.
+
+Part of #2062.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",05ff00cc2926bb3d2e38bbd4176472c9dc669e62,2770,false,,10,37,74,catalog; website,56,5,61,"base; important area: catalog, rest; strategic: catalog; medium file count; multi-area change; has PR number; LanceDB similarity 0.17",Core: Detect and merge duplicate DVs for a data file and merge them before committing,- refactor(catalog/rest)!: take a context in AuthManager.AuthHeader (#2770) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,6b528c3280c0915b40a492a2ed5029379be1c669,6b528c3,Badal Prasad Singh,badal@datazip.io,2026-11-25T13:33:18+05:30,GitHub,noreply@github.com,2026-11-25T09:03:18+01:00,refactor(table): remove dead initial fields from add-schema and add-sort-order updates (#2700),"minor
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",b1fa4e35db82be51f5adae831400913acea9a38d,2700,false,,2,1,7,table,52,7,59,base; feature/api verb; important area: table; has PR number; LanceDB similarity 0.22,REST Spec: Add unregister table endpoint,- refactor(table): remove dead initial fields from add-schema and add-sort-order updates (#2700) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,6ef2d55c228ae8d77ffd17146a6eb99cbb836dce,6ef2d55,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-23T23:31:19+05:30,GitHub,noreply@github.com,2026-11-23T13:01:19-05:00,fix(table): update the table's name mapping on schema changes (#2646),"* fix(table): update the table's name mapping on schema changes
+
+UpdateSchema only updated schema.name-mapping.default when the caller
+passed a mapping with WithNameMapping, which nothing in the repo does.
+After AddColumn or RenameColumn the property still described the old
+schema, so files without field IDs could not be resolved for the new or
+renamed column. AddDataFilesByPath sets the mapping on first use, and a
+later file carrying an added column failed with ""missing field_id"".
+
+When no mapping is passed, BuildUpdates now updates the table's own
+mapping if it has one, as Java's SchemaUpdate and PyIceberg's
+UpdateSchema do. Tables without the property are left unchanged, and an
+explicit WithNameMapping still takes precedence.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* fix(table): keep an empty name mapping valid on schema updates
+
+UpdateNameMapping returns nil when no mapping entry keeps a name, as for
+[] or entries with empty names, which the spec allows. A rename or
+delete then wrote null to schema.name-mapping.default, and scans and
+add-files rejected the property as invalid. Write [] instead.
+
+Move the name mapping tests into update_schema_test.go, and add a
+compatibility note: schema updates now rewrite the table's name mapping,
+so a new column that reuses a name freed by DeleteColumn or RenameColumn
+maps to that name in older files without field IDs.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* docs(table): say why an unparsable name mapping is left alone
+
+The schema change goes ahead and keeps the stored value, as Java does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",2a3feee6ccff41391ccee400eecde4f5f9953cbe,2646,false,Claude Opus 5.5,3,208,2,table; website,47,12,59,base; fix; important area: table; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.40,Kafka Connect: fix table UUID check,- fix(table): update the table's name mapping on schema changes (#2646) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-go,e199633db091e158127821ad62c4e5a4f3d15933,e199633,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-04T03:54:45+08:00,GitHub,noreply@github.com,2026-12-03T20:54:45+01:00,fix(cli): preserve milliseconds in expire-snapshots and info (#2794),,b03e58b8f8de2d0de5c5c3e8cf189af74557e647,2794,false,,6,17,12,cmd,51,7,58,base; fix; important area: cli; medium file count; correctness signal; has PR number; LanceDB similarity 0.23,Flink: Support UUID type in Avro and Parquet readers and writers,- fix(cli): preserve milliseconds in expire-snapshots and info (#2794) (Thanks slfan1989!)
+apache/iceberg-go,4f5b7f8562347e88d702aa661ba19f8c96a13308,4f5b7f8,Neelesh Salian,nssalian@users.noreply.github.com,2026-11-20T12:32:08-08:00,GitHub,noreply@github.com,2026-11-20T21:32:08+01:00,fix(compaction): match float partitions across a float to double promotion (#2653),,8b3c96972ac8f891fea1652a9d5ff046a27b68aa,2653,false,,4,101,9,table,52,6,58,base; fix; strategic: compaction; summary signal: compaction; has PR number; LanceDB similarity 0.20,"Core, Hive: Detect if a view already exists when registering a table",- fix(compaction): match float partitions across a float to double promotion (#2653) (Thanks Neelesh Salian!)
+apache/iceberg-go,ce9d7855d76f3e5178a4742170ff73fa844470d0,ce9d785,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-07T18:58:23Z,GitHub,noreply@github.com,2026-12-07T18:58:23Z,fix(table): read Parquet files with partial field IDs by ID only (#2687),"* fix(table): read Parquet files with partial field IDs by ID only
+
+A file with a field ID at any depth is resolved by ID alone; the name
+mapping applies only to files without field IDs. Fields without an ID,
+lists without an element ID and maps without a key or value ID are
+absent. Do not restore the per-field mapping fallback: it mixes two
+resolution modes in one file, which the spec's Column Projection rules
+exclude.
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): do not read columns under an absent field
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): reject add-files of a file with partial field IDs
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): give the id column a field ID in the timestamp millis tests
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): cover equality deletes and rewrites of files with partial field IDs
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* docs: note the effects of partial field IDs on existing tables and delete files
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",9f680ac79ef8737cdcb6f1e6d7973b46f44848c1,2687,false,,8,721,9,table; website,48,9,57,base; fix; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.29,Bump to Parquet 1.17.0,- fix(table): read Parquet files with partial field IDs by ID only (#2687) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,54a89ee0a90a99d305d8551a177b86c3205f8ba3,54a89ee,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T02:33:24+01:00,GitHub,noreply@github.com,2026-12-01T02:33:24+01:00,refactor(catalog/dynamodb)!: take catalog options in NewCatalog (#2731),"dynamodb.NewCatalog was the only built-in catalog constructor whose
+trailing variadic was an AWS SDK type, func(*dynamodb.Options). It now
+takes the package's own ...Option, as glue, hadoop, hive, rest and sql
+do, so catalog-level options such as an IO registry can be added later
+without another breaking change.
+
+WithClientOptions carries the SDK client options through unchanged.
+The dynamodb.endpoint property is still applied last and wins over a
+BaseEndpoint set through WithClientOptions. Callers that pass no
+variadic, including the registrar and the CLI, compile unchanged.
+
+To migrate, change NewCatalog(ctx, n, cfg, props, fn) to
+NewCatalog(ctx, n, cfg, props, dynamodb.WithClientOptions(fn)).",c071f093d1ea86e6e19a3eea8b4b106be15f967f,2731,false,,3,75,5,catalog; website,52,5,57,base; important area: catalog; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.16,Spark 4.1: Simplify time travel option extraction in IcebergSource,- refactor(catalog/dynamodb)!: take catalog options in NewCatalog (#2731) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,2add117bae2cd07cae35ac608e0d73437259c155,2add117,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T16:23:53+01:00,GitHub,noreply@github.com,2026-11-30T16:23:53+01:00,fix(io): reject nil FileIO from registered scheme factories (#2742),,dcaaf8ad344f679f8c177cbc78944f1a927d816f,2742,false,,3,42,11,io,53,4,57,base; fix; important area: io; community signal: fileio; has PR number; LanceDB similarity 0.14,Kafka Connect: Fix CVE-2025-67721 in io.airlift:aircompressor by bumping to 2.0.3,- fix(io): reject nil FileIO from registered scheme factories (#2742) (Thanks iceberg-capybara!)
+apache/iceberg-go,f7dc20dfcf567302c443cc538839bd6421cc7312,f7dc20d,Vu,europeantimlapses@gmail.com,2026-11-19T17:04:31+01:00,GitHub,noreply@github.com,2026-11-19T17:04:31+01:00,fix(table): load full snapshot history before expiration (#2601),,502180be8eb8b5da58285ca64deb60b486ae7e36,2601,false,,14,626,24,catalog; cmd; table; website,48,8,56,base; fix; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.25,docs: Add CREATE DATABASE step before CREATE TABLE in Spark quickstart,- fix(table): load full snapshot history before expiration (#2601) (Thanks Vu!)
+apache/iceberg-go,502180be8eb8b5da58285ca64deb60b486ae7e36,502180b,Ayaan,103879986+AynSiddiqui@users.noreply.github.com,2026-11-19T18:54:16+05:30,GitHub,noreply@github.com,2026-11-19T14:24:16+01:00,fix(table): write position deletes with the data file's partition spec (#2639),,b6050faa333a8e016f8f1d8ba1e934c19ab9d0ca,2639,false,,13,194,39,table; website,48,8,56,base; fix; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.27,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- fix(table): write position deletes with the data file's partition spec (#2639) (Thanks Ayaan!)
+apache/iceberg-go,9b740f5cc6bb2145849a55ce95f90e911329dd68,9b740f5,Vu,europeantimlapses@gmail.com,2026-11-18T18:51:26+01:00,GitHub,noreply@github.com,2026-11-18T18:51:26+01:00,fix(table): reject duplicate data paths in RowDelta (#2602),,70b256a098126e27ed4868d6956f8a841f7bd9de,2602,false,,6,389,51,table; website,48,8,56,base; fix; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.28,Kafka Connect: fix table UUID check,- fix(table): reject duplicate data paths in RowDelta (#2602) (Thanks Vu!)
+apache/iceberg-go,05ff00cc2926bb3d2e38bbd4176472c9dc669e62,05ff00c,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T13:32:22+01:00,GitHub,noreply@github.com,2026-12-01T13:32:22+01:00,refactor: use internal/uuid outside the root package (#2764),"Switch table, view, udf, catalog and cmd, tests included, from
+github.com/google/uuid to internal/uuid. internal/uuid/uuid.go is now
+the only file in the module that imports google/uuid.
+
+Call sites use only the API that google/uuid and the Go 1.27 standard
+library uuid package share. uuid.Nil becomes the zero value
+uuid.UUID{}, NewRandom and Must(NewRandom()) become New, NewString
+becomes New().String(), and the Version/Variant check on the REST
+idempotency key becomes the equivalent tests on bytes 6 and 8.
+internal/uuid gains NewV7 for the idempotency key. In tests, NewMD5
+values become fixed MustParse literals and the metadata file location
+tests check the shape of the path instead of pinning the random source
+with SetRand.
+
+No behavior change. iceberg.UUID, internal/uuid.UUID and google/uuid's
+UUID are the same type through aliases, so no exported signature
+changes.",830d0e1b0be3f73e5b050251fb4bbd77f845801e,2764,false,,117,205,215,catalog; cmd; internal; table; udf; view,49,6,55,"base; strategic: catalog, variant; large file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.21","Core, Hive: Detect if a view already exists when registering a table",- refactor: use internal/uuid outside the root package (#2764) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,f9c9ea2468a5d55ed5503a8b3592f5c31eb6457d,f9c9ea2,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-27T22:57:48+01:00,GitHub,noreply@github.com,2026-11-27T22:57:48+01:00,refactor: add iceberg.UUID alias and use it in the root package (#2697),"Add internal/uuid, the only file in the root package's dependency graph
+that imports github.com/google/uuid. It defines the UUID alias and thin
+New, NewRandom, Parse and FromBytes wrappers plus Nil. The helpers stay
+internal so the only new exported name is the iceberg.UUID alias.
+
+The root package's code and tests now use iceberg.UUID and internal/uuid
+instead of google/uuid. Since UUID is a type alias, every exported
+signature is the same type as before and existing callers are
+unaffected. Later changes move the other packages over, and a final one
+can point the alias at the standard library behind a Go 1.27 build tag.",244f12b2f3cf06410578dc096144dff583ab6c9a,2697,false,,16,108,59,expr_json.go; expr_json_test.go; exprs.go; exprs_test.go; internal; literals.go; literals_test.go; manifest.go; manifest_test.go; transforms.go; uuid.go; variant_cast.go; variant_cast_test.go; variant_extract.go; visitors.go; visitors_test.go,46,9,55,base; feature/api verb; medium file count; multi-area change; has PR number; LanceDB similarity 0.29,OpenAPI: Promote the S3 signing endpoint to the main spec,- refactor: add iceberg.UUID alias and use it in the root package (#2697) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,206f640f1798965daae6b511a2ba298f05d614c1,206f640,Matt Faltyn,76570855+mattfaltyn@users.noreply.github.com,2026-11-26T10:37:54+02:00,GitHub,noreply@github.com,2026-11-26T09:37:54+01:00,fix(table): omit incomplete Parquet statistics (#2597),,bcb707fd59541da269cbe7ba9187c9c69c4fc8db,2597,false,,18,545,96,table,43,12,55,base; fix; important area: table; medium file count; medium churn; has PR number; LanceDB similarity 0.40,Kafka Connect: fix table UUID check,- fix(table): omit incomplete Parquet statistics (#2597) (Thanks Matt Faltyn!)
+apache/iceberg-go,af73783106714dd49f7774d15a41563435337bee,af73783,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T20:44:18+01:00,GitHub,noreply@github.com,2026-12-04T14:44:18-05:00,fix: write float and double JSON values with a fraction (#2783),"* fix: write float and double JSON values with a fraction
+
+encoding/json writes the float values 0.0 and 1.0 as 0 and 1. The spec
+(Appendix D) allows any JSON number for float and double, but Java's
+SingleValueParser only accepts a number with a fraction or an exponent
+and rejects 0 and 1. As a result:
+
+- a v3 table created by iceberg-go with a float or double default of
+  0.0 writes ""initial-default"": 0 into metadata.json, which Java's
+  SchemaParser fails to read
+- a REST scan-planning filter such as d = 1.0 is sent as ""value"": 1,
+  which a Java REST server's ExpressionParser rejects
+
+Float32Literal and Float64Literal now append "".0"" when the encoded
+number has no fraction or exponent, and NestedField does the same for
+float and double initial-default and write-default. Int defaults also
+decode to float64, so the default check is gated on the field type and
+int defaults are still written as ints. Reading is unchanged and still
+accepts both forms.
+
+Floats nested inside list, map or struct defaults built in Go are not
+changed here. Nested defaults read from JSON keep their original text.
+
+The relaxed Java reader is being discussed on dev@
+(""[DISCUSS] Accept any JSON number for float and double in
+SingleValueParser""). This change keeps iceberg-go readable by Java
+versions that are already deployed.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor: return float literals for float and double defaults
+
+Float32Literal and Float64Literal already write the fraction and reject
+non-finite values, so the RawMessage path is not needed.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",ba00881d132102c4ae6ecf917c167ed5dc100a89,2783,false,Isaac,4,87,2,expr_json.go; expr_json_test.go; types.go; types_test.go,48,6,54,base; fix; strategic: v3; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,"Core, Spark 4.1: Fix querying equality deletes with schema evolution",- fix: write float and double JSON values with a fraction (#2783) (Thanks Andrei Tserakhau and Isaac!)
+apache/iceberg-go,bcb707fd59541da269cbe7ba9187c9c69c4fc8db,bcb707f,Akriti,akriti.shakya@datazip.io,2026-11-26T14:06:54+05:30,GitHub,noreply@github.com,2026-11-26T09:36:54+01:00,fix(table): reject concurrently added duplicate files in AddDataFiles and AddDataFilesByPath (#2678),,e6d7a447d8dedf8184155d0b22b2e88b62c719bc,2678,false,,6,468,7,table; website,48,6,54,base; fix; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.21,Docs: Add informational properties section for table comment,- fix(table): reject concurrently added duplicate files in AddDataFiles and AddDataFilesByPath (#2678) (Thanks Akriti!)
+apache/iceberg-go,89805b77d62269050e8168c1d31ea11c84721f71,89805b7,Vu,europeantimlapses@gmail.com,2026-11-20T08:54:59+01:00,GitHub,noreply@github.com,2026-11-20T08:54:59+01:00,fix(table): prevent unsigned partition values from wrapping (#2658),,f7dc20dfcf567302c443cc538839bd6421cc7312,2658,false,,3,341,2,table; website,44,10,54,base; fix; important area: table; medium churn; multi-area change; has PR number; LanceDB similarity 0.33,Kafka Connect: fix table UUID check,- fix(table): prevent unsigned partition values from wrapping (#2658) (Thanks Vu!)
+apache/iceberg-go,a87105fcd54cec88df828de4b14d30645fc391ef,a87105f,Revanth,revanthcse1@gmail.com,2026-11-19T02:18:25-06:00,GitHub,noreply@github.com,2026-11-19T09:18:25+01:00,refactor(table)!: move metadata tables into table/inspect (#2631),,e7a4d96b505ddcc217efb0f535d03ec7a287d3aa,2631,false,,44,1407,579,inspect; inspect}; table; website,48,6,54,base; important area: table; large file count; large churn; multi-area change; has PR number; LanceDB similarity 0.21,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- refactor(table)!: move metadata tables into table/inspect (#2631) (Thanks Revanth!)
+apache/iceberg-go,c3f39eb103cf84a3d8a5de15e00e71c8a2d927f5,c3f39eb,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T16:23:01+01:00,GitHub,noreply@github.com,2026-11-30T16:23:01+01:00,fix(io): preserve objects when renaming to the same cloud key (#2738),,4a1fc7caa3431e2da5d47cb6d11680b70f064242,2738,false,,2,63,1,io,47,6,53,base; fix; important area: io; correctness signal; has PR number; LanceDB similarity 0.20,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(io): preserve objects when renaming to the same cloud key (#2738) (Thanks iceberg-capybara!)
+apache/iceberg-go,a62d635a52e2c52509533d1394fbd38b7c1963d1,a62d635,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-02T02:14:05+01:00,GitHub,noreply@github.com,2026-12-02T02:14:05+01:00,refactor!: use the standard library uuid on Go 1.27 and later (#2766),"Switch table, view, udf, catalog and cmd, tests included, from
+github.com/google/uuid to internal/uuid. internal/uuid/uuid.go is now
+the only file in the module that imports google/uuid.
+
+Call sites use only the API that google/uuid and the Go 1.27 standard
+library uuid package share. uuid.Nil becomes the zero value
+uuid.UUID{}, NewRandom and Must(NewRandom()) become New, NewString
+becomes New().String(), and the Version/Variant check on the REST
+idempotency key becomes the equivalent tests on bytes 6 and 8.
+internal/uuid gains NewV7 for the idempotency key. In tests, NewMD5
+values become fixed MustParse literals and the metadata file location
+tests check the shape of the path instead of pinning the random source
+with SetRand.
+
+No behavior change. iceberg.UUID, internal/uuid.UUID and google/uuid's
+UUID are the same type through aliases, so no exported signature
+changes.",3637784dfe721705477241e2ec77f609ab514c30,2766,false,,17,208,22,internal; literals_test.go; table; uuid_google.go; variant_cast.go; variant_cast_test.go; website,45,7,52,"base; strategic: catalog, variant; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.23",Core: Freshness-aware table loading in REST catalog,- refactor!: use the standard library uuid on Go 1.27 and later (#2766) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,603718b4f65f01bb695ba5f220e60c5ab9144b7a,603718b,iceberg-capybara,vuhoangminh97@proton.me,2026-12-03T20:56:41+01:00,GitHub,noreply@github.com,2026-12-03T20:56:41+01:00,fix(table): reject duplicate replacement paths on commit retry (#2750),,77da3218797a64be44da57a6d3632fd5394100e3,2750,false,,5,184,24,table,43,6,49,base; fix; important area: table; medium file count; medium churn; has PR number; LanceDB similarity 0.20,Kafka Connect: fix table UUID check,- fix(table): reject duplicate replacement paths on commit retry (#2750) (Thanks iceberg-capybara!)
+apache/iceberg-go,5a847af6980254155ad2237da861645e0d721358,5a847af,Badal Prasad Singh,badal@datazip.io,2026-11-25T13:35:11+05:30,GitHub,noreply@github.com,2026-11-25T09:05:11+01:00,chore: fix package docs that show the license header or nothing (#2694),,5f27a580840f620a617bac70764574bb95c1630e,2694,false,,17,229,2,.golangci.yml; awsconfig; catalog; config; doc.go; puffin; table; view,41,8,49,base; fix; medium file count; medium churn; multi-area change; release/security/notice signal; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.26,Docs: Add informational properties section for table comment,- chore: fix package docs that show the license header or nothing (#2694) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,58f95650fd83d3af536327d955db3014d6a9bf85,58f9565,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-23T19:59:42+01:00,GitHub,noreply@github.com,2026-11-23T13:59:42-05:00,fix(types): keep an explicit default CRS and algorithm when writing geometry and geography (#2667),"* fix(types): keep an explicit default CRS and algorithm when writing geometry and geography
+
+Parsing a type string went through GeometryTypeOf and GeographyTypeOf,
+which drop OGC:CRS84 and spherical. A schema that said
+geometry(OGC:CRS84) or geography(OGC:CRS84, spherical) was written back
+as geometry and geography.
+
+The type-string parser now still validates through those constructors
+but stores the CRS and algorithm as written. Bare geometry and geography
+are unchanged, and the constructors keep normalizing, so types built
+from Arrow schemas are written as before. Equals compares CRS() and
+Algorithm(), so an explicit default and an implied one are still the
+same type.
+
+This makes the geometry-crs84 and geography-crs84-spherical cases in
+iceberg-verification's table-spec/types/geospatial/cases.json pass.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* docs(types): note to compare geo types through CRS() and Algorithm()
+
+The parser can now keep an explicit default CRS or algorithm, so the raw
+fields no longer imply the default when empty.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",e4866cd3936d4e08cccbd43918776abeeda43129,2667,false,,2,82,7,types.go; types_test.go,43,6,49,"base; fix; community signal: geography, geometry, geospatial; multi-area change; has PR number; LanceDB similarity 0.21",Remove runtime Jar from build and deploy,- fix(types): keep an explicit default CRS and algorithm when writing geometry and geography (#2667) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,55bef334cc3a4e156873f69c6d38f583920d2998,55bef33,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T16:22:21+01:00,GitHub,noreply@github.com,2026-11-30T16:22:21+01:00,fix(table): initialize changelog task file ranges and row IDs (#2739),,63a217241aa196b29b8f7d2122aaf12812bf600f,2739,false,,4,70,18,codec; internal; table,40,8,48,base; fix; important area: table; multi-area change; has PR number; LanceDB similarity 0.26,Kafka Connect: fix table UUID check,- fix(table): initialize changelog task file ranges and row IDs (#2739) (Thanks iceberg-capybara!)
+apache/iceberg-go,4ea6ff7f51acd0d18cb6f92887f1e7cff5ab4498,4ea6ff7,Badal Prasad Singh,badal@datazip.io,2026-11-24T20:22:29+05:30,GitHub,noreply@github.com,2026-11-24T15:52:29+01:00,ci(lint): enable the unused linter (#2701),"minor
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",20bef470a0fd774cc77b2efbd96cd80d347e3ba1,2701,false,,4,6,8,.golangci.yml; cmd; internal; table,42,5,47,base; feature/api verb; multi-area change; has PR number; LanceDB similarity 0.17,Spark 3.4 | 3.5: Enable remote scan planning <Prashant Singh>,- ci(lint): enable the unused linter (#2701) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,fbae4dc02c6e0e3afdafab8c1bb6a01c035ec790,fbae4dc,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-01T09:13:18+08:00,GitHub,noreply@github.com,2026-12-01T02:13:18+01:00,fix(cli): preserve millisecond precision in snapshot timestamps (#2761),,53a61766b067ecdfa011f47f745688b240510603,2761,false,,2,19,1,cmd,39,7,46,base; fix; important area: cli; correctness signal; downrank narrow CLI change; has PR number; LanceDB similarity 0.24,Spark 4.1: Add Merge WriteSummary to Snapshot Summary,- fix(cli): preserve millisecond precision in snapshot timestamps (#2761) (Thanks slfan1989!)
+apache/iceberg-go,a00f48dedefd331af8849e70f1e7a3fd2bcf3c6d,a00f48d,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-23T19:04:41+01:00,GitHub,noreply@github.com,2026-11-23T13:04:41-05:00,refactor!: move AWS config context helpers from utils to awsconfig (#2638),"* refactor!: move AWS config context helpers from utils to awsconfig
+
+The public utils package held only WithAWSConfig and GetAWSConfig, which
+attach an *aws.Config to a context and read it back. Move them to a new
+root package, awsconfig, with the same names, behavior and unexported
+context key, and delete utils.
+
+Update the importers in catalog/glue, catalog/dynamodb, io/gocloud/s3
+and encryption/awskms and their tests, and the comment in
+catalog/rest/vended_creds.go that names the helper. Files that also use
+internal/awsconfig already import it as internalaws, so there is no
+name clash.
+
+Callers migrate by changing the import path from
+github.com/apache/iceberg-go/utils to github.com/apache/iceberg-go/awsconfig
+and the qualifier from utils to awsconfig. A compatibility note is added
+to releases.md.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* refactor!: rename awsconfig context helpers to NewContext and FromContext
+
+awsconfig.WithAWSConfig and awsconfig.GetAWSConfig stuttered and clashed with
+the catalog WithAWSConfig options. Fold the utils release note into one entry.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",6ef2d55c228ae8d77ffd17146a6eb99cbb836dce,2638,false,,13,39,38,awsconfig}; catalog; encryption; io; website,41,5,46,"base; strategic: catalog, encryption; medium file count; multi-area change; has PR number; LanceDB similarity 0.17",Add idempotency adapter and E2E coverage,- refactor!: move AWS config context helpers from utils to awsconfig (#2638) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,766da6bc1d146872cc2b79f9e1b03a70549bce86,766da6b,Badal Prasad Singh,badal@datazip.io,2026-12-07T19:23:44Z,GitHub,noreply@github.com,2026-12-07T19:23:44Z,fix(table): validate commits that create a branch against main (#2807),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",9240ae2588d5698befd4773c68593b931ef9610e,2807,false,,4,312,18,table,39,6,45,base; fix; important area: table; medium churn; has PR number; LanceDB similarity 0.20,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix(table): validate commits that create a branch against main (#2807) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,5ece42484a07b512ab3de92dc5c72c09d6299989,5ece424,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T18:33:43+01:00,GitHub,noreply@github.com,2026-12-04T12:33:43-05:00,ci: retry the Apache RAT download in the license check (#2777),"* ci: retry the Apache RAT download in the license check
+
+dev/check-license fetched the RAT jar with a plain curl, so an HTTP
+error from Maven Central was saved as the jar and a single bad response
+failed the license check with nothing retried.
+
+Pass --fail so curl treats HTTP errors as failures, and retry three
+times with --retry-all-errors. Write with -o instead of a shell redirect
+so each retry starts the file over rather than appending to it.
+--show-error prints curl's error when it gives up. The wget fallback
+gets --tries=3. The .part file, the unzip check, the messages and the
+exit codes are unchanged.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: cap curl retry time and use wget's default tries
+
+Stop retrying the RAT download with curl after 60 seconds, and drop
+--tries=3 from wget since its default already retries 20 times.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",9a5596d45d407eb98129fec20556c35e520dd4fa,2777,false,,1,1,1,dev,40,5,45,base; fix; release/security/notice signal; has PR number; LanceDB similarity 0.18,OpenAPI: Promote the S3 signing endpoint to the main spec,- ci: retry the Apache RAT download in the license check (#2777) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,8fca5b9683a9a86d90af26a83df90b54bd0720dd,8fca5b9,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-30T20:51:08+05:30,GitHub,noreply@github.com,2026-11-30T16:21:08+01:00,fix(table): accept timestamp literal defaults for timestamptz columns (#2726),"iceberg-go has no zoned timestamp literal: TimestampLiteral and
+TimestampNsLiteral report timestamp and timestamp_ns, and are what
+NewLiteral returns for Timestamp and TimestampNano. The schema update
+default checks compared the literal type with the column type exactly, so
+no default could be set on a timestamptz or timestamptz_ns column:
+AddColumn failed with ""default value type mismatch: timestamp !=
+timestamptz"", and UpdateColumn and UnionByNameWith write-defaults failed
+with ""value of type timestamp does not match column type timestamptz"".
+
+Treat a timestamp (timestamp_ns) literal as matching a timestamptz
+(timestamptz_ns) column, as Java's Literal.to(type) does for a
+NestedField default.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",6a71ef59ca280468402d72bfbc4f1199ee5c75e6,2726,false,Claude Opus 5.5,2,125,2,table,38,7,45,base; fix; important area: table; co-authored; has PR number; LanceDB similarity 0.23,Flink: Support UUID type in Avro and Parquet readers and writers,- fix(table): accept timestamp literal defaults for timestamptz columns (#2726) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-go,38c81b6b5c6ce3ee2f8c6da1d37890cefb52aecb,38c81b6,Badal Prasad Singh,badal@datazip.io,2026-12-07T19:29:00Z,GitHub,noreply@github.com,2026-12-07T19:29:00Z,"fix(table): key partition writers by partition values, not path (#2801)","* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",55a4fb9e3de1c07a73955d14c946a81cad768b1c,2801,false,,4,144,19,table,35,9,44,base; fix; important area: table; has PR number; LanceDB similarity 0.30,Kafka Connect: fix table UUID check,"- fix(table): key partition writers by partition values, not path (#2801) (Thanks Badal Prasad Singh!)"
+apache/iceberg-go,f3915a10bae3ec8b03bbd95fab8e410d3b992f9f,f3915a1,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-12-07T19:12:29Z,GitHub,noreply@github.com,2026-12-07T19:12:29Z,fix: write temporal column defaults as ISO-8601 strings (#2717),"* fix: write temporal column defaults as ISO-8601 strings
+
+Date, time and timestamp defaults were written to metadata JSON as the
+underlying integer, such as ""initial-default"":17486, which Java's
+SingleValueParser rejects, so Java could not load the table. Scans also
+failed on the spec's string form, as written by Java, when projecting a
+column missing from a data file.
+
+Write these defaults in the spec's JSON single-value form, rewriting
+numeric defaults from older iceberg-go versions too, and parse the string
+form in defaultToScalar.
+
+Closes #2715
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* fix: keep nanosecond temporal defaults exact and store them as strings
+
+Numeric date, time and timestamp defaults from older iceberg-go versions
+were decoded through float64, so a timestamp_ns default such as
+1510871468123456789 was rewritten 21ns off. Decode them as int64 and keep
+the spec's string form, the form Java writes.
+
+NewSchema now stores temporal defaults as these strings too, as it does
+for binary and fixed defaults, so a schema equals itself after a
+metadata round trip.
+
+Writing a date or timestamp default outside the years 0000 to 9999, or
+a time outside a single day, now fails instead of writing a string that
+cannot be parsed back.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+* test: expect ISO-8601 timestamptz defaults in TestTimestampTzDefaults
+
+#2726 added TestTimestampTzDefaults asserting typed Timestamp and
+TimestampNano defaults. Temporal defaults are now stored as ISO-8601
+strings, so assert the string forms instead.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Shivam Sharma <192242476+ShivamSharma43@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",00105515c4ac8ae5ef5934bf7b092c8dc0d67dff,2717,false,Claude Opus 5.5,9,503,22,defaults.go; defaults_test.go; schema.go; table; types.go; types_test.go; website,36,8,44,base; fix; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix: write temporal column defaults as ISO-8601 strings (#2717) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-go,1f6e7db788895bba643174047e02fe920ff4b354,1f6e7db,Harrison Crosse,harrison@crosse.dev,2026-12-02T16:49:42-05:00,GitHub,noreply@github.com,2026-12-02T22:49:42+01:00,fix(table): use iceberg.UUID in identityPartitionValue (#2788),"Switch identityPartitionValue in table/arrow_scanner.go from
+github.com/google/uuid.UUID to iceberg.UUID. After #2766 changed
+iceberg.UUID to the Go 1.27 standard library uuid.UUID, #2487 broke
+Go 1.27 builds because google/uuid.UUID no longer satisfies
+iceberg.LiteralType.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",e037b40032c1b1138b8b80025d61d1d59d28acd1,2788,false,,2,8,2,table,35,9,44,base; fix; important area: table; has PR number; LanceDB similarity 0.29,Core: Freshness-aware table loading in REST catalog,- fix(table): use iceberg.UUID in identityPartitionValue (#2788) (Thanks Harrison Crosse!)
+apache/iceberg-go,a111caca2b167771c39eee644c83cf35b4cc97ab,a111cac,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-02T03:34:12+01:00,GitHub,noreply@github.com,2026-12-02T03:34:12+01:00,fix(table): fill identity partition columns missing from data files (#2487),"A required field that a data file does not store failed the scan with
+""required field is missing and has no default value"", even when an
+identity partition holds its value. Writers that keep partition columns out
+of their files, as Delta and Hive-style layouts do, hit this. The spec's
+column projection resolves such a field from the partition value first.",e527d2ac65394ac874ea15c85d5a8e1a269137dd,2487,false,,3,890,9,table,39,5,44,base; fix; important area: table; medium churn; has PR number; LanceDB similarity 0.18,Core: Detect and merge duplicate DVs for a data file and merge them before committing,- fix(table): fill identity partition columns missing from data files (#2487) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,3637784dfe721705477241e2ec77f609ab514c30,3637784,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T13:33:13+01:00,GitHub,noreply@github.com,2026-12-01T13:33:13+01:00,refactor(encryption/awskms)!: take client options in NewClient (#2771),"awskms.NewClient now accepts ...awskms.Option instead of raw
+...func(*kms.Options). SDK client options go through the new
+WithClientOptions, which follows the shape used for dynamodb.NewCatalog.
+
+The aws KMS factory and the test helper wrap their endpoint overrides in
+WithClientOptions. Key wrapping, key generation, the factory's property
+handling and error text are unchanged.
+
+Calls without options still compile. Callers that pass SDK options
+change NewClient(cfg, fn) to NewClient(cfg, awskms.WithClientOptions(fn)).
+The release notes gain a compatibility entry for this.",3956c2b68ddc4914b7f8aaabd43854318921445f,2771,false,,3,27,6,encryption; website,37,7,44,"base; strategic: catalog, encryption; multi-area change; has PR number; LanceDB similarity 0.25","Core, REST: Add support for overwrite in RegisterTableRequest",- refactor(encryption/awskms)!: take client options in NewClient (#2771) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,c861b995b678853aaefc097cabe05892478bccfc,c861b99,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-25T13:37:25+05:30,GitHub,noreply@github.com,2026-11-25T09:07:25+01:00,fix(table): reject case-only duplicate names when renaming a column (#2630),,e11ba54bc0db06a3b07466c6a1f86db37c5e4f01,2630,false,,2,174,32,table,39,5,44,base; fix; important area: table; medium churn; has PR number; LanceDB similarity 0.18,"API, Core: Add overwrite-aware table registration",- fix(table): reject case-only duplicate names when renaming a column (#2630) (Thanks Shivam Sharma!)
+apache/iceberg-go,190395aa4537692dda09c0b1b5b4a47505735b59,190395a,kurtoskalac,vuhoangminh97@proton.me,2026-11-25T09:03:58+01:00,GitHub,noreply@github.com,2026-11-25T09:03:58+01:00,docs: update feature support and reference guides (#2684),"Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+Co-authored-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>",6b528c3280c0915b40a492a2ed5029379be1c669,2684,false,Kurtorkalacs,6,239,57,README.md; website,41,3,44,base; feature/api verb; medium file count; medium churn; multi-area change; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- docs: update feature support and reference guides (#2684) (Thanks kurtoskalac and Kurtorkalacs!)
+apache/iceberg-go,b03e58b8f8de2d0de5c5c3e8cf189af74557e647,b03e58b,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-12-04T03:45:24+08:00,GitHub,noreply@github.com,2026-12-03T20:45:24+01:00,fix(expr): preserve nested column path in SanitizeExpression (#2793),"When sanitizing a bound predicate, `sanitizeVisitor.VisitBound` rebuilt
+the unbound reference from `pred.Term().Ref().Field().Name` (the leaf
+field name only) instead of the canonical dotted column path preserved by
+`boundRef.referenceName()`. As a result, sanitizing bound predicates over
+nested struct fields (such as `user.email == ""alice@example.com""` or
+`bucket[16](user.id) == 5`) dropped the parent struct path (`email`, `id`),
+diverging from both unbound sanitization and `BoundReference` /
+`BoundTransform` JSON marshaling.
+
+Extract a shared `boundRefName` helper (also reused by
+`BoundTransform.MarshalJSON`), use it in `sanitizeVisitor.VisitBound`,
+and add regression tests covering bound nested literal, set, unary,
+transform, and case-insensitive predicates.",5485692126ef94781e5c9b801cb30549b9d8f861,2793,false,,3,93,6,expr_json.go; visitors.go; visitors_test.go,37,6,43,base; fix; multi-area change; correctness signal; has PR number; LanceDB similarity 0.19,"API, Core: Add FileIO to Scan API",- fix(expr): preserve nested column path in SanitizeExpression (#2793) (Thanks 小哥不太逍遥!)
+apache/iceberg-go,6ab0cfe4d290975c6ce0d7fbccf74b4e7e648079,6ab0cfe,Akriti,akriti.shakya@datazip.io,2026-11-28T03:25:00+05:30,GitHub,noreply@github.com,2026-11-27T22:55:00+01:00,fix(table): reject adding a column under a parent that will be deleted (#2723),,1575c010beb81620576b8a4cada2590d11184bc2,2723,false,,2,93,0,table,35,8,43,base; fix; important area: table; has PR number; LanceDB similarity 0.26,"Core, Hive: Detect if a view already exists when registering a table",- fix(table): reject adding a column under a parent that will be deleted (#2723) (Thanks Akriti!)
+apache/iceberg-go,e11ba54bc0db06a3b07466c6a1f86db37c5e4f01,e11ba54,Harrison Crosse,harrison@crosse.dev,2026-11-25T03:07:01-05:00,GitHub,noreply@github.com,2026-11-25T09:07:01+01:00,fix(table): keep list view offset width when projecting arrays (#2670),"ToRequestedSchema labeled a list_view column as large_list_view while reusing its 32 bit offsets and sizes buffers. Arrow then read each pair of int32 entries as one int64, so the returned array was malformed and ValidateFull rejected it. A large_list_view column had no case at all and failed with a nil pointer error inside the schema visitor. Project list_view to list_view and large_list_view to large_list_view so the buffers keep the width they were written with.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",5a847af6980254155ad2237da861645e0d721358,2670,false,,2,57,0,table,35,8,43,base; fix; important area: table; has PR number; LanceDB similarity 0.26,Core: Add properties to InMemoryFileIO,- fix(table): keep list view offset width when projecting arrays (#2670) (Thanks Harrison Crosse!)
+apache/iceberg-go,b09b8e1b9d3d06587457377d9635549bc1827e5e,b09b8e1,Harrison Crosse,harrison@crosse.dev,2026-11-23T13:52:18-05:00,GitHub,noreply@github.com,2026-11-23T13:52:18-05:00,fix(table): report the error from a rolling writer that left the factory (#2672),"* fix(table): report the error from a rolling writer that left the factory
+
+A rolling data writer that fails, for example when a data file upload fails as it rolls to a new file, removes itself from the writer factory. closeAll and abortAll listed only the writers still in the factory, so closeAll missed the error whenever the failed writer had left the factory before it ran. Unless a fanout worker called Add on that writer first, nothing read the error and the write committed without that writer's rows.
+
+Keep every writer that getOrCreateRollingDataWriter makes in a list and have writerList return it. closeAll now reads the failed writer's error, and abortAll joins the writers that left the factory. This fixes the data fanout writer, which partitioned appends, overwrites, copy on write deletes and WriteRecords without clustering use, and the position delete fanout writer. Partitioned equality deletes share the factory and are fixed too.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(table): clone writer slice returned by writerList
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",f3961f0f2afaf4606780a15e64f8e61781305eb0,2672,false,,4,164,10,table,35,8,43,base; fix; important area: table; has PR number; LanceDB similarity 0.27,Core: Add properties to InMemoryFileIO,- fix(table): report the error from a rolling writer that left the factory (#2672) (Thanks Harrison Crosse!)
+apache/iceberg-go,c78f76e42e52b4e6e6ee70b97a92f4e89f62a970,c78f76e,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:07:43+01:00,GitHub,noreply@github.com,2026-11-20T20:07:43+01:00,refactor(table)!: move table/substrait to table/internal/substrait (#2649),"ConvertExpr, ConvertSchema and NewExtensionSet return substrait-go v8
+and arrow compute/exprs types, which pins those third-party types into
+the exported API. The package is only used inside table, so move it
+under table/internal with its tests, benchmark and the embedded
+functions_set.yaml, and update the four importing files in table.
+
+This is a pure move: package name, code and behavior are unchanged.
+Code importing table/substrait no longer compiles and there is no
+replacement. substrait-go stays a module dependency because table
+still uses it internally.",f4139d3ddcd932e802f196da03fbff67f22e2a56,2649,false,,13,6,6,internal}; table; website,36,7,43,base; important area: table; medium file count; multi-area change; has PR number; LanceDB similarity 0.23,docs: Add CREATE DATABASE step before CREATE TABLE in Spark quickstart,- refactor(table)!: move table/substrait to table/internal/substrait (#2649) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,7b6b335397fd99e472526e8e84c42f3f6727de4b,7b6b335,Nishith Mehta,nisan1101@gmail.com,2026-11-18T09:45:41-08:00,GitHub,noreply@github.com,2026-11-18T18:45:41+01:00,fix(table): select newly added schema using last-added marker (#2590),,c677a641de936e1fa15e243be2bb7c8ad75faf9f,2590,false,,2,56,1,table,35,8,43,base; fix; important area: table; has PR number; LanceDB similarity 0.28,Kafka Connect: fix table UUID check,- fix(table): select newly added schema using last-added marker (#2590) (Thanks Nishith Mehta!)
+apache/iceberg-go,00105515c4ac8ae5ef5934bf7b092c8dc0d67dff,0010551,Harrison Crosse,harrison@crosse.dev,2026-12-07T19:10:29Z,GitHub,noreply@github.com,2026-12-07T19:10:29Z,perf(table): cache writer schema projection with zero-copy relabel fast path (#2831),"* perf(table): cache writer schema projection with zero-copy relabel fast path
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): update lastInputSchema on structurally equal schema cache hit
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",07cb8057a600e72f96e834c26527932801d73479,2831,false,,3,1941,12,table,35,7,42,base; important area: table; large churn; has PR number; LanceDB similarity 0.24,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- perf(table): cache writer schema projection with zero-copy relabel fast path (#2831) (Thanks Harrison Crosse!)
+apache/iceberg-go,9f680ac79ef8737cdcb6f1e6d7973b46f44848c1,9f680ac,iceberg-capybara,vuhoangminh97@proton.me,2026-12-07T18:58:17Z,GitHub,noreply@github.com,2026-12-07T18:58:17Z,perf(table): decode v2 snapshot history directly (#2746),"* perf(table): decode v2 snapshot history directly
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* perf(table): document eager metadata parser tradeoffs
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): satisfy metadata lint
+
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+
+* fix(table): avoid mutating metadata fuzz seeds
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",3a1c4b1a7277b9f749f719c5679152134357f1cf,2746,false,Minh Vu; Iceberg Capybara,4,745,13,table,34,8,42,base; important area: table; medium churn; co-authored; has PR number; LanceDB similarity 0.26,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,"- perf(table): decode v2 snapshot history directly (#2746) (Thanks iceberg-capybara, Minh Vu, and Iceberg Capybara!)"
+apache/iceberg-go,f0b4fd76eec5c2d55aae8c36dcfde1dea42c715c,f0b4fd7,Matt Topol,zotthewizard@gmail.com,2026-12-04T12:58:15-05:00,GitHub,noreply@github.com,2026-12-04T12:58:15-05:00,fix(table): repair uuid imports after the partition key move (#2813),"#2749 moved the canonical partition key encoding from conflict_validation.go into table/internal/partition_key.go after #2764 had switched that code to internal/uuid. The merge left an unused internal/uuid import in conflict_validation.go, so the table package no longer compiles, and partition_key.go kept a direct github.com/google/uuid import.
+
+Since #2766, iceberg.UUID is the standard library uuid.UUID on Go 1.27 and later, so the google/uuid case in AppendCanonicalPartitionValue no longer matched UUID partition values there. Use internal/uuid in partition_key.go and its test, and drop the unused import.",5ece42484a07b512ab3de92dc5c72c09d6299989,2813,false,,3,2,3,table,35,7,42,base; fix; important area: table; has PR number; LanceDB similarity 0.23,Core: Simplify handling of the current planId in client side of remote planning <Eduard Tudenhoefner>,- fix(table): repair uuid imports after the partition key move (#2813) (Thanks Matt Topol!)
+apache/iceberg-go,e7a4d96b505ddcc217efb0f535d03ec7a287d3aa,e7a4d96,Vu,europeantimlapses@gmail.com,2026-11-18T18:52:53+01:00,GitHub,noreply@github.com,2026-11-18T18:52:53+01:00,fix(partitions): reject multi-source built-in transforms in new specs (#2591),,9b740f5cc6bb2145849a55ce95f90e911329dd68,2591,false,,12,509,18,catalog; partitions.go; partitions_json_bench_test.go; partitions_test.go; table; website,33,9,42,base; fix; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.30,REST Spec: clarify uniqueness of ETags for table metadata responses,- fix(partitions): reject multi-source built-in transforms in new specs (#2591) (Thanks Vu!)
+apache/iceberg-go,31cdf1e1e622270d6cba3097f6757cde6b8308e2,31cdf1e,Jimmy Angelakos,vyruss000@gmail.com,2026-12-04T20:26:08Z,GitHub,noreply@github.com,2026-12-04T15:26:08-05:00,fix(io): read a listed directory with no children as empty in blobfs WalkDir (#2812),"Fixes #2810
+
+## Problem
+
+`walkFS.ReadDir` returns `fs.ErrNotExist` for a directory with no entries and no `name/` marker. ADLS Gen2 with a hierarchical namespace lists such a directory after its last object is deleted, so `WalkDir` and orphan cleanup fail with `readdir <dir>: file does not exist`. #2187 fixed the case where the marker remains.
+
+## Fix
+
+`ReadDir` returns an empty list for a directory with nothing under it. A missing root is still reported by `Stat`.",153ece98e60e3137ee7f4d905c601df82bc4294a,2812,false,,2,70,8,io,35,6,41,base; fix; important area: io; has PR number; LanceDB similarity 0.19,"Core, Spark 4.1: Fix querying equality deletes with schema evolution",- fix(io): read a listed directory with no children as empty in blobfs WalkDir (#2812) (Thanks Jimmy Angelakos!)
+apache/iceberg-go,08f80bc297015e28a6a2c6ffeb223abca49ce39c,08f80bc,iceberg-capybara,vuhoangminh97@proton.me,2026-12-04T15:20:26+01:00,GitHub,noreply@github.com,2026-12-04T15:20:26+01:00,fix(io): publish MemFS writer contents once (#2743),,0d9df7a72ed793a0187827c824605aa41e7f18c1,2743,false,,2,151,10,io,35,6,41,base; fix; important area: io; has PR number; LanceDB similarity 0.20,"API, Spark: Optimize NOT IN and != predicate evaluation for fields containing a single-value <Joy Haldar>",- fix(io): publish MemFS writer contents once (#2743) (Thanks iceberg-capybara!)
+apache/iceberg-go,1ae960e553f013ff4bc5dbf7be9b6536f8159d38,1ae960e,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T19:49:16+05:30,GitHub,noreply@github.com,2026-12-04T15:19:16+01:00,fix(table): copy the metadata builder and table under the lock in Transaction.Scan (#2789),"Scan read t.meta (txnMeta and Build) and t.tbl's fields without t.mx,
+while apply swaps t.meta and ExpireSnapshots swaps t.tbl under it, so
+calling Scan concurrently with SetProperties or ExpireSnapshots on the
+same transaction was a data race. Copy the builder and read the table
+under the lock, then build the scan from those, as #2732 does for
+StagedTable.
+
+Fixes #2736",603718b4f65f01bb695ba5f220e60c5ab9144b7a,2789,false,,2,124,5,table,35,6,41,base; fix; important area: table; has PR number; LanceDB similarity 0.20,Flink: Support UUID type in Avro and Parquet readers and writers,- fix(table): copy the metadata builder and table under the lock in Transaction.Scan (#2789) (Thanks Harshil Valecha!)
+apache/iceberg-go,c071f093d1ea86e6e19a3eea8b4b106be15f967f,c071f09,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T02:14:00+01:00,GitHub,noreply@github.com,2026-12-01T02:14:00+01:00,refactor(table)!: take a context in Transaction.ExpireSnapshots (#2763),"ExpireSnapshots only called ExpireSnapshotsWithContext with
+context.Background(). Fold the two: ExpireSnapshots now takes a
+context.Context as its first argument and has the body of
+ExpireSnapshotsWithContext, which is removed.
+
+The context is used, as before, to load full snapshot history when a
+REST table was loaded refs-only. Expiration, retries and the history
+request are unchanged.
+
+Callers in the CLI and tests pass the context they already have, or
+t.Context(). The API docs and release notes now refer to the single
+method, and the compatibility notes describe the migration.",fbae4dc02c6e0e3afdafab8c1bb6a01c035ec790,2763,false,,13,81,88,catalog; cmd; table; website,36,5,41,base; important area: table; medium file count; multi-area change; has PR number; LanceDB similarity 0.18,REST Spec: clarify uniqueness of ETags for table metadata responses,- refactor(table)!: take a context in Transaction.ExpireSnapshots (#2763) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,4a1fc7caa3431e2da5d47cb6d11680b70f064242,4a1fc7c,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T16:22:40+01:00,GitHub,noreply@github.com,2026-11-30T16:22:40+01:00,fix(table): reject bounding-box filters in row mutations (#2744),,55bef334cc3a4e156873f69c6d38f583920d2998,2744,false,,2,133,0,table,35,6,41,base; fix; important area: table; has PR number; LanceDB similarity 0.21,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- fix(table): reject bounding-box filters in row mutations (#2744) (Thanks iceberg-capybara!)
+apache/iceberg-go,6a71ef59ca280468402d72bfbc4f1199ee5c75e6,6a71ef5,Harshil Valecha,harshilvalecha@gmail.com,2026-11-30T20:50:45+05:30,GitHub,noreply@github.com,2026-11-30T16:20:45+01:00,fix(table): copy the metadata builder under the lock in StagedTable (#2732),"StagedTable read t.meta without t.mx while apply swaps it, so calling
+it concurrently with SetProperties was a data race. Copy the builder
+under the lock and build the staged view from the copy.
+
+Fixes #2707",29249af08e53eb89a758926dda94c61ebd165155,2732,false,,2,75,9,table,35,6,41,base; fix; important area: table; has PR number; LanceDB similarity 0.20,"Core, Spark: add the comment table property key",- fix(table): copy the metadata builder under the lock in StagedTable (#2732) (Thanks Harshil Valecha!)
+apache/iceberg-go,e8061a26a8fc0ce7585ab92e3cd8c2a1a0bc9a7b,e8061a2,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-11-28T06:48:52+09:00,GitHub,noreply@github.com,2026-11-27T22:48:52+01:00,fix(table): keep empty string and binary bounds (#2709),"An empty string or binary value serializes to zero bytes, and
+ToDataFile only recorded bounds with len > 0, so these bounds were
+dropped. MaxAsBytes also returned no upper bound when the max was """",
+treating it like a prefix that could not be incremented. A file whose
+string column holds only """" got neither bound and could not be skipped
+by scans, while Java writes empty bounds for the same rows.
+
+Record a bound whenever MinAsBytes/MaxAsBytes return a non-nil slice,
+keep empty values non-nil in toBytes, and return no upper bound only
+when truncation found no greater prefix.
+
+Fixes #2708",911ada48be09f7856f100692b042899109b2fdfe,2709,false,,4,185,12,table,35,6,41,base; fix; important area: table; has PR number; LanceDB similarity 0.19,Core: Fix BinPackRewriteFilePlanner producing incorrect output file count with max-files-to-rewrite,- fix(table): keep empty string and binary bounds (#2709) (Thanks riverandeye!)
+apache/iceberg-go,58271b9adcfc672b252e652b323b015e838ec989,58271b9,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T22:06:09Z,GitHub,noreply@github.com,2026-12-04T22:06:09Z,perf(table): fold identity partition constants once per file task (#2820),"Convert a file's identity partition constants and fold the row and
+row-group filters with them once per file task, and pass the results
+down, instead of converting the constants on every record batch in
+projectToRequestedSchema and folding the row-group filter again in
+processRecordsWithPlans. The check that skips the cached filter plans
+for a folded filter moves into one helper shared by recordsFromTask and
+producePosDeletesFromTask.
+
+Fixes #2755
+
+Signed-off-by: Harshil Valecha <harshilvalecha@gmail.com>
+Co-authored-by: Matt Topol <zotthewizard@gmail.com>",ad887286bcdf2151b3f278d72759d4f99964b1c8,2820,false,Matt Topol,3,110,50,table,30,9,39,base; important area: table; co-authored; has PR number; LanceDB similarity 0.29,Flink: Support UUID type in Avro and Parquet readers and writers,- perf(table): fold identity partition constants once per file task (#2820) (Thanks Harshil Valecha and Matt Topol!)
+apache/iceberg-go,b1fa4e35db82be51f5adae831400913acea9a38d,b1fa4e3,Revanth,revanthcse1@gmail.com,2026-11-25T02:02:08-06:00,GitHub,noreply@github.com,2026-11-25T09:02:08+01:00,refactor!: unexport nested type and schema identifier fields (#2655),,4ea6ff7f51acd0d18cb6f92887f1e7cff5ab4498,2655,false,,53,854,687,catalog; data_file_codec_bench_test.go; data_file_codec_fingerprint_test.go; data_file_codec_test.go; defaults.go; defaults_test.go; manifest.go; metadata_columns.go; name_mapping.go; nested_type_json_internal_test.go; partitions.go; partitions_test.go; schema.go; schema_clone_internal_test.go; schema_column_path_test.go; schema_compatibility.go; schema_conversions.go; schema_conversions_test.go; schema_highest_field_id_bench_test.go; schema_identifier_fields_validation_test.go; schema_name_index_bench_test.go; schema_name_index_internal_test.go; schema_test.go; table; types.go; types_internal_test.go; types_test.go; types_verification_test.go; variant_extract_test.go; view; website,33,6,39,base; large file count; large churn; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Spark: Adds a Table Property for Relying on Identifier Fields",- refactor!: unexport nested type and schema identifier fields (#2655) (Thanks Revanth!)
+apache/iceberg-go,aaba0d7bd2df5c1cd71341515e40734328f20d9c,aaba0d7,Harrison Crosse,harrison@crosse.dev,2026-11-23T12:41:09-05:00,GitHub,noreply@github.com,2026-11-23T12:41:09-05:00,perf(table): keep dictionary entry results across batches (#2445),"* perf(table): match single-column equality deletes per dictionary entry
+
+When a single string or binary equality key column arrives as a dictionary
+no larger than the batch, match each dictionary entry once and map rows
+through their indices instead of encoding a key per row.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): keep dictionary entry results across batches
+
+When a single string or binary equality key column arrives as a dictionary larger than the batch, look up each referenced entry at most once and keep the results for later batches of the file that carry the same dictionary object. arrow-go's Parquet reader reuses the dictionary object across the batches of a row group while the dictionary is unchanged (apache/arrow-go#1444). Reusing results by identity relies on Arrow arrays being immutable.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): try the entry bitmap before the dictionary memo
+
+The entry bitmap already declines dictionaries larger than the batch, so the dictionary size threshold now lives in one place.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* test(table): run the dictionary memo tests for every string and binary type
+
+Build each dictionary with the Arrow builder for its value type so the four memo arms and the int64 offsets run against the expected rows.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(table): check dictionary value type before resetting equality delete memo
+
+Avoid allocating or clearing the dictionary entry memo when an unsupported dictionary value type falls back to the generic path.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",31c1c25bf60041d757ccffd9e360324009868434,2445,false,,2,465,0,table,31,8,39,base; important area: table; medium churn; has PR number; LanceDB similarity 0.26,Kafka Connect: fix table UUID check,- perf(table): keep dictionary entry results across batches (#2445) (Thanks Harrison Crosse!)
+apache/iceberg-go,7eff76695998c58f62d35ec3f0f5ee90621af9fe,7eff766,Shruthi,sruthi1reddy3@gmail.com,2026-11-20T12:26:58-08:00,GitHub,noreply@github.com,2026-11-20T21:26:58+01:00,fix(schema): reject duplicate field IDs when reading schema JSON (#2585),,c4d5b993c934ad6d82d5b075ff364d6bab522c5b,2585,false,,9,299,8,catalog; schema.go; schema_test.go; table; view; website,33,5,38,base; fix; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.17,"API, Core, Orc: Implement project() for partition statistics scan API",- fix(schema): reject duplicate field IDs when reading schema JSON (#2585) (Thanks Shruthi!)
+apache/iceberg-go,0f2ad5e023f50120abe916cfce93a42e1cbd0fe1,0f2ad5e,Harshil Valecha,harshilvalecha@gmail.com,2026-12-04T19:49:41+05:30,GitHub,noreply@github.com,2026-12-04T15:19:41+01:00,perf(table): hash NDV sketch values from Arrow buffers (#2735),"ComputeNDVs converted every non-null value to an Iceberg literal and
+called MarshalBinary before updating the Theta sketch, costing an
+interface conversion and allocations per value.
+
+Write the single-value serialization straight from the Arrow array for
+boolean, int, long, float, double, date, time, timestamp (all units),
+decimal128, string, binary, fixed and uuid columns, and fall back to the
+literal path for anything else, including strings under binary, fixed
+or uuid columns, which the literal path converts. The bytes are
+identical, so sketches do not change.
+
+Fixes #2616",1ae960e553f013ff4bc5dbf7be9b6536f8159d38,2735,false,,3,416,0,table,31,6,37,base; important area: table; medium churn; has PR number; LanceDB similarity 0.21,REST Spec: Add unregister table endpoint,- perf(table): hash NDV sketch values from Arrow buffers (#2735) (Thanks Harshil Valecha!)
+apache/iceberg-go,77da3218797a64be44da57a6d3632fd5394100e3,77da321,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-04T04:56:23+09:00,GitHub,noreply@github.com,2026-12-03T20:56:23+01:00,perf(table): use column bounds for startsWith in the strict metrics evaluator (#2768),,d34ec9db5f64c8be268964bac5157d1d73d0e55f,2768,false,,3,199,2,table,31,6,37,base; important area: table; medium churn; has PR number; LanceDB similarity 0.21,Core: Freshness-aware table loading in REST catalog,- perf(table): use column bounds for startsWith in the strict metrics evaluator (#2768) (Thanks riverandeye!)
+apache/iceberg-go,911ada48be09f7856f100692b042899109b2fdfe,911ada4,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-11-28T03:11:13+09:00,GitHub,noreply@github.com,2026-11-27T13:11:13-05:00,perf(table): skip single-value data files for != and NOT IN (#2728),"* perf(table): skip single-value data files for != and NOT IN
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* refactor(table): rename uniqueValue to findUniqueValue
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",b9a9bd92e4d89ef9b2619a65d018e9e9905d456c,2728,false,,3,176,3,table,27,10,37,base; important area: table; has PR number; LanceDB similarity 0.35,Flink: Support UUID type in Avro and Parquet readers and writers,- perf(table): skip single-value data files for != and NOT IN (#2728) (Thanks riverandeye!)
+apache/iceberg-go,5f27a580840f620a617bac70764574bb95c1630e,5f27a58,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-25T13:34:52+05:30,GitHub,noreply@github.com,2026-11-25T09:04:52+01:00,fix: write decimal column defaults as strings in metadata JSON (#2696),"iceberg.Decimal has no JSON encoding and its decimal128 value has no
+exported fields, so a decimal initial-default or write-default was
+written as {""Val"":{},""Scale"":2} and the value was lost. Write the
+spec's single-value form, a string such as ""14.20"", as Java's
+SingleValueParser does.
+
+Closes #2695
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",fd7cf3d16c182b7ed384352dd4a65d38fb3eb5dd,2696,false,Claude Opus 5.5,3,104,0,table; types.go; types_test.go,28,6,34,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix: write decimal column defaults as strings in metadata JSON (#2696) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-go,503c6d0daa1d0b7a44c52ee229e9bf58f4b82d5a,503c6d0,Vu,europeantimlapses@gmail.com,2026-11-19T14:18:20+01:00,GitHub,noreply@github.com,2026-11-19T14:18:20+01:00,perf(table): skip redundant metadata JSON scan (#2641),,a87105fcd54cec88df828de4b14d30645fc391ef,2641,false,,3,64,12,table,27,7,34,base; important area: table; has PR number; LanceDB similarity 0.24,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- perf(table): skip redundant metadata JSON scan (#2641) (Thanks Vu!)
+apache/iceberg-go,74b684cf085355bfddba0d2c74743bacd5d2eae3,74b684c,Eugen,evgenij.ushin@gmail.com,2026-11-20T12:14:23+03:00,GitHub,noreply@github.com,2026-11-20T10:14:23+01:00,fix(metrics): export commit total_* metrics as OTel gauges (#2666),Signed-off-by: EugenYushin <evgenij.ushin@gmail.com>,89805b77d62269050e8168c1d31ea11c84721f71,2666,false,,3,177,18,metrics; website,25,8,33,base; fix; multi-area change; has PR number; LanceDB similarity 0.27,Core: Convert metrics to Content Stats,- fix(metrics): export commit total_* metrics as OTel gauges (#2666) (Thanks Eugen!)
+apache/iceberg-go,e527d2ac65394ac874ea15c85d5a8e1a269137dd,e527d2a,Vishal M Shekhar,tac1ee7@gmail.com,2026-12-02T07:09:31+05:30,GitHub,noreply@github.com,2026-12-02T02:39:31+01:00,fix(cli): report unsupported output values (#2710),,a62d635a52e2c52509533d1394fbd38b7c1963d1,2710,false,,2,43,1,cmd,27,5,32,base; fix; important area: cli; downrank narrow CLI change; has PR number; LanceDB similarity 0.16,Flink: Add branch support to RewriteDataFiles maintenance task,- fix(cli): report unsupported output values (#2710) (Thanks Vishal M Shekhar!)
+apache/iceberg-go,dcaaf8ad344f679f8c177cbc78944f1a927d816f,dcaaf8a,iceberg-capybara,vuhoangminh97@proton.me,2026-11-30T16:23:30+01:00,GitHub,noreply@github.com,2026-11-30T16:23:30+01:00,fix(expr): distinguish byte-backed literal types in sets (#2745),,c3f39eb103cf84a3d8a5de15e00e71c8a2d927f5,2745,false,,2,125,8,literal_set_internal_test.go; utils.go,25,6,31,base; fix; multi-area change; has PR number; LanceDB similarity 0.20,API: Implement properties method in EncryptingFileIO,- fix(expr): distinguish byte-backed literal types in sets (#2745) (Thanks iceberg-capybara!)
+apache/iceberg-go,244f12b2f3cf06410578dc096144dff583ab6c9a,244f12b,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-27T22:57:25+01:00,GitHub,noreply@github.com,2026-11-27T22:57:25+01:00,test(catalogtest): cover RegisterTable and PurgeTable (#2691),"The conformance suite never called RegisterTable or PurgeTable, so a
+catalog could return the wrong sentinel for either and CI would not
+notice.
+
+Add five cases in catalog/catalogtest/register_purge.go, following
+Java's CatalogTests:
+
+- a table dropped without purge can be registered again from its
+  metadata file and loads with the same identifier, metadata location
+  and schema;
+- registering over an existing table fails with ErrTableAlreadyExists;
+- registering into a missing namespace fails with ErrNoSuchNamespace;
+- a purged table is gone and LoadTable fails with ErrNoSuchTable;
+- purging a missing table fails with ErrNoSuchTable.
+
+The register cases find catalog.RegisterableCatalog with catalog.As and
+skip when the catalog does not implement it, so they run on REST, Hive
+and DynamoDB and skip on SQL and Hadoop. The purge cases run on every
+wired catalog. File removal is not checked, since PurgeTable deletes
+files on a best-effort basis.",11cb57ebabd0efdda561f92712233285f7b835ad,2691,false,,4,168,2,catalog; internal,25,6,31,base; multi-area change; release/security/notice signal; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20,BigQuery: Eliminate redundant table load by using ETag for conflict detection,- test(catalogtest): cover RegisterTable and PurgeTable (#2691) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,20bef470a0fd774cc77b2efbd96cd80d347e3ba1,20bef47,Edward Shen,495430312@qq.com,2026-11-24T21:17:00+08:00,GitHub,noreply@github.com,2026-11-24T14:17:00+01:00,fix(transforms): zero-pad year partition values to match Java (#2688),"YearTransform.ToHumanString rendered the year with strconv.Itoa, so
+years below 1000 lost their leading zeros: 0001-01-01 landed in
+ts_year=1/ and 0935-07-12 in ts_year=935/. Java's
+TransformUtil.humanYear and PyIceberg's to_human_year pad to four
+digits with the sign inside the width, so a table written by
+iceberg-go alongside Spark or PyIceberg gets two different
+directories for the same partition value.
+
+Format with %04d, matching both implementations, including year 0,
+negative years (-001) and years beyond 9999, which are not truncated.
+
+Fixes #2603",dca0ec642f43106d9f3bc84fbc1dae0bfbfc9b4f,2688,false,,4,55,2,table; transforms.go; transforms_test.go; website,25,6,31,base; fix; multi-area change; has PR number; LanceDB similarity 0.22,"Core, Spark: Moving Spark to use the new FormatModel API",- fix(transforms): zero-pad year partition values to match Java (#2688) (Thanks Edward Shen!)
+apache/iceberg-go,5add6183f290ae7442cb3e627a97af1b530a2c73,5add618,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-05T15:39:23Z,GitHub,noreply@github.com,2026-12-05T15:39:23Z,feat(cli): show a readable last-updated timestamp in describe (#2823),"* feat(cli): show a readable last-updated timestamp in describe
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+* ci: retrigger integration checks
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>
+
+---------
+
+Signed-off-by: slfan1989 <slfan1989@apache.org>",5bcf90fc2bfcec54e7ca96a139cbd5622548e298,2823,false,,4,6,6,cmd; website,24,6,30,base; important area: cli; multi-area change; downrank narrow CLI change; has PR number; LanceDB similarity 0.18,"Core, Hive: Detect if a view already exists when registering a table",- feat(cli): show a readable last-updated timestamp in describe (#2823) (Thanks slfan1989!)
+apache/iceberg-go,63a217241aa196b29b8f7d2122aaf12812bf600f,63a2172,Shruthi,sruthi1reddy3@gmail.com,2026-11-30T07:21:39-08:00,GitHub,noreply@github.com,2026-11-30T16:21:39+01:00,refactor: share the duplicate field ID check between table and view (#2737),,8fca5b9683a9a86d90af26a83df90b54bd0720dd,2737,false,,5,244,149,internal; table; view,25,5,30,base; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.17,"Core, Hive: Detect if a view already exists when registering a table",- refactor: share the duplicate field ID check between table and view (#2737) (Thanks Shruthi!)
+apache/iceberg-go,490da9e26e3c0156d26e51a1f0051d0fb80baa02,490da9e,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:10:41+01:00,GitHub,noreply@github.com,2026-11-20T20:10:41+01:00,test(table): read the iceberg-verification reference tables (#2636),"Add TestReferenceTables, which opens every table listed in
+reference-tables/index.json of an apache/iceberg-verification checkout
+with table.NewFromLocation, scans each snapshot in the table's
+expected/scan.json, and compares the rows with the expected ones as a
+multiset. Both sides are decoded by the Iceberg type of each field ID
+and compared in one canonical form: lists keep their order, maps compare
+as a set of key/value pairs, and a timestamptz compares as microseconds.
+A type the decoder does not handle yet fails the test, so a pin bump
+that brings new types cannot pass silently.
+
+The test reads the checkout path from ICEBERG_VERIFICATION_DIR and skips
+when it is unset, so go test ./... stays hermetic. It also skips when
+/tmp/iceberg-verification, the sentinel root the fixtures' absolute
+paths use, does not resolve.
+
+CI checks out iceberg-verification at a pinned commit on the ubuntu
+go1.27.1 job, creates the symlink and runs the test. Bumping the pin is
+how new reference tables get adopted. All six tables at this pin pass.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",15c1bf0dc0184ca21a062e51ae9b89af0ee9da21,2636,false,,2,452,0,.github; table,24,3,27,base; important area: table; medium churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,"Core, Spark: add the comment table property key",- test(table): read the iceberg-verification reference tables (#2636) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,bc7d187598f7a3d99eb3e65436d5d79821400601,bc7d187,Badal Prasad Singh,badal@datazip.io,2026-11-19T18:51:33+05:30,GitHub,noreply@github.com,2026-11-19T14:21:33+01:00,refactor: remove unused functions (#2647),"minor
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",503c6d0daa1d0b7a44c52ee229e9bf58f4b82d5a,2647,false,,12,0,184,catalog; internal; table,21,6,27,base; medium file count; multi-area change; has PR number; LanceDB similarity 0.20,Core: Invalidate ShreddedObject serialization cache on remove,- refactor: remove unused functions (#2647) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,0f294d68cc82d61aebfe30d1a040f4e1381897a1,0f294d6,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-27T22:49:57+01:00,GitHub,noreply@github.com,2026-11-27T22:49:57+01:00,ci: run the iceberg-verification types fixtures (#2692),"TestVerificationTypes skips unless ICEBERG_VERIFICATION_DIR is set, and
+the CI step that sets it only ran TestReferenceTables in ./table, so the
+types fixtures were never checked. Run the root-package test in the same
+step, against the same pinned iceberg-verification checkout, and rename
+the step to cover both.
+
+The pinned ref already carries table-spec/types/, so it stays as it is.",8f76442118937909ff0025419cdc9f7b0a39bbbb,2692,false,,2,8,5,.github; types_verification_test.go,17,9,26,base; multi-area change; has PR number; LanceDB similarity 0.31,OpenAPI: Promote the S3 signing endpoint to the main spec,- ci: run the iceberg-verification types fixtures (#2692) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,153ece98e60e3137ee7f4d905c601df82bc4294a,153ece9,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-05T04:26:04+08:00,GitHub,noreply@github.com,2026-12-04T15:26:04-05:00,docs: note millisecond CLI timestamps in release compatibility notes (#2808),"#2761 updated `iceberg snapshots` and #2794 updated `iceberg expire-snapshots` and `iceberg info` to always emit UTC timestamps with three fractional digits, including `.000Z` on whole seconds. Whole-second-only parsers such as `jq`'s `fromdate` and `fromdateiso8601` reject these values, so scripts upgrading from v0.8.0 can fail without notice. This follow-up documents the compatibility change and migration path as agreed in #2791.",028b182ff8ef7aec8618d3f6431b580d1280eaf7,2808,false,,1,1,0,website,12,7,19,base; release/security/notice signal; downrank docs/tests/benchmarks; downrank narrow CLI change; has PR number; LanceDB similarity 0.23,Flink: Support UUID type in Avro and Parquet readers and writers,- docs: note millisecond CLI timestamps in release compatibility notes (#2808) (Thanks 龙骑士k!)
+apache/iceberg-go,fd7cf3d16c182b7ed384352dd4a65d38fb3eb5dd,fd7cf3d,kurtoskalac,vuhoangminh97@proton.me,2026-11-25T09:04:33+01:00,GitHub,noreply@github.com,2026-11-25T09:04:33+01:00,docs: make Getting Started runnable on a released version (#2682),"Signed-off-by: Chimney Cake <359376012+kurtoskalac@users.noreply.github.com>
+Co-authored-by: Chimney Cake <359376012+kurtoskalac@users.noreply.github.com>",190395aa4537692dda09c0b1b5b4a47505735b59,2682,false,Chimney Cake,8,261,256,README.md; dev; website,16,3,19,base; medium file count; medium churn; multi-area change; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Fix incorrect partition bounds calculation in manifest on deletion,- docs: make Getting Started runnable on a released version (#2682) (Thanks kurtoskalac and Chimney Cake!)
+apache/iceberg-go,9a5596d45d407eb98129fec20556c35e520dd4fa,9a5596d,Badal Prasad Singh,badal@datazip.io,2026-12-04T21:37:02+05:30,GitHub,noreply@github.com,2026-12-04T11:07:02-05:00,ci: replace pull_request_target in the labeler workflow (#2809),"* ci
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",74a8b28c76b92a9a5ae67bb659bf613daa691f89,2809,false,,2,68,4,.github,12,5,17,base; has PR number; LanceDB similarity 0.17,"Core, REST: Add support for overwrite in RegisterTableRequest",- ci: replace pull_request_target in the labeler workflow (#2809) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,830d0e1b0be3f73e5b050251fb4bbd77f845801e,830d0e1,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T13:32:04+01:00,GitHub,noreply@github.com,2026-12-01T13:32:04+01:00,test: check schema parsing against the iceberg-verification schema fixtures (#2762),"Add TestVerificationSchema next to TestVerificationTypes. It reads the
+table-spec/schema/core and table-spec/schema/unknown cases of an
+iceberg-verification checkout named by ICEBERG_VERIFICATION_DIR and
+skips when that is unset.
+
+Each input is read with Schema.UnmarshalJSON, the path table metadata
+uses for its schemas. Valid cases are projected through the public
+accessors to the decoded rows that table-spec/schema/README.md defines
+and compared: rows in document order, identifier-field-ids as a set,
+and every differing value reported as fields[i].<key>. Invalid cases
+must fail to parse.
+
+unknown/reject-unknown-required is in the skip map, since iceberg-go
+accepts a required unknown field. Like the types test, a listed case
+still runs and fails once it passes.
+
+The CI fixtures step now runs both tests against the same pinned ref.",6323fa6e15b483c994553e1f06bab599f9d306c5,2762,false,,2,209,2,.github; schema_verification_test.go,9,3,12,base; medium churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- test: check schema parsing against the iceberg-verification schema fixtures (#2762) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,b9a9bd92e4d89ef9b2619a65d018e9e9905d456c,b9a9bd9,Revanth,revanthcse1@gmail.com,2026-11-26T02:43:21-06:00,GitHub,noreply@github.com,2026-11-26T09:43:21+01:00,test(view): check identifier field IDs are copied end to end (#2711),,206f640f1798965daae6b511a2ba298f05d614c1,2711,false,,3,10,4,types.go; view; website,5,3,8,base; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.14; capped LanceDB boost for routine/low-signal commit,Core: Make sequence number conflicts retryable when there are concurrent commits,- test(view): check identifier field IDs are copied end to end (#2711) (Thanks Revanth!)
+apache/iceberg-go,6323fa6e15b483c994553e1f06bab599f9d306c5,6323fa6,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-01T13:23:59+01:00,GitHub,noreply@github.com,2026-12-01T13:23:59+01:00,test(catalogtest): cover CreateTable with a location (#2730),"Add a CreateTableWithLocation case to the shared catalog suite. It creates
+a table with catalog.WithLocation and checks that the loaded table reports
+that location and that its metadata file is written under it.
+
+The suite doesn't know each catalog's warehouse, so the requested location
+is a sibling of a default table location the catalog just picked, which
+keeps it inside storage the catalog already accepts.
+
+The case is gated by a new Config.SupportsCustomTableLocation flag. REST,
+the external REST server, SQL, Hive and DynamoDB set it. Hadoop leaves it
+off because its table location is fixed by its path.",54a89ee0a90a99d305d8551a177b86c3205f8ba3,2730,false,,7,57,0,catalog,4,3,7,base; medium file count; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.34; capped LanceDB boost for routine/low-signal commit,Core: Add properties to InMemoryFileIO,- test(catalogtest): cover CreateTable with a location (#2730) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,f4139d3ddcd932e802f196da03fbff67f22e2a56,f4139d3,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:05:41+01:00,GitHub,noreply@github.com,2026-11-20T20:05:41+01:00,test(catalogtest): cover views (#2651),"* test(catalogtest): cover views
+
+Add a views slice to the catalog conformance suite. RunCatalogTests runs
+it for catalogs that implement catalog.ViewCatalog, found with
+catalog.As, which today means REST, SQL and Hive. Other catalogs skip it
+and Config gets no new flag.
+
+The tests cover create then load (identifier, schema, SQL and dialect),
+a duplicate create returning ErrViewAlreadyExists and leaving the
+original view alone, load and drop of a missing view returning
+ErrNoSuchView, ListViews before a create, after it and after a drop,
+CheckViewExists before and after, and DropNamespace on a namespace that
+still holds a view returning ErrNamespaceNotEmpty.
+
+Views are created with TableSchema (field IDs 1 and 2), so catalogs that
+assign fresh IDs on create and catalogs that keep the given IDs report
+the same schema. ID assignment is out of scope here, as are UpdateView
+and RenameView.
+
+Always register the view subtests and skip them when the catalog does not
+implement ViewCatalog or its view calls return iceberg.ErrNotImplemented.",74b684cf085355bfddba0d2c74743bacd5d2eae3,2651,false,,2,254,1,catalog,4,3,7,base; medium churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.13; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- test(catalogtest): cover views (#2651) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,9240ae2588d5698befd4773c68593b931ef9610e,9240ae2,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-07T19:17:24Z,GitHub,noreply@github.com,2026-12-07T19:17:24Z,test(catalogtest): cover table and view name collisions (#2797),"* test(catalogtest): cover table and view name collisions
+
+Add three conformance cases for catalogs with views:
+CreateViewOverExistingTable, CreateTableOverExistingView and, when the
+catalog supports renaming tables, RenameTableOntoExistingView. Each
+asserts that the call fails and that the object already at that name is
+unchanged: the table still loads with TableSchema, and the view still
+has its schema, SQL and dialect.
+
+The error may be either ErrTableAlreadyExists or ErrViewAlreadyExists.
+SQL and Hive return the sentinel for the object that exists, while REST
+maps a 409 to the sentinel for the call being made, so the suite
+accepts both rather than picking one behavior.
+
+Catalogs without views skip the cases.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* test(catalogtest): check the source table survives a rejected rename
+
+Also reword the collision sentinel comment: which sentinel comes back
+varies by catalog and operation.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",f3915a10bae3ec8b03bbd95fab8e410d3b992f9f,2797,false,,2,113,0,catalog,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Remove leaked transitive dependencies from Aliyun module runtime Jars,- test(catalogtest): cover table and view name collisions (#2797) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,43e3820a05ef2d185f231b1605051d6f1b1547c5,43e3820,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-05T00:35:23Z,GitHub,noreply@github.com,2026-12-05T00:35:23Z,test(catalogtest): cover UpdateView (#2785),"* test(catalogtest): cover UpdateView
+
+Add UpdateView cases to the shared catalog conformance suite for every
+catalog that implements catalog.UpdatableViewCatalog. They check that a
+set-properties update shows up on the returned view and on a fresh
+LoadView, that a remove-properties update drops the key again, that
+updating a missing view returns catalog.ErrNoSuchView, and that a stale
+AssertViewUUID requirement returns table.ErrCommitFailed and leaves the
+view's properties unchanged.
+
+The cases are registered after LoadMissingView. Catalogs without the
+capability skip them. Version updates are left for a follow-up.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* test(catalogtest): skip UpdateView cases when the catalog does not support them
+
+Probe UpdateView and skip on ErrNotImplemented, as the other capability
+helpers do, and mention UpdatableViewCatalog in the package doc.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",e86db0ae42beecdf06deceec821cfc3cf326a4e6,2785,false,,2,155,2,catalog,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Core, Spark: Moving Spark to use the new FormatModel API",- test(catalogtest): cover UpdateView (#2785) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,e462f44d23e76a315191f74bd55dc2d09be888f5,e462f44,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:29:34+01:00,GitHub,noreply@github.com,2026-12-04T21:29:34+01:00,docs: keep the notes for changes after v0.8.0 under unreleased (#2796),"describe changes merged after the v0.8.0 tag: iceberg.UUID as the
+standard library type on Go 1.27 (#2766), Transaction.ExpireSnapshots
+taking a context (#2763), AuthManager.AuthHeader taking a context
+(#2770) and awskms.NewClient taking client options (#2771). Move them,
+text unchanged, to ""Unreleased compatibility notes"" below the
+dynamodb.NewCatalog note.
+
+Two v0.8.0 notes were also reworded for those later changes. Put back
+the wording that holds for the tag: ExpireSnapshotsWithContext controls
+the staging request, and AuthHeaderWithContext returns when the
+caller's context ends.
+
+Part of #2062.",dfbcf6b36c1ab4b116195a5626bf2f576cc0b801,2796,false,,1,6,6,website,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- docs: keep the notes for changes after v0.8.0 under unreleased (#2796) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,dfbcf6b36c1ab4b116195a5626bf2f576cc0b801,dfbcf6b,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-04T21:28:34+01:00,GitHub,noreply@github.com,2026-12-04T21:28:34+01:00,test(catalogtest): cover RenameView (#2786),"Add RenameView cases to the catalog conformance suite, following the
+rename cases in Java's ViewCatalogTests: rename within a namespace,
+rename across namespaces, rename of a missing view (ErrNoSuchView),
+rename into a missing namespace (ErrNoSuchNamespace) and rename onto an
+existing view (ErrViewAlreadyExists).
+
+The cases get the capability with catalog.As[RenamableViewCatalog] on
+top of the existing view catalog helper and skip catalogs that do not
+implement it, so no Config flag is needed. Rename-to-self is left out
+because its result is backend-specific.",31cdf1e1e622270d6cba3097f6757cde6b8308e2,2786,false,,2,151,1,catalog,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: DynamicSink: Report writer records/bytes send metrics <aiborodin>,- test(catalogtest): cover RenameView (#2786) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,e037b40032c1b1138b8b80025d61d1d59d28acd1,e037b40,Badal Prasad Singh,badal@datazip.io,2026-12-02T19:03:05+05:30,GitHub,noreply@github.com,2026-12-02T14:33:05+01:00,docs: move the v0.8.0 compatibility notes out of unreleased (#2773),Signed-off-by: badalprasadsingh <badal@datazip.io>,a111caca2b167771c39eee644c83cf35b4cc97ab,2773,false,,1,19,15,website,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,JDBC: JDBC Catalog should handle Postgres exception for duplicate keys,- docs: move the v0.8.0 compatibility notes out of unreleased (#2773) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,53a61766b067ecdfa011f47f745688b240510603,53a6176,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-30T20:23:02+01:00,GitHub,noreply@github.com,2026-11-30T14:23:02-05:00,test(catalogtest): cover partition spec and sort order commits (#2765),"Add UpdateTableSpec and UpdateTableSortOrder to the conformance suite,
+following Java's CatalogTests.testUpdateTableSpec and
+testUpdateTableSortOrder.
+
+Each case creates an unpartitioned, unsorted table, commits a change
+through a transaction (UpdateSpec adding bucket[16](id), or
+ReplaceSortOrder with data ASC NULLS FIRST and bucket[16](id) DESC
+NULLS LAST), then loads the table again and checks that the change is
+current. Fields are matched by name, transform, direction and null
+order; spec and order IDs are only checked to have moved, since the
+catalog assigns them.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",595da59f5894e46c11369bf7d0c36a577a323436,2765,false,,2,73,0,catalog,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- test(catalogtest): cover partition spec and sort order commits (#2765) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,11cb57ebabd0efdda561f92712233285f7b835ad,11cb57e,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-27T22:55:41+01:00,GitHub,noreply@github.com,2026-11-27T22:55:41+01:00,docs: state the compatibility promise for third-party types (#2693),"Add a release note listing the third-party types that stay in the
+exported API at v1: arrow-go v18 (the table API and the decimal and
+variant literals), aws.Config, oauth2.TokenSource, the OpenTelemetry
+metric.Meter, and the gohive Thrift structs in hive.HiveClient.
+
+If any of them has to move to a new major version, iceberg-go moves to
+a new major version too, as agreed on #2062.",6ab0cfe4d290975c6ce0d7fbccf74b4e7e648079,2693,false,,1,1,0,website,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,"Core, Spark: add the comment table property key",- docs: state the compatibility promise for third-party types (#2693) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,8f76442118937909ff0025419cdc9f7b0a39bbbb,8f76442,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-27T22:49:23+01:00,GitHub,noreply@github.com,2026-11-27T22:49:23+01:00,test(catalogtest): cover CreateTable with a partition spec and a sort order (#2698),"The conformance suite only called CreateTable with WithProperties. Add
+CreateTableWithPartitionSpec and CreateTableWithSortOrder, following
+Java's CatalogTests.testCompleteCreateTable: create the table with
+WithPartitionSpec or WithSortOrder, load it again, and check the spec or
+order against what was passed.
+
+The partition spec uses bucket(16) on id and identity on data; the sort
+order uses data asc nulls-first and bucket(16) on id desc nulls-last.
+Catalogs assign fresh IDs on create, so fields are compared by name,
+transform, direction and null order, and each source ID is resolved to
+its column name in the loaded schema instead of comparing raw IDs.
+
+WithLocation is left for a later slice, since the location a server
+accepts differs per catalog.",e8061a26a8fc0ce7585ab92e3cd8c2a1a0bc9a7b,2698,false,,3,120,13,catalog,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- test(catalogtest): cover CreateTable with a partition spec and a sort order (#2698) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,0cbb5affc36f116204f44b982df4d2d132029729,0cbb5af,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-25T17:05:41+01:00,GitHub,noreply@github.com,2026-11-25T17:05:41+01:00,test(table): build nested types with constructors in dict col tests (#2706),"test(table): build nested types with constructors in dictionary column tests
+
+landed just before it with new tests in scan_dictionary_columns_test.go that
+build those types as struct literals. Each PR was green on its own, but
+together they stop the table package tests from compiling, so Go, Go
+Integration and Audit and Verify have all been failing on main since
+b1fa4e35.
+
+Switch the literals to NewStructType, NewListType and NewMapType. The
+required flags stay false, the same as the zero values the literals had,
+so the schemas under test don't change.",c861b995b678853aaefc097cabe05892478bccfc,2706,false,,1,20,20,table,0,3,3,base; important area: table; downrank docs/tests/benchmarks; downrank routine build/deps; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,"Core, Spark: add the comment table property key",- test(table): build nested types with constructors in dict col tests (#2706) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,c4d5b993c934ad6d82d5b075ff364d6bab522c5b,c4d5b99,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:11:10+01:00,GitHub,noreply@github.com,2026-11-20T20:11:10+01:00,test(encryption): give the concurrent ReadAt timing test more headroom (#2640),"TestStandardEncryptionManager_ConcurrentReadAtOverlaps runs 8 concurrent
+ReadAt calls over a file with a simulated per-read delay and requires them
+to finish within half of the serial time. With a 20 ms delay that bound is
+80 ms, which leaves about 60 ms for scheduler jitter. Under -race on the
+macOS runner that was not enough: the test took 85.8 ms on #2637 and
+failed the same way on #2602.
+
+Raise the delay to 100 ms and keep the bound at half the serial time
+(400 ms). Concurrent reads still take about one delay, and a serialized
+implementation takes about 800 ms and still fails.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",490da9e26e3c0156d26e51a1f0051d0fb80baa02,2640,false,,1,1,1,encryption,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,"Core, Spark: Adds a Table Property for Relying on Identifier Fields",- test(encryption): give the concurrent ReadAt timing test more headroom (#2640) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,15c1bf0dc0184ca21a062e51ae9b89af0ee9da21,15c1bf0,Andrei Tserakhau,laskoviymishka@gmail.com,2026-11-20T20:10:27+01:00,GitHub,noreply@github.com,2026-11-20T20:10:27+01:00,test: check type parsing against the iceberg-verification types fixtures (#2654),"Add TestVerificationTypes, which runs the cases in
+table-spec/types/{primitive,nested,variant,geospatial}/cases.json from an
+iceberg-verification checkout named by ICEBERG_VERIFICATION_DIR, and skips
+when the variable is unset.
+
+Each input is read as the type of a schema field. A valid case must decode
+to the README's language-neutral shape and, when it has a canonical
+spelling, re-serialize to it; an invalid case must be rejected. A mismatch
+on a ""should"" case is reported as advisory_fail through t.Skipf.
+
+geometry-crs84 and geography-crs84-spherical are listed in
+typesFixturesSkip: iceberg-go drops the default CRS and algorithm when
+writing, so it emits geometry and geography instead of the canonical
+parameterized form. That is left for a separate fix. Listed cases still run
+and skip only while they fail; one that passes, or a list entry that names
+no case, fails the test so the list stays current.",88bce2dd294ab4d83eac188879600df51c04ebe0,2654,false,,1,180,0,types_verification_test.go,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Core: Fix data loss in partial variant shredding,- test: check type parsing against the iceberg-verification types fixtures (#2654) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,29249af08e53eb89a758926dda94c61ebd165155,29249af,Badal Prasad Singh,badal@datazip.io,2026-11-30T20:32:34+05:30,GitHub,noreply@github.com,2026-11-30T16:02:34+01:00,docs: pin v0.8.0 in getting started and the cli guide (#2769),"docs: pin v0.8.0
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",a3f138a651a8d9a1e262853497b76cc05dd9b1e3,2769,false,,3,10,15,website,-8,3,-5,base; downrank docs/tests/benchmarks; downrank narrow CLI change; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Core: Close planFiles() iterable in CatalogHandler <Eduard Tudenhoefner>,- docs: pin v0.8.0 in getting started and the cli guide (#2769) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,81bc3b8a9e78521a084796db3f5e3b1795ef7dff,81bc3b8,iceberg-capybara,vuhoangminh97@proton.me,2026-11-28T22:03:40+01:00,GitHub,noreply@github.com,2026-11-28T22:03:40+01:00,docs: complete the v0.8.0 upgrade notes (#2683),"Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+Co-authored-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>",9304132dcd647c6b7bc48498f107543bcd21d905,2683,false,Kurtorkalacs,1,19,3,website,-12,3,-9,base; co-authored; downrank docs/tests/benchmarks; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- docs: complete the v0.8.0 upgrade notes (#2683) (Thanks iceberg-capybara and Kurtorkalacs!)
+apache/iceberg-go,f3961f0f2afaf4606780a15e64f8e61781305eb0,f3961f0,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-23T13:48:08-05:00,GitHub,noreply@github.com,2026-11-23T13:48:08-05:00,build(deps): bump the gomod_updates group with 16 updates (#2685),"* build(deps): bump the gomod_updates group with 16 updates
+
+Bumps the gomod_updates group with 16 updates:
+
+| Package | From | To |
+| --- | --- | --- |
+| [github.com/aws/aws-sdk-go-v2](https://github.com/aws/aws-sdk-go-v2) | `1.47.8` | `1.48.0` |
+| [github.com/aws/aws-sdk-go-v2/config](https://github.com/aws/aws-sdk-go-v2) | `1.33.16` | `1.33.18` |
+| [github.com/aws/aws-sdk-go-v2/credentials](https://github.com/aws/aws-sdk-go-v2) | `1.20.16` | `1.21.0` |
+| [github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager](https://github.com/aws/aws-sdk-go-v2) | `0.5.5` | `0.5.7` |
+| [github.com/aws/aws-sdk-go-v2/service/dynamodb](https://github.com/aws/aws-sdk-go-v2) | `1.73.2` | `1.74.0` |
+| [github.com/aws/aws-sdk-go-v2/service/glue](https://github.com/aws/aws-sdk-go-v2) | `1.174.0` | `1.176.0` |
+| [github.com/aws/aws-sdk-go-v2/service/kms](https://github.com/aws/aws-sdk-go-v2) | `1.62.5` | `1.62.6` |
+| [github.com/aws/aws-sdk-go-v2/service/s3](https://github.com/aws/aws-sdk-go-v2) | `1.114.9` | `1.114.10` |
+| [github.com/aws/smithy-go](https://github.com/aws/smithy-go) | `1.28.8` | `1.28.9` |
+| [github.com/klauspost/compress](https://github.com/klauspost/compress) | `1.20.3` | `1.20.4` |
+| [github.com/twmb/avro](https://github.com/twmb/avro) | `1.9.0` | `1.9.1` |
+| gocloud.dev | `0.47.0` | `0.49.0` |
+| [golang.org/x/exp](https://github.com/golang/exp) | `0.0.0-20260813180055-c1d0aacb2297` | `0.0.0-20261014143641-f0251eb4aa3e` |
+| [golang.org/x/mod](https://github.com/golang/mod) | `0.42.0` | `0.43.0` |
+| [golang.org/x/term](https://github.com/golang/term) | `0.47.0` | `0.48.0` |
+| [google.golang.org/api](https://github.com/googleapis/google-api-go-client) | `0.311.0` | `0.315.0` |
+
+
+Updates `github.com/aws/aws-sdk-go-v2` from 1.47.8 to 1.48.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/v1.47.8...v1.48.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/config` from 1.33.16 to 1.33.18
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/config/v1.33.16...config/v1.33.18)
+
+Updates `github.com/aws/aws-sdk-go-v2/credentials` from 1.20.16 to 1.21.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/credentials/v1.20.16...v1.21.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager` from 0.5.5 to 0.5.7
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/feature/s3/transfermanager/v0.5.5...feature/s3/transfermanager/v0.5.7)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/dynamodb` from 1.73.2 to 1.74.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.73.2...service/s3/v1.74.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/glue` from 1.174.0 to 1.176.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/ec2/v1.174.0...service/ec2/v1.176.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/kms` from 1.62.5 to 1.62.6
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/iot/v1.62.5...service/iot/v1.62.6)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/s3` from 1.114.9 to 1.114.10
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.114.9...service/s3/v1.114.10)
+
+Updates `github.com/aws/smithy-go` from 1.28.8 to 1.28.9
+- [Release notes](https://github.com/aws/smithy-go/releases)
+- [Changelog](https://github.com/aws/smithy-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/aws/smithy-go/compare/v1.28.8...v1.28.9)
+
+Updates `github.com/klauspost/compress` from 1.20.3 to 1.20.4
+- [Release notes](https://github.com/klauspost/compress/releases)
+- [Commits](https://github.com/klauspost/compress/compare/v1.20.3...v1.20.4)
+
+Updates `github.com/twmb/avro` from 1.9.0 to 1.9.1
+- [Commits](https://github.com/twmb/avro/compare/v1.9.0...v1.9.1)
+
+Updates `gocloud.dev` from 0.47.0 to 0.49.0
+
+Updates `golang.org/x/exp` from 0.0.0-20260813180055-c1d0aacb2297 to 0.0.0-20261014143641-f0251eb4aa3e
+- [Commits](https://github.com/golang/exp/commits)
+
+Updates `golang.org/x/mod` from 0.42.0 to 0.43.0
+- [Commits](https://github.com/golang/mod/compare/v0.42.0...v0.43.0)
+
+Updates `golang.org/x/term` from 0.47.0 to 0.48.0
+- [Commits](https://github.com/golang/term/compare/v0.47.0...v0.48.0)
+
+Updates `google.golang.org/api` from 0.311.0 to 0.315.0
+- [Release notes](https://github.com/googleapis/google-api-go-client/releases)
+- [Changelog](https://github.com/googleapis/google-api-go-client/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-api-go-client/compare/v0.311.0...v0.315.0)
+
+---
+updated-dependencies:
+- dependency-name: github.com/aws/aws-sdk-go-v2
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/config
+  dependency-version: 1.33.18
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/credentials
+  dependency-version: 1.21.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+  dependency-version: 0.5.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/dynamodb
+  dependency-version: 1.74.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/glue
+  dependency-version: 1.176.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/kms
+  dependency-version: 1.62.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/s3
+  dependency-version: 1.114.10
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/smithy-go
+  dependency-version: 1.28.9
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/klauspost/compress
+  dependency-version: 1.20.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/twmb/avro
+  dependency-version: 1.9.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: gocloud.dev
+  dependency-version: 0.49.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: golang.org/x/exp
+  dependency-version: 0.0.0-20261014143641-f0251eb4aa3e
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: golang.org/x/mod
+  dependency-version: 0.43.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: golang.org/x/term
+  dependency-version: 0.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: google.golang.org/api
+  dependency-version: 0.315.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* fix(io/azure): build service URLs without gocloud's domain allowlist
+
+gocloud.dev v0.49.0 makes azureblob.NewServiceURL reject http unless IsLocalEmulator is set, and reject https endpoints outside AllowedStorageDomains. That broke Azurite and any custom adls.endpoint. Build the URL in createServiceURL with the format v0.47.0 produced, and mark the integration test's Azurite helper as a local emulator.
+
+Signed-off-by: Matt Topol <matt@columnar.tech>
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Signed-off-by: Matt Topol <matt@columnar.tech>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Matt Topol <matt@columnar.tech>",a00f48dedefd331af8849e70f1e7a3fd2bcf3c6d,2685,false,dependabot[bot]; Matt Topol,5,183,144,go.mod; go.sum; io,-57,3,-54,base; medium file count; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,Flink: Backport Add the possibility to use Coordinator Lock when using Flink SQL to 2.0 and 1.20,- build(deps): bump the gomod_updates group with 16 updates (#2685) (Thanks dependabot[bot] and Matt Topol!)
+apache/iceberg-go,6bb260fe6993f138cd61b3ce76a0fc12e27d1e47,6bb260f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-06T09:46:37Z,GitHub,noreply@github.com,2026-12-06T09:46:37Z,build(deps): bump the gomod_updates group with 13 updates (#2836),"Bumps the gomod_updates group with 13 updates:
+
+| Package | From | To |
+| --- | --- | --- |
+| [cloud.google.com/go/storage](https://github.com/googleapis/google-cloud-go) | `1.71.0` | `1.71.1` |
+| [github.com/aws/aws-sdk-go-v2](https://github.com/aws/aws-sdk-go-v2) | `1.48.0` | `1.48.2` |
+| [github.com/aws/aws-sdk-go-v2/config](https://github.com/aws/aws-sdk-go-v2) | `1.33.21` | `1.33.23` |
+| [github.com/aws/aws-sdk-go-v2/credentials](https://github.com/aws/aws-sdk-go-v2) | `1.21.3` | `1.21.5` |
+| [github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager](https://github.com/aws/aws-sdk-go-v2) | `0.5.11` | `0.5.14` |
+| [github.com/aws/aws-sdk-go-v2/service/dynamodb](https://github.com/aws/aws-sdk-go-v2) | `1.74.1` | `1.74.3` |
+| [github.com/aws/aws-sdk-go-v2/service/glue](https://github.com/aws/aws-sdk-go-v2) | `1.177.0` | `1.177.2` |
+| [github.com/aws/aws-sdk-go-v2/service/kms](https://github.com/aws/aws-sdk-go-v2) | `1.63.0` | `1.63.2` |
+| [github.com/aws/aws-sdk-go-v2/service/s3](https://github.com/aws/aws-sdk-go-v2) | `1.116.0` | `1.116.2` |
+| [github.com/aws/smithy-go](https://github.com/aws/smithy-go) | `1.28.9` | `1.28.11` |
+| [github.com/go-sql-driver/mysql](https://github.com/go-sql-driver/mysql) | `1.10.2` | `1.11.0` |
+| [github.com/twmb/avro](https://github.com/twmb/avro) | `1.9.1` | `1.10.0` |
+| [google.golang.org/api](https://github.com/googleapis/google-api-go-client) | `0.316.0` | `0.317.0` |
+
+
+Updates `cloud.google.com/go/storage` from 1.71.0 to 1.71.1
+- [Release notes](https://github.com/googleapis/google-cloud-go/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-go/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-cloud-go/compare/compute/v1.71.0...storage/v1.71.1)
+
+Updates `github.com/aws/aws-sdk-go-v2` from 1.48.0 to 1.48.2
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/v1.48.0...v1.48.2)
+
+Updates `github.com/aws/aws-sdk-go-v2/config` from 1.33.21 to 1.33.23
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/config/v1.33.21...config/v1.33.23)
+
+Updates `github.com/aws/aws-sdk-go-v2/credentials` from 1.21.3 to 1.21.5
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/m2/v1.21.3...service/pi/v1.21.5)
+
+Updates `github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager` from 0.5.11 to 0.5.14
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/feature/s3/transfermanager/v0.5.11...feature/s3/transfermanager/v0.5.14)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/dynamodb` from 1.74.1 to 1.74.3
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.74.1...service/eks/v1.74.3)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/glue` from 1.177.0 to 1.177.2
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/ec2/v1.177.0...service/ec2/v1.177.2)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/kms` from 1.63.0 to 1.63.2
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.63.0...service/s3/v1.63.2)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/s3` from 1.116.0 to 1.116.2
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.116.0...service/s3/v1.116.2)
+
+Updates `github.com/aws/smithy-go` from 1.28.9 to 1.28.11
+- [Release notes](https://github.com/aws/smithy-go/releases)
+- [Changelog](https://github.com/aws/smithy-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/aws/smithy-go/compare/v1.28.9...v1.28.11)
+
+Updates `github.com/go-sql-driver/mysql` from 1.10.2 to 1.11.0
+- [Release notes](https://github.com/go-sql-driver/mysql/releases)
+- [Changelog](https://github.com/go-sql-driver/mysql/blob/master/CHANGELOG.md)
+- [Commits](https://github.com/go-sql-driver/mysql/compare/v1.10.2...v1.11.0)
+
+Updates `github.com/twmb/avro` from 1.9.1 to 1.10.0
+- [Commits](https://github.com/twmb/avro/compare/v1.9.1...v1.10.0)
+
+Updates `google.golang.org/api` from 0.316.0 to 0.317.0
+- [Release notes](https://github.com/googleapis/google-api-go-client/releases)
+- [Changelog](https://github.com/googleapis/google-api-go-client/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-api-go-client/compare/v0.316.0...v0.317.0)
+
+---
+updated-dependencies:
+- dependency-name: cloud.google.com/go/storage
+  dependency-version: 1.71.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2
+  dependency-version: 1.48.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/config
+  dependency-version: 1.33.23
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/credentials
+  dependency-version: 1.21.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+  dependency-version: 0.5.14
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/dynamodb
+  dependency-version: 1.74.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/glue
+  dependency-version: 1.177.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/kms
+  dependency-version: 1.63.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/s3
+  dependency-version: 1.116.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/smithy-go
+  dependency-version: 1.28.11
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/go-sql-driver/mysql
+  dependency-version: 1.11.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/twmb/avro
+  dependency-version: 1.10.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: google.golang.org/api
+  dependency-version: 0.317.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",cc3d2ab8f7399ae1fe9f2fbf7a82009dc4b502e2,2836,false,dependabot[bot],2,106,106,go.mod; go.sum,-61,3,-58,base; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"API, Core: Align offsets of field stats with Design doc / Spec",- build(deps): bump the gomod_updates group with 13 updates (#2836) (Thanks dependabot[bot]!)
+apache/iceberg-go,d55c3b8d43f7ec05394af8aa4d680b768de782e7,d55c3b8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-30T06:17:16+01:00,GitHub,noreply@github.com,2026-11-30T06:17:16+01:00,build(deps): bump the gomod_updates group with 12 updates (#2759),"Bumps the gomod_updates group with 12 updates:
+
+| Package | From | To |
+| --- | --- | --- |
+| [cloud.google.com/go/storage](https://github.com/googleapis/google-cloud-go) | `1.70.0` | `1.71.0` |
+| [github.com/aws/aws-sdk-go-v2/config](https://github.com/aws/aws-sdk-go-v2) | `1.33.18` | `1.33.21` |
+| [github.com/aws/aws-sdk-go-v2/credentials](https://github.com/aws/aws-sdk-go-v2) | `1.21.0` | `1.21.3` |
+| [github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager](https://github.com/aws/aws-sdk-go-v2) | `0.5.7` | `0.5.11` |
+| [github.com/aws/aws-sdk-go-v2/service/dynamodb](https://github.com/aws/aws-sdk-go-v2) | `1.74.0` | `1.74.1` |
+| [github.com/aws/aws-sdk-go-v2/service/glue](https://github.com/aws/aws-sdk-go-v2) | `1.176.0` | `1.177.0` |
+| [github.com/aws/aws-sdk-go-v2/service/kms](https://github.com/aws/aws-sdk-go-v2) | `1.62.6` | `1.63.0` |
+| [github.com/aws/aws-sdk-go-v2/service/s3](https://github.com/aws/aws-sdk-go-v2) | `1.114.10` | `1.116.0` |
+| [github.com/go-sql-driver/mysql](https://github.com/go-sql-driver/mysql) | `1.10.1` | `1.10.2` |
+| [github.com/klauspost/compress](https://github.com/klauspost/compress) | `1.20.4` | `1.20.5` |
+| [github.com/pierrec/lz4/v4](https://github.com/pierrec/lz4) | `4.1.33` | `4.1.34` |
+| [google.golang.org/api](https://github.com/googleapis/google-api-go-client) | `0.315.0` | `0.316.0` |
+
+
+Updates `cloud.google.com/go/storage` from 1.70.0 to 1.71.0
+- [Release notes](https://github.com/googleapis/google-cloud-go/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-go/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-cloud-go/compare/compute/v1.70.0...compute/v1.71.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/config` from 1.33.18 to 1.33.21
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/config/v1.33.18...config/v1.33.21)
+
+Updates `github.com/aws/aws-sdk-go-v2/credentials` from 1.21.0 to 1.21.3
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/v1.21.0...service/m2/v1.21.3)
+
+Updates `github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager` from 0.5.7 to 0.5.11
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/feature/s3/transfermanager/v0.5.7...feature/s3/transfermanager/v0.5.11)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/dynamodb` from 1.74.0 to 1.74.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.74.0...service/s3/v1.74.1)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/glue` from 1.176.0 to 1.177.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/ec2/v1.176.0...service/ec2/v1.177.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/kms` from 1.62.6 to 1.63.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/iot/v1.62.6...service/s3/v1.63.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/s3` from 1.114.10 to 1.116.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.114.10...service/s3/v1.116.0)
+
+Updates `github.com/go-sql-driver/mysql` from 1.10.1 to 1.10.2
+- [Release notes](https://github.com/go-sql-driver/mysql/releases)
+- [Changelog](https://github.com/go-sql-driver/mysql/blob/master/CHANGELOG.md)
+- [Commits](https://github.com/go-sql-driver/mysql/compare/v1.10.1...v1.10.2)
+
+Updates `github.com/klauspost/compress` from 1.20.4 to 1.20.5
+- [Release notes](https://github.com/klauspost/compress/releases)
+- [Commits](https://github.com/klauspost/compress/compare/v1.20.4...v1.20.5)
+
+Updates `github.com/pierrec/lz4/v4` from 4.1.33 to 4.1.34
+- [Release notes](https://github.com/pierrec/lz4/releases)
+- [Changelog](https://github.com/pierrec/lz4/blob/v4/CHANGELOG.md)
+- [Commits](https://github.com/pierrec/lz4/compare/v4.1.33...v4.1.34)
+
+Updates `google.golang.org/api` from 0.315.0 to 0.316.0
+- [Release notes](https://github.com/googleapis/google-api-go-client/releases)
+- [Changelog](https://github.com/googleapis/google-api-go-client/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-api-go-client/compare/v0.315.0...v0.316.0)
+
+---
+updated-dependencies:
+- dependency-name: cloud.google.com/go/storage
+  dependency-version: 1.71.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/config
+  dependency-version: 1.33.21
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/credentials
+  dependency-version: 1.21.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+  dependency-version: 0.5.11
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/dynamodb
+  dependency-version: 1.74.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/glue
+  dependency-version: 1.177.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/kms
+  dependency-version: 1.63.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/s3
+  dependency-version: 1.116.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/go-sql-driver/mysql
+  dependency-version: 1.10.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/klauspost/compress
+  dependency-version: 1.20.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/pierrec/lz4/v4
+  dependency-version: 4.1.34
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: google.golang.org/api
+  dependency-version: 0.316.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",932fdc21cc9102525c56732fbf3f80c1e54b226b,2759,false,dependabot[bot],2,58,58,go.mod; go.sum,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- build(deps): bump the gomod_updates group with 12 updates (#2759) (Thanks dependabot[bot]!)
+apache/iceberg-go,539dc8b017c7f162625d177d5549266c80d2b611,539dc8b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-06T09:46:42Z,GitHub,noreply@github.com,2026-12-06T09:46:42Z,build(deps): bump the codeql-action group with 2 updates (#2834),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.4 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)
+
+Updates `github/codeql-action/analyze` from 4.39.4 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",6bb260fe6993f138cd61b3ce76a0fc12e27d1e47,2834,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- build(deps): bump the codeql-action group with 2 updates (#2834) (Thanks dependabot[bot]!)
+apache/iceberg-go,cc3d2ab8f7399ae1fe9f2fbf7a82009dc4b502e2,cc3d2ab,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-06T09:17:30Z,GitHub,noreply@github.com,2026-12-06T09:17:30Z,build(deps): bump zizmorcore/zizmor-action from 0.8.1 to 0.9.2 (#2835),"Bumps [zizmorcore/zizmor-action](https://github.com/zizmorcore/zizmor-action) from 0.8.1 to 0.9.2.
+- [Release notes](https://github.com/zizmorcore/zizmor-action/releases)
+- [Commits](https://github.com/zizmorcore/zizmor-action/compare/45d7276c9ca790aabd705e31ca99c6185c3e76dd...1b4550e929643b8b26a62303c6bd64814271a4f1)
+
+---
+updated-dependencies:
+- dependency-name: zizmorcore/zizmor-action
+  dependency-version: 0.9.2
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",c05b9cf794ee47192c03b1e0ebeae1fdd2482cb7,2835,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Core: Propagate Avro compression settings to manifest writers,- build(deps): bump zizmorcore/zizmor-action from 0.8.1 to 0.9.2 (#2835) (Thanks dependabot[bot]!)
+apache/iceberg-go,a3f138a651a8d9a1e262853497b76cc05dd9b1e3,a3f138a,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-30T06:18:10+01:00,GitHub,noreply@github.com,2026-11-30T06:18:10+01:00,build(deps): bump actions/setup-go from 7.0.0 to 7.1.0 (#2758),"Bumps [actions/setup-go](https://github.com/actions/setup-go) from 7.0.0 to 7.1.0.
+- [Release notes](https://github.com/actions/setup-go/releases)
+- [Commits](https://github.com/actions/setup-go/compare/b7ad1dad31e06c5925ef5d2fc7ad053ef454303e...d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-go
+  dependency-version: 7.1.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9d26ffd5d977674a85c76101aef14ea054fcb329,2758,false,dependabot[bot],3,4,4,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.34; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- build(deps): bump actions/setup-go from 7.0.0 to 7.1.0 (#2758) (Thanks dependabot[bot]!)
+apache/iceberg-go,9d26ffd5d977674a85c76101aef14ea054fcb329,9d26ffd,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-30T06:17:43+01:00,GitHub,noreply@github.com,2026-11-30T06:17:43+01:00,build(deps): bump the codeql-action group with 2 updates (#2757),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.3 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/33d7b85da1a04171e211befe2c739303b9a4c066...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+Updates `github/codeql-action/analyze` from 4.39.3 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/33d7b85da1a04171e211befe2c739303b9a4c066...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d55c3b8d43f7ec05394af8aa4d680b768de782e7,2757,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- build(deps): bump the codeql-action group with 2 updates (#2757) (Thanks dependabot[bot]!)

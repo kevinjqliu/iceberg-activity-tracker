@@ -1,0 +1,905 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-rust,b058267a71a067f2782ff710ab03c4c250c51959,b058267,Jiajia Li,lijiajia@outlook.com,2026-11-25T09:05:46Z,GitHub,noreply@github.com,2026-11-25T09:05:46Z,feat(rest): support vended storage credentials with per-prefix FileIO (#2651),"* feat(rest): use vended storage credentials from LoadTable response
+
+* feat(rest): per-prefix vended credentials with opt-in delegation header
+
+* fix(io): bound delete_stream memory by flushing per-prefix batches
+
+* fix(rest): route vended credentials by prefix and keep them in object cache
+
+* test(rest): cover vended credentials reaching FileIO and prefix routing
+
+* docs(io): note that prefix matching is raw-string, as in Java
+
+* fix(rest): keep vended credentials on register_table
+
+* test(io): prefixed credentials survive FileIO serialization
+
+* docs(rest): note that only Transaction can reach update_table
+
+* fix(io): keep cached storages out of FileIO's Debug
+
+* fix(transaction): act with the refreshed FileIO and reload on any location change
+
+* fix(transaction): keep the table's initialized storage when a reload changes nothing
+
+* fix(transaction): return the actions' FileIO and never replay a durable commit
+
+* fix(rest): preserve context in update_table
+
+* fix(io): delete through nested prefix storages in delete_prefix
+
+* fix(rest): replace inherited credential sets with vended ones
+
+* fix(io): keep nested prefix deletes within their own prefix
+
+* fix(io): reject nested raw prefixes and route delete_prefix by directory
+
+* docs: simplify vended credential comments
+
+* refactor: drop redundant location check and overlapping tests
+
+* test(transaction): implement test actions as StatelessAction
+
+* refactor(io): carry vended credentials in StorageConfig for storage factories to apply
+
+* refactor(io): build StorageConfig with TypedBuilder and reuse StorageCredential in REST
+
+* refactor(io): pass a built StorageConfig through FileIOBuilder::with_config
+
+* refactor(storage/opendal): hold OpenDalStorage in PrefixedStorage and validate credential prefixes
+
+* test(storage/opendal): parameterize PrefixedStorage tests with rstest
+
+* refactor(io): keep the last storage credential per prefix in StorageConfig
+
+* fix(storage/opendal): skip credentials with unsupported schemes when resolving
+
+A credential whose prefix has an unknown scheme was passed to every backend,
+so an invalid config in it failed paths it can never match. Also hold a
+StorageConfig instead of its props and credentials, and correct the
+DELETE_BATCH_SIZE comment: 1000 is Java's maximum, not its default.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",90e454aa51863afd0ad70dd92cf0a2aed1995e07,2651,false,Claude Opus 5.5,13,874,90,Cargo.lock; crates,118,8,126,"base; feature/api verb; important area: rest; strategic: opendal, storage; community signal: fileio; medium file count; medium churn; multi-area change; co-authored; correctness signal; has PR number; LanceDB similarity 0.26",OpenAPI: Include storage credentials for PlanTableScanResponse/FetchPlanningResultResponse on plan completed given include-credentials flag is set,- feat(rest): support vended storage credentials with per-prefix FileIO (#2651) (Thanks Jiajia Li and Claude Opus 5.5!)
+apache/iceberg-rust,6cca8cdec6881d057581bdf9cc21c3ad426c0283,6cca8cd,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-03T07:38:34Z,GitHub,noreply@github.com,2026-12-03T07:38:34Z,refactor(rest): derive catalog configuration from properties (#3106),"* refactor(rest): derive catalog configuration from properties
+
+Use the shared property derive for REST catalog settings while retaining server merge precedence, injected clients, and secret redaction.
+
+Tracks [apache/iceberg-rust#3100](https://github.com/apache/iceberg-rust/issues/3100).
+
+Generated-by: Codex
+
+* refactor(rest): model all catalog settings as typed properties
+
+Replace RestCatalogConfig with derived RestCatalogProperties for catalog, authentication, headers, pagination, and cache settings. Keep raw properties and runtime injections outside the typed projection, and preserve validation after server overrides for pagination and caching.
+
+* refactor(rest): use generated property getters
+
+* refactor(rest): expose property getters and name OAuth credentials
+
+* test(rest): use typo-safe uppercase boolean input
+
+* refactor(rest): address property parsing review
+
+Name all REST property keys and use FromStr for OAuth2 credentials and sensitive strings. Restrict property equality derives to tests and move the fixture builder into the test module.
+
+Keep custom parsers for permissive header redaction, bounded page sizes, and cache expiry because those settings require semantics beyond the standard types.
+
+* refactor(rest): reuse property types and cache fixed endpoints
+
+Move boolean, bounded integer, and millisecond-duration parsing into reusable iceberg property types. Keep REST validation limits and deferred server override handling intact.
+
+Build fixed endpoint URLs once per parsed configuration and borrow them at use sites. Derive PartialEq directly and document its use in configuration assertions.
+
+* refactor(rest): lazily cache derived catalog endpoints
+
+Initialize fixed endpoint URLs from typed immutable properties on first use with OnceLock, and return borrowed strings from warmed caches. Explicit token URLs are borrowed directly.
+
+Keep cache state out of property equality and initialize fresh caches when parsing merged server properties. Cover lazy initialization, empty token URLs, and equality after warming.
+
+* refactor(rest): move catalog properties into dedicated module
+
+* refactor(rest): simplify property types and ownership
+
+* refactor(rest): initialize catalog state during load
+
+* test(rest): parameterize property precedence cases with rstest
+
+* fix(rest): preserve FileIO property precedence
+
+* chore(rest): derive Default on RestSessionCatalogBuilder and update changelog
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>",bf7ab233656096852b55d44aded1c48a974cef6f,3106,false,Devin,14,1888,1143,CHANGELOG.md; Cargo.lock; crates,97,5,102,base; important area: rest; strategic: catalog; community signal: fileio; medium file count; large churn; multi-area change; co-authored; correctness signal; has PR number; LanceDB similarity 0.18,AWS: Merge catalog properties with properties prefixed with client.credentials-provider. <Thomas Powell>,- refactor(rest): derive catalog configuration from properties (#3106) (Thanks blackmwk and Devin!)
+apache/iceberg-rust,018f46becbedb6d00d2bc78eb75cec8bcdf7926a,018f46b,Shawn Chang,schang@apache.org,2026-12-07T11:20:58Z,GitHub,noreply@github.com,2026-12-07T11:20:58Z,feat(transaction): Add MergingSnapshotProducer and ManifestFilter (#3564),"* feat(transaction): Add MergingSnapshotProducer and ManifestFilter
+
+- Add MergingSnapshotProducer as a Transaction state to store deleted files
+- Add ManifestFilterManager to cache the manifests across transaction attempts
+- Widen removed files' partition values to the current schema's types when
+  building the summary key, as Java's manifest reader does
+
+* address review: build ManifestFilterManager with a builder
+
+The removal conditions (content, files to remove, fail_missing_delete_paths,
+dangling DVs) are fixed at build time; the per-attempt cache has no setter,
+so after build() the only way to change a manager is filter().
+
+* address review: PartitionSpec::resolve, shared test helpers
+
+- Add PartitionSpec::resolve(schema, partition) -> Result<Struct>, which
+  widens a stored partition value to the type the schema declares now
+  (int -> long, float -> double). build_summary resolves a removed file's
+  partition before rendering the summary key; the unit tests move to
+  spec/partition.rs with it.
+- Move the snapshot producers' test helpers (data_file, append_to,
+  with_snapshot) into the crate-level test_utils module.
+
+* address review: AttemptContext, reject a blob range on a non-Puffin file
+
+- AttemptContext bundles what one attempt writes against (table,
+  snapshot id, commit UUID, manifest counter, owned artifacts) and
+  allocates manifest paths, so ManifestFilterManager::filter takes it
+  instead of five per-attempt arguments and both producers' added
+  manifests go through the same path allocation.
+- RemovedFileIdentity::try_of fails for a file that carries a blob range
+  but is not a Puffin file, or carries half a range. The manager keeps
+  the files as named and converts them per attempt, so the error comes
+  out of filter() and cannot be skipped.",ea17ba2d5e45b744b7ab9726bd5f6655ad285161,3564,false,,11,2189,137,crates,87,8,95,"base; feature/api verb; strategic: manifest, puffin; community signal: manifestfilter; medium file count; large churn; has PR number; LanceDB similarity 0.26",OpenAPI: Add CatalogObjectIdentifier schema,- feat(transaction): Add MergingSnapshotProducer and ManifestFilter (#3564) (Thanks Shawn Chang!)
+apache/iceberg-rust,7e3ea1409b776bb7f9e33ef8a45aa3dc8c12afbb,7e3ea14,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-08T09:11:49Z,GitHub,noreply@github.com,2026-12-08T09:11:49Z,refactor(catalog)!: return the committed metadata from update_table (#3784),"* refactor(catalog)!: return the committed metadata from update_table
+
+Catalog::update_table and SessionCatalog::update_table now return an
+UpdateTableResult with the table's metadata and metadata location after
+the commit, and Transaction applies that metadata to its own table. The
+table keeps its FileIO, so a REST catalog's table config and vended
+credentials survive a commit, as in Java, where a commit only updates the
+metadata.
+
+Table keeps the KMS client it was built with, so the committed table's
+encryption manager is rebuilt from the new metadata: it knows keys other
+writers added, and follows a commit that turns encryption on, rotates the
+key or turns it off. The table keeps its object cache. If the manager
+can't be rebuilt, such as without a KMS client, the commit still
+succeeds and the table keeps its encryption state, with a warning.
+
+* refactor: drop the encryption manager rebuild after a commit
+
+* fix: add the metadata's new keys to the encryption manager in with_metadata
+
+* refactor: rebuild the encryption manager in with_metadata
+
+* test: replace the REST commit test with an update_table suite",c7e676cfff5192c43c812fb451dcc17049a37365,3784,false,,29,385,92,crates,77,6,83,"base; important area: catalog; strategic: catalog, encryption; community signal: fileio; large file count; medium churn; has PR number; LanceDB similarity 0.20",Core: Fix metadata table scans with useRef by preserving metadata schema,- refactor(catalog)!: return the committed metadata from update_table (#3784) (Thanks Jiajia Li!)
+apache/iceberg-rust,bf7ab233656096852b55d44aded1c48a974cef6f,bf7ab23,Christian,christian@vakamo.com,2026-12-03T06:20:30Z,GitHub,noreply@github.com,2026-12-03T06:20:30Z,feat(catalog): add NamespaceIdent::empty() for an empty view default namespace (#3803),,b1e03ff55d275a87833460a31e34fb134b535a63,3803,false,,3,77,2,crates,72,11,83,base; feature/api verb; important area: catalog; strategic: catalog; has PR number; LanceDB similarity 0.35,Spark 4.1: Initial support for MERGE INTO schema evolution,- feat(catalog): add NamespaceIdent::empty() for an empty view default namespace (#3803) (Thanks Christian!)
+apache/iceberg-rust,fe8a8886c699106d1c2603c095ee3cef02d56e53,fe8a888,ump45nose,52391318+ump45nose@users.noreply.github.com,2026-11-28T20:25:46Z,GitHub,noreply@github.com,2026-11-28T20:25:46Z,fix(scan): promote date column bounds to timestamp (#3522),"* fix(scan): promote date column bounds to timestamp
+
+Date columns promoted to timestamp or timestamp_ns keep day-count
+lower/upper bounds in older manifests. Convert those bounds to midnight
+of each day (including 4-byte date payloads under a timestamp schema) so
+bound pruning keeps working across the promotion. Dates that overflow
+the target range return DataInvalid.
+
+Partition date→timestamp is not promoted: the spec rules that out for
+identity transforms.
+
+Closes #3503
+
+* refactor: move date-to-timestamp conversion into temporal.rs
+
+Address review: the day-count conversion helpers now live next to the
+other date conversions in spec/values/temporal.rs, PrimitiveLiteral::promote_to
+documents that it does not cover date -> timestamp (use Datum::promote_to),
+and the column-stats bound promotion in scan/task.rs handles the new
+Result return of Datum::promote_to.",28970e0f27e0af2e937f7ef2114a77f85f55a8a8,3522,false,,7,398,23,crates,73,7,80,base; feature/api verb; fix; strategic: manifest; medium file count; medium churn; has PR number; LanceDB similarity 0.22,Kafka Connect: fix table UUID check,- fix(scan): promote date column bounds to timestamp (#3522) (Thanks ump45nose!)
+apache/iceberg-rust,1d4c20a03f03d9480dce13440b1511cf93dbfbc5,1d4c20a,Swanand Mulay,73115739+swanandx@users.noreply.github.com,2026-12-02T13:48:34Z,GitHub,noreply@github.com,2026-12-02T13:48:34Z,feat(arrow): read shredded variant columns (#3683),"* feat(arrow): read shredded variant columns
+
+Merge `typed_value` back into `value` with arrow-rs `unshred_variant`.
+Also skip variant leaves in the INT96 coercion, and skip null struct rows
+when a required variant is unshredded.
+
+Signed-off-by: Swanand Mulay <73115739+swanandx@users.noreply.github.com>
+
+* fix(arrow): address review on shredded variant read
+
+Compute the parent null union only for structs with a shredded variant
+below them. Attach the arrow error as the source of the unshred error.
+Add read tests for a shredded variant with no `value` and for one in a
+map value.
+
+* test(arrow): pin extra field in nested shredded variant group
+
+The unshred step ignores a field other than `value` and `typed_value`
+in a nested shredded group. Add a test so that a change in arrow-rs to
+this behavior is caught.
+
+* test(arrow): read shredded variant timestamp through a name mapping
+
+A file without field ids gets them from the name mapping. The INT96
+coercion uses these ids to skip timestamps inside a variant, so the
+mapping must come first. Add a test for a top-level variant and a
+variant inside a struct.
+
+---------
+
+Signed-off-by: Swanand Mulay <73115739+swanandx@users.noreply.github.com>",f38775a89621479e81da598604b663129f1a1c9d,3683,false,,6,857,78,Cargo.lock; Cargo.toml; crates,63,9,72,base; strategic: variant; community signal: shredded variant; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.29,Flink: Support writing shredded variant,- feat(arrow): read shredded variant columns (#3683) (Thanks Swanand Mulay!)
+apache/iceberg-rust,ac3bae41ffb56b8652a23fee9b41d532dd5f250b,ac3bae4,Burak,burake1009@gmail.com,2026-11-25T23:47:42Z,GitHub,noreply@github.com,2026-11-25T23:47:42Z,fix(spec): read the manifest schema id from the schema when schema-id is missing (#3635),"* fix(spec): read the manifest schema id from the schema when schema-id is missing
+
+* test: build one v2 header in the manifest metadata tests
+
+---------
+
+Co-authored-by: Burak Ozakinci <burakoz@amazon.com>",b058267a71a067f2782ff710ab03c4c250c51959,3635,false,Burak Ozakinci,1,34,1,crates,58,10,68,base; fix; important area: spec; strategic: manifest; co-authored; has PR number; LanceDB similarity 0.33,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(spec): read the manifest schema id from the schema when schema-id is missing (#3635) (Thanks Burak and Burak Ozakinci!)
+apache/iceberg-rust,28970e0f27e0af2e937f7ef2114a77f85f55a8a8,28970e0,Xander,zander181@googlemail.com,2026-11-27T08:50:43Z,GitHub,noreply@github.com,2026-11-27T08:50:43Z,fix(encryption): check the AGS1 stream header on read (#3700),"* fix(encryption): check the AGS1 stream header on read
+
+AesGcmFileRead skipped the 8-byte header, so a stream with the wrong
+magic or an unsupported plaintext block size was decrypted as if it
+were valid AGS1. The header is not authenticated, so it is now read and
+checked along with the first block, matching Java's AesGcmInputStream.
+
+* fix(encryption): take the AGS1 header as a fixed-size array
+
+check_stream_header now takes &[u8; 8], split off with
+split_first_chunk, so it cannot panic on a short slice. The header test
+also covers the empty stream.
+
+* fix(encryption): check the AGS1 header on the first read
+
+Reads that started past block 0 skipped the header check. The first
+read now always checks it, fetching the header separately when block 0
+is not needed, and later reads skip it.
+
+* test(encryption): use rstest cases for the AGS1 header test
+
+Drops the test that pinned which ranges the reader fetches.",59731e8e8559d4a17e850d983dde629400ed90e6,3700,false,,1,99,6,crates,60,6,66,base; fix; strategic: encryption; release/security/notice signal; has PR number; LanceDB similarity 0.19,Kafka Connect: fix table UUID check,- fix(encryption): check the AGS1 stream header on read (#3700) (Thanks Xander!)
+apache/iceberg-rust,219078c9d8d82cdc431af77a430e07c8fe56bd65,219078c,Shawn Chang,schang@apache.org,2026-11-19T15:00:33Z,GitHub,noreply@github.com,2026-11-19T15:00:33Z,perf(scan): parse manifests concurrently (#3670),"* perf(scan): parse manifests concurrently
+
+TableScan::plan_files loads manifests from one task spawned on the io
+runtime, and ManifestReader::read parsed each manifest on that task, so
+the Avro decoding of every manifest in a snapshot ran one after another
+while the other workers idled. Planning a 601-manifest table spent about
+80% of its time in Manifest::try_from_avro_bytes on a single core.
+
+ManifestReader now takes an optional Runtime and runs the parse on its
+cpu handle, which is what Runtime::cpu is documented for; the fetch
+stays on the calling io task. The scan passes the table's runtime
+through ObjectCache::get_manifest, so up to
+concurrency_limit_manifest_files parses run in parallel. ObjectCache
+itself stores no runtime, so Table::with_runtime keeps sharing it.
+
+Spawning the whole per-manifest future on io() would parallelise but
+keep CPU work on the io runtime; spawning it on cpu() would run storage
+IO on a runtime that an engine using iceberg-rust for planning only may
+build without an IO driver. spawn rather than spawn_blocking keeps the
+parse within the worker count the embedding engine sized cpu() with,
+matching how the entry stages in plan_files already spawn their work.
+
+A panic or cancellation in a parse surfaces as ErrorKind::Unexpected
+through JoinHandle, and try_for_each_concurrent stops starting new
+manifests on the first error, so the plan stream ends with that error
+exactly as it does for a read error.
+
+plan_bench medians (4 workers): SF10 23.9 -> 7.0 ms,
+SF100 232.9 -> 65.4 ms.
+
+(cherry picked from commit ce885c91743e7b6a33c70017ca224173865f758b)
+
+* refactor(scan): require a runtime on ManifestReader and name the manifest on JoinError
+
+ManifestReader took an Option<Runtime>, which left two parse paths: the
+spawned one the scan uses and an inline one that catalog::utils'
+delete_data_files and several tests still took, so manifests read while
+dropping a table were parsed serially. The runtime is now a constructor
+argument, with_runtime is gone, and delete_data_files builds its reader
+from the table. The inline-vs-spawned equivalence test goes with the
+inline path it compared against.
+
+A JoinError from the spawned parse (a panic, or a cpu runtime shut down
+mid-plan) carried only ""spawned task failed""; a parse error already names
+the manifest. The reader now attaches the manifest path as context, so
+every failure out of ManifestReader::read names the file. ObjectCache
+wraps the error with the path too, which is why the scan-level
+cancellation test passed without this; a reader-level test fails without
+it. The scan-level test also asserts the path now, matching its corrupt
+and missing siblings.
+
+* refactor(scan): bind the parse runtime to ObjectCache instead of passing it per call
+
+ObjectCache::get_manifest took a &Runtime on every call, which threaded a
+runtime through PlanContext, ManifestFileContext and validate_files_not_live
+only to hand it to the ManifestReader it builds. The cache now owns the
+runtime it parses on, taken at construction from the TableBuilder, and
+get_manifest has its original signature again.
+
+Table::with_runtime rebinds the cache through ObjectCache::with_runtime,
+which clones the moka cache: a moka Cache is a handle to shared storage,
+so the rebound table keeps every entry the original loaded while its
+misses parse on the new runtime. The with_runtime test now checks both,
+by building the table on a runtime it then shuts down: a cache that kept
+the old runtime fails its first miss, and a cache that did not share
+storage cannot answer for a manifest list whose file has been removed.
+
+* docs(scan): note that manifest reads parse on the table's cpu runtime
+
+Table::manifest_reader and ManifestReader::read now say the parse runs on
+the cpu runtime and fails with ErrorKind::Unexpected once that runtime has
+shut down. The scan-level cancellation test credits ObjectCache's wrapper
+for the manifest path, and points to the reader-level test that pins the
+reader's own context.",641f59049e0aefad0c60e19915ecdb54933e002f,3670,false,,6,264,42,crates,52,6,58,"base; strategic: catalog, manifest, storage; medium file count; medium churn; correctness signal; has PR number; LanceDB similarity 0.19",API: Implement properties method in EncryptingFileIO,- perf(scan): parse manifests concurrently (#3670) (Thanks Shawn Chang!)
+apache/iceberg-rust,641f59049e0aefad0c60e19915ecdb54933e002f,641f590,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-11-18T19:05:07Z,GitHub,noreply@github.com,2026-11-18T19:05:07Z,feat(python): read manifests and manifest lists as pyarrow RecordBatchReaders (#3652),"* feat(python): read manifests and manifest lists as pyarrow RecordBatchReaders
+
+* docs(python): document raised errors and input release for the Arrow readers
+
+* Address review feedback on the Arrow manifest readers
+
+- Drop the unused manifest_length, partition_spec_id, and
+  min_sequence_number arguments from read_manifest_entries_as_arrow.
+- Share decoding, projection, and stop-after-error between the two
+  readers through a private ProjectingReader.
+- Restore the original schema wording in the reader docs.
+- Check for multiple batches instead of the batch size constant in the
+  Python test.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Remove the empty partition workaround now that arrow-avro decodes empty records
+
+arrow-avro 60 decodes records with no fields (apache/arrow-rs#10771), so the
+entry reader no longer projects out the empty partition of unpartitioned
+manifests. It now reads the header from its own reader instead of a separate
+borrowing one.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Document that the Arrow manifest readers take decrypted bytes
+
+* Rename the Arrow manifest bindings to *_as_arrow_reader
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",5ebaa020e647a66007dbacea92a98ba7da860eb2,3652,false,Copilot App; Kevin Liu,5,812,212,bindings; crates,52,6,58,base; strategic: manifest; medium file count; large churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,AWS: Merge catalog properties with properties prefixed with client.credentials-provider. <Thomas Powell>,"- feat(python): read manifests and manifest lists as pyarrow RecordBatchReaders (#3652) (Thanks Matt Butrovich, Copilot App, and Kevin Liu!)"
+apache/iceberg-rust,ea17ba2d5e45b744b7ab9726bd5f6655ad285161,ea17ba2,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-05T00:45:41Z,GitHub,noreply@github.com,2026-12-05T00:45:41Z,feat(property-macro): support required property fields (#3810),"* feat(property-macro): support required property fields
+
+* feat(property-macro): support required with parse_properties_with",6cca8cdec6881d057581bdf9cc21c3ad426c0283,3810,false,,24,737,26,crates,49,5,54,base; feature/api verb; large file count; medium churn; has PR number; LanceDB similarity 0.17,"API, Core: Add overwrite-aware table registration",- feat(property-macro): support required property fields (#3810) (Thanks blackmwk!)
+apache/iceberg-rust,a7160a0a2318028df1a8ae88abbb3b5d611fa3d8,a7160a0,Joseph Lenton,JosephLenton@users.noreply.github.com,2026-11-21T06:02:25Z,GitHub,noreply@github.com,2026-11-21T06:02:25Z,fix: table UUID partitions not working (#2916),"* chore: add a test that recreates the uuid partition error
+
+* fix: update to turn UUIDs into Strings for Partitions
+
+* chore: add a unit test for RawLiteralEnum::try_from with uuid
+
+* chore: move UUID partition test to use datafusion integration tests
+
+* feat: restrict UUID partitions to only hyphenated UUIDs
+
+* refactor: move from serde solution to avro solution
+
+* feat: add logicalType uuid to the uuid transported by avro
+
+* revert: undo adding rest_catalog to integration tests
+
+* chore: update to use Avro 0.22 changes
+
+* revert: go back to using serde_json::Value
+
+* docs: add a comment on hyphenated needing to match java
+
+* chore: add a test going through ManifestWriter::write_manifest_file
+
+* chore: improve the error message on hyphenated UUID
+
+* chore: change unreachable path to an error
+
+* chore: add Avro UUID roundtrip test
+
+* docs: clarified some of the comment behaviour better
+
+* chore: add datum roundtrip test
+
+* chore: add Datum avro uuid round trip test
+
+* refactor: change from RawLiteralEnum::Uuid to RawLiteralEnum::Fixed
+
+* chore: add avro uuid to datum test
+
+* refactor: remove Result return type from avro_uuid_schema()
+
+* refactor: rename datum tests to clarify 16 bytes
+
+* refactor: change round trip tests to use manifest reader / writer
+
+* chore: add a test to confirm uuid turns into avro fixed 16
+
+* chore: add json tests
+
+* chore: add a comment to clarify the serialisation behaviour
+
+* refactor: simplify the serde value Primitive UUID to Literal UUID branches
+
+* refactor: update manifest tests to match branch building
+
+* chore: update explanation of the use of avro's fixed serialize
+
+* refactor: merge the manifest writer tests into a single test with multiple cases
+
+* chore: update tests to new ManifestReader api",0e83f8531eac166d7e22bd6a276d3940abdb16a1,2916,false,,4,490,26,crates,44,10,54,"base; fix; strategic: catalog, manifest; medium churn; has PR number; LanceDB similarity 0.34",Kafka Connect: fix table UUID check,- fix: table UUID partitions not working (#2916) (Thanks Joseph Lenton!)
+apache/iceberg-rust,5b7a1017fc92a016e3682f965e14f6f464fbcc31,5b7a101,Yu Hsun Hung,75130467+sam-1112@users.noreply.github.com,2026-12-01T09:31:00Z,GitHub,noreply@github.com,2026-12-01T09:31:00Z,fix(arrow): preserve INT96 timestamptz values in projections (#3632),"* fix(arrow): preserve INT96 timestamptz values in projections
+
+* test(arrow): remove unreachable leaf-count mismatch case
+
+* fix(arrow): propagate INT96 coercion errors and simplify tests
+
+* test(arrow): cover nested INT96 timestamps with name mapping
+
+* test(arrow): cover nested INT96 timestamps with name mapping
+
+* fix(arrow): preserve timestamp projections and traverse list views
+
+* fix(arrow): accept list views outside INT96 coercion
+
+Schema conversion reads ListView and LargeListView as Iceberg lists, and metadata stripping keeps the view type. The unselected list-view read also covers files resolved by name mapping, and the nanosecond projection arms note that they exist for migrated files rather than as a spec type promotion.
+
+---------
+
+Co-authored-by: Hung <hung@Hungs-Mac-mini.local>",3cef7b693e53a3f8c31c9ee1172de298546a8969,3632,false,Hung,4,1071,202,crates,43,8,51,base; fix; large churn; co-authored; correctness signal; has PR number; LanceDB similarity 0.28,Spark: Fix javadoc mentioning Spark 3.3 in Spark 3.4 benchmark classes,- fix(arrow): preserve INT96 timestamptz values in projections (#3632) (Thanks Yu Hsun Hung and Hung!)
+apache/iceberg-rust,c7e676cfff5192c43c812fb451dcc17049a37365,c7e676c,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-08T01:32:19Z,GitHub,noreply@github.com,2026-12-08T01:32:19Z,refactor(hms): derive catalog configuration from properties (#3104),"* refactor(hms): derive catalog configuration from properties
+
+Use the shared property derive for HMS settings while retaining address and warehouse validation and transport fallback behavior.
+
+Tracks [apache/iceberg-rust#3098](https://github.com/apache/iceberg-rust/issues/3098).
+
+Generated-by: Codex
+
+* refactor(hms): derive Default on builder and expand properties tests
+
+* refactor(hms): validate required address and warehouse in properties",23093d726a07cfb0359fa213354412a3b3321375,3104,false,,4,300,95,Cargo.lock; crates,41,5,46,base; strategic: catalog; medium churn; multi-area change; has PR number; LanceDB similarity 0.16,API: Implement properties method in EncryptingFileIO,- refactor(hms): derive catalog configuration from properties (#3104) (Thanks blackmwk!)
+apache/iceberg-rust,59731e8e8559d4a17e850d983dde629400ed90e6,59731e8,Xander,zander181@googlemail.com,2026-11-26T08:38:14Z,GitHub,noreply@github.com,2026-11-26T08:38:14Z,fix(transaction): keep only the first requirement on each value (#3701),"* fix(transaction): keep only the first requirement on each value
+
+Each action derives its requirements from the transaction-local table, so
+a second action asserts state that an earlier action in the same
+transaction wrote. Catalogs check requirements against the transaction
+base, so two fast appends in one transaction failed with
+""Requirement failed: Branch or tag `main` not found"". The first
+requirement on each value is the one derived from the base; later ones on
+the same value are now dropped. Refs are matched by name.
+
+Prior art: #3075, which took the same approach alongside other changes.
+
+* docs(transaction): shorten merge_requirements comment
+
+* test(transaction): commit an added column and a sort order on it in one transaction",ac3bae41ffb56b8652a23fee9b41d532dd5f250b,3701,false,,1,146,5,crates,40,6,46,base; fix; strategic: catalog; has PR number; LanceDB similarity 0.18,"Core, Parquet: Allow for Writing Parquet/Avro Manifests in V4",- fix(transaction): keep only the first requirement on each value (#3701) (Thanks Xander!)
+apache/iceberg-rust,0e83f8531eac166d7e22bd6a276d3940abdb16a1,0e83f85,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-11-21T00:17:46Z,GitHub,noreply@github.com,2026-11-21T00:17:46Z,fix(arrow): evaluate filters on columns missing from a data file against their identity partition value or initial-default (#3302),"* fix(arrow): evaluate filters on columns missing from a data file against their identity partition value or initial-default
+
+* dedupe some test code.
+
+* address PR feedback. negate NOT in residual, test equality deletes on missing columns
+
+* address PR feedback",986153cb568d5296cf541fba77348ac927189112,3302,false,,6,891,61,crates,28,7,35,base; fix; medium file count; medium churn; has PR number; LanceDB similarity 0.24,Spark 4.1: Set data file sort_order_id in manifest for writes from Spark,- fix(arrow): evaluate filters on columns missing from a data file against their identity partition value or initial-default (#3302) (Thanks Matt Butrovich!)
+apache/iceberg-rust,90e454aa51863afd0ad70dd92cf0a2aed1995e07,90e454a,Oleks V,comphead@users.noreply.github.com,2026-11-23T20:22:47Z,GitHub,noreply@github.com,2026-11-23T20:22:47Z,fix(reader): keep matching rows when filtering a promoted column (#3540),"* fix(reader): keep matching rows when filtering a promoted column
+
+Predicates are bound to the table schema, but the row filter evaluated
+them on batches in the file's physical types. For a file written before
+an int -> long, float -> double, or decimal precision promotion,
+try_cast_literal cast the literal down to the file type, so an
+out-of-range literal became null and dropped every row, and a double
+literal was rounded to f32.
+
+Convert the filter columns to the table schema with a
+RecordBatchTransformer, as the reader does for its output, and make
+try_cast_literal fail instead of returning null. Page-index pruning is
+left to #3507 and #3521.
+
+Part of #3122.
+
+* test(reader): cover files without field ids and date promotion; name the strict cast
+
+Reuse read_once in assert_promoted_reads, read each file with and without a
+field id, and add a date -> timestamp case. Explain why try_cast_literal
+sets safe: false.
+
+* perf(reader): build the row filter transformer from the filter fields only
+
+The transformer converts its whole schema to Arrow on each file's first
+batch. Give it a schema of the top-level filter fields so that setup no
+longer grows with the table's width.
+
+* fix(reader): build the row filter schema from each leaf's top-level field
+
+A filter leaf nested in a struct has no top-level field of its own, so
+the filter schema missed it and the transformer failed with `field not
+found` once nested predicates reach the row filter (#2906). Take each
+leaf's top-level field, prune it to the filter leaves, and pass the
+top-level ids in leaf order.
+
+* fix(reader): reject a filter leaf that is not in the scan schema
+
+filter_schema skipped a leaf without an accessor in the scan schema, so
+the converted filter batch had fewer columns than the predicate's column
+positions, and the predicate panicked with an index out of bounds. Only
+a task whose predicate was bound to another schema gets there. Fail with
+DataInvalid instead, as validate_equality_ids does for equality deletes
+and the row group evaluator does with default options.
+
+* fix(spec): return an empty struct from prune_columns for an empty selection
+
+PruneColumn::schema unwrapped the visited struct, so selecting nothing
+panicked before prune_columns reached its fallback to an empty struct.
+Return the value as is, so the fallback applies.
+
+* refactor(reader): simplify the row filter schema and its tests
+
+- filter_schema returns only the schema. The transformer's root ids are
+  its top-level fields, and the empty-selection guard is gone now that
+  prune_columns handles it.
+- Use invalid_data! for the unknown-leaf error, and drop the unused
+  schema id.
+- try_cast_literal's doc no longer cites Binary and LargeBinary, which
+  now map to one Arrow type.
+- test_predicate_converter_rejects_lossy_literal_cast reuses
+  apply_predicate_to_batch, which now takes the file's message type and
+  returns the predicate's result.
+- test_predicate_on_promoted_column keeps one case per promotion. The
+  dropped cases passed or failed together with the kept ones under every
+  mutation of the row filter.",95c4273714a90c2095d66392ccad25c832344262,3540,false,,4,221,39,crates,24,10,34,base; fix; medium churn; has PR number; LanceDB similarity 0.33,Kafka Connect: fix table UUID check,- fix(reader): keep matching rows when filtering a promoted column (#3540) (Thanks Oleks V!)
+apache/iceberg-rust,f38775a89621479e81da598604b663129f1a1c9d,f38775a,Oleks V,comphead@users.noreply.github.com,2026-12-01T13:28:18Z,GitHub,noreply@github.com,2026-12-01T13:28:18Z,fix(reader): read list views as lists (#3467),"* fix(reader): read list views as lists
+
+parquet-rs reads a Parquet LIST as ListView or LargeListView when the
+file's embedded Arrow schema says so. arrow-schema 60.1.0 made
+Fields::filter_leaves descend into list views
+(https://github.com/apache/arrow-rs/commit/a8306d68e57527a6b929a15cf046bd8550e995ea),
+but Iceberg still cannot read them. arrow_schema_to_schema has no list
+view arm, and RecordBatchTransformer cannot promote a list view to List.
+
+Add ListView and LargeListView arms to the FixedSizeList hint rewrite
+from https://github.com/apache/iceberg-rust/pull/3629, and rename it to
+coerce_list_layouts. PresenceWalk no longer sees a list view, so its
+list view arm folds into the List arm.
+
+Closes https://github.com/apache/iceberg-rust/issues/3393
+
+* test(reader): read list views through a name mapping and fallback IDs
+
+- test_read_list_view_columns also writes the file without field IDs, as
+  a LargeListView, and reads it through a name mapping and through
+  fallback IDs.
+- test_coerce_list_layouts gives every field an ID and nests a list view
+  under a large list view.
+- The presence walk case also counts leaves through a LargeListView.
+- apply_name_mapping_to_field asserts in debug builds that no list view
+  reaches it, and the argument doc states the precondition.
+
+* Update crates/iceberg/src/arrow/reader/projection.rs
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>
+
+* docs(reader): give only the transformer reason for the list layout rewrite
+
+arrow_schema_to_schema converts list views once
+https://github.com/apache/iceberg-rust/pull/3632 lands, so name only the
+reason that holds either way: RecordBatchTransformer converts neither a
+fixed-size list nor a list view.
+
+---------
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>",5b7a1017fc92a016e3682f965e14f6f464fbcc31,3467,false,Matt Butrovich,3,261,205,crates,27,6,33,base; fix; medium churn; co-authored; has PR number; LanceDB similarity 0.21,Add TCK tests for Schema Evolution in BaseFormatModelTests,- fix(reader): read list views as lists (#3467) (Thanks Oleks V and Matt Butrovich!)
+apache/iceberg-rust,5ebaa020e647a66007dbacea92a98ba7da860eb2,5ebaa02,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-11-18T17:54:37Z,GitHub,noreply@github.com,2026-11-18T17:54:37Z,fix(arrow): load equality deletes on fields nested in structs (#3453),"* fix(arrow): load equality deletes on fields nested in structs
+
+Equality ids may name a field nested in a struct, which the spec allows and
+EqualityDeleteWriter writes. Loading such a delete file failed because schema
+evolution only maps top-level field ids, so the delete file is now read by the
+top-level fields that hold the equality ids. The delete predicate also used the
+leaf name (`f`), which binds to a top-level column of the same name or fails; it
+now uses the full name (`s.f`).
+
+* fix(arrow): read equality deletes through the schema pruned to their fields
+
+Equality ids missing from the scan schema now fail instead of being
+dropped. The delete file is read as the scan schema pruned to the
+equality fields, like Java's DeleteFilter, and a nested field that
+EqualityDeleteWriter wrote as a top-level column is put back under its
+parent struct first, so both layouts load.
+
+* fix(arrow): check equality ids before claiming the delete file load
+
+* fix(arrow): read a field under a null struct in an equality delete as null
+
+* test(arrow): cover nested equality deletes under a shared, a two-level and a required parent
+
+The parent struct put back over a flat nested column now takes its nullability from the schema.",14e0919489a63d92449ffedaceff924899af99c4,3453,false,,2,943,21,crates,24,8,32,base; fix; medium churn; has PR number; LanceDB similarity 0.28,Core: Add properties to InMemoryFileIO,- fix(arrow): load equality deletes on fields nested in structs (#3453) (Thanks JeonDaehong!)
+apache/iceberg-rust,3cef7b693e53a3f8c31c9ee1172de298546a8969,3cef7b6,Xander,zander181@googlemail.com,2026-11-28T20:29:03Z,GitHub,noreply@github.com,2026-11-28T20:29:03Z,deps: upgrade aes-gcm to 0.11 (#3781),"aes 0.8 and polyval 0.6 only use the ARMv8 AES and PMULL instructions
+when built with --cfg aes_armv8 and --cfg polyval_armv8, which a library
+cannot set for its users, so encryption fell back to software on
+aarch64. aes-gcm 0.11 pulls in aes 0.9 and polyval 0.7, which detect the
+instructions at runtime.",fe8a8886c699106d1c2603c095ee3cef02d56e53,3781,false,,4,53,67,Cargo.lock; Cargo.toml; crates,22,3,25,base; strategic: encryption; multi-area change; downrank routine build/deps; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- deps: upgrade aes-gcm to 0.11 (#3781) (Thanks Xander!)
+apache/iceberg-rust,95c4273714a90c2095d66392ccad25c832344262,95c4273,kurtoskalac,vuhoangminh97@proton.me,2026-11-23T10:10:36Z,GitHub,noreply@github.com,2026-11-23T10:10:36Z,docs: update the install guide for 0.11.0 (#3755),Co-authored-by: kurtoskalac <359376012+kurtoskalac@users.noreply.github.com>,7eeb3afec3147300372746ba67cb83268524bea9,3755,false,kurtoskalac,1,3,3,website,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- docs: update the install guide for 0.11.0 (#3755) (Thanks kurtoskalac!)
+apache/iceberg-rust,986153cb568d5296cf541fba77348ac927189112,986153c,Xuanwo,github@xuanwo.io,2026-11-20T10:13:12Z,GitHub,noreply@github.com,2026-11-20T10:13:12Z,chore(deps): bump opendal from 0.58 to 0.59 (#3728),,219078c9d8d82cdc431af77a430e07c8fe56bd65,3728,false,,2,310,343,Cargo.lock; Cargo.toml,-39,3,-36,base; medium churn; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore(deps): bump opendal from 0.58 to 0.59 (#3728) (Thanks Xuanwo!)
+apache/iceberg-rust,23093d726a07cfb0359fa213354412a3b3321375,23093d7,Xander,zander181@googlemail.com,2026-12-07T21:31:26Z,GitHub,noreply@github.com,2026-12-07T21:31:26Z,deps: bump serde_json to 1.0.157 (#3852),"* deps: bump serde_json to 1.0.157
+
+Fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650, which fail the security
+audit.
+
+* deps: raise the serde_json minimum to 1.0.157
+
+So iceberg can't build against serde_json versions affected by
+RUSTSEC-2026-0649 and RUSTSEC-2026-0650.",676f62db8d220d128d173912f8ef1dcd5bd3664f,3852,false,,2,3,3,Cargo.lock; Cargo.toml,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.35; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- deps: bump serde_json to 1.0.157 (#3852) (Thanks Xander!)
+apache/iceberg-rust,b1e03ff55d275a87833460a31e34fb134b535a63,b1e03ff,Xander,zander181@googlemail.com,2026-12-03T04:54:57Z,GitHub,noreply@github.com,2026-12-03T04:54:57Z,deps: bump arrow and parquet to 60.2.0 (#3783),"Picks up the fix for RUSTSEC-2026-0595. parquet 60.2.0 writes one byte
+less footer per file, and deprecates PageIndexBuilder::put_offset_index.",f010f387809f6828a2205008da53f36c1a19a442,3783,false,,4,37,37,Cargo.lock; Cargo.toml; crates,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.32; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- deps: bump arrow and parquet to 60.2.0 (#3783) (Thanks Xander!)
+apache/iceberg-rust,7eeb3afec3147300372746ba67cb83268524bea9,7eeb3af,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-11-23T09:19:37Z,GitHub,noreply@github.com,2026-11-23T09:19:37Z,chore(deps): bump url to 2.5.9 for RUSTSEC-2026-0592 (#3758),,a7160a0a2318028df1a8ae88abbb3b5d611fa3d8,3758,false,,2,5,5,Cargo.lock; Cargo.toml,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,[SPEC] Add relative paths to v4 spec,- chore(deps): bump url to 2.5.9 for RUSTSEC-2026-0592 (#3758) (Thanks blackmwk!)
+apache/iceberg-rust,f010f387809f6828a2205008da53f36c1a19a442,f010f38,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T04:00:48Z,GitHub,noreply@github.com,2026-12-03T04:00:48Z,chore(deps-dev): Bump pytest from 9.1.1 to 9.2.0 in /bindings/python (#3798),"Bumps [pytest](https://github.com/pytest-dev/pytest) from 9.1.1 to 9.2.0.
+- [Release notes](https://github.com/pytest-dev/pytest/releases)
+- [Changelog](https://github.com/pytest-dev/pytest/blob/main/CHANGELOG.rst)
+- [Commits](https://github.com/pytest-dev/pytest/compare/9.1.1...9.2.0)
+
+---
+updated-dependencies:
+- dependency-name: pytest
+  dependency-version: 9.2.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",30b5693461220ddd133619d1261b51823210ae2f,3798,false,dependabot[bot],1,3,3,bindings,-55,3,-52,base; co-authored; downrank bot; downrank dependency bump; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- chore(deps-dev): Bump pytest from 9.1.1 to 9.2.0 in /bindings/python (#3798) (Thanks dependabot[bot]!)
+apache/iceberg-rust,a2d79856ccbcfe9d1ff4cb8401ccd05dee55a9a1,a2d7985,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:29:12Z,GitHub,noreply@github.com,2026-12-03T02:29:12Z,chore(deps-dev): Bump maturin from 1.15.0 to 1.16.0 in /bindings/python (#3799),"Bumps [maturin](https://github.com/pyo3/maturin) from 1.15.0 to 1.16.0.
+- [Release notes](https://github.com/pyo3/maturin/releases)
+- [Changelog](https://github.com/PyO3/maturin/blob/main/Changelog.md)
+- [Commits](https://github.com/pyo3/maturin/compare/v1.15.0...v1.16.0)
+
+---
+updated-dependencies:
+- dependency-name: maturin
+  dependency-version: 1.16.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a5db7a52dbf4d505855f6a5dd82c486410c8b69b,3799,false,dependabot[bot],1,16,16,bindings,-55,3,-52,base; co-authored; downrank bot; downrank dependency bump; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Fix incorrect partition bounds calculation in manifest on deletion,- chore(deps-dev): Bump maturin from 1.15.0 to 1.16.0 in /bindings/python (#3799) (Thanks dependabot[bot]!)
+apache/iceberg-rust,676f62db8d220d128d173912f8ef1dcd5bd3664f,676f62d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-07T11:21:38Z,GitHub,noreply@github.com,2026-12-07T11:21:38Z,chore(deps): Bump zstd from 0.13.3 to 0.14.3 (#3792),"Bumps [zstd](https://github.com/gyscos/zstd-rs) from 0.13.3 to 0.14.3.
+- [Release notes](https://github.com/gyscos/zstd-rs/releases)
+- [Commits](https://github.com/gyscos/zstd-rs/compare/v0.13.3...v0.14.3)
+
+---
+updated-dependencies:
+- dependency-name: zstd
+  dependency-version: 0.14.3
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",018f46becbedb6d00d2bc78eb75cec8bcdf7926a,3792,false,dependabot[bot],1,7,7,Cargo.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore(deps): Bump zstd from 0.13.3 to 0.14.3 (#3792) (Thanks dependabot[bot]!)
+apache/iceberg-rust,30b5693461220ddd133619d1261b51823210ae2f,30b5693,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:33:07Z,GitHub,noreply@github.com,2026-12-03T02:33:07Z,chore(deps): Bump zizmorcore/zizmor-action from 0.6.4 to 0.9.2 (#3797),"Bumps [zizmorcore/zizmor-action](https://github.com/zizmorcore/zizmor-action) from 0.6.4 to 0.9.2.
+- [Release notes](https://github.com/zizmorcore/zizmor-action/releases)
+- [Commits](https://github.com/zizmorcore/zizmor-action/compare/cc914d7f3750a2d13d75c7f184a1060aa0e9d482...1b4550e929643b8b26a62303c6bd64814271a4f1)
+
+---
+updated-dependencies:
+- dependency-name: zizmorcore/zizmor-action
+  dependency-version: 0.9.2
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",246ed82143a9d237d7241e769a57b7ab931b98c1,3797,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- chore(deps): Bump zizmorcore/zizmor-action from 0.6.4 to 0.9.2 (#3797) (Thanks dependabot[bot]!)
+apache/iceberg-rust,246ed82143a9d237d7241e769a57b7ab931b98c1,246ed82,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:32:48Z,GitHub,noreply@github.com,2026-12-03T02:32:48Z,chore(deps): Bump serde_with from 3.24.0 to 3.25.0 (#3795),"Bumps [serde_with](https://github.com/jonasbb/serde_with) from 3.24.0 to 3.25.0.
+- [Release notes](https://github.com/jonasbb/serde_with/releases)
+- [Commits](https://github.com/jonasbb/serde_with/compare/v3.24.0...v3.25.0)
+
+---
+updated-dependencies:
+- dependency-name: serde_with
+  dependency-version: 3.25.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",806e6d808eb225c0c2996cb71cc9e24273405f25,3795,false,dependabot[bot],1,63,10,Cargo.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add CatalogObjectIdentifier schema,- chore(deps): Bump serde_with from 3.24.0 to 3.25.0 (#3795) (Thanks dependabot[bot]!)
+apache/iceberg-rust,806e6d808eb225c0c2996cb71cc9e24273405f25,806e6d8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:31:53Z,GitHub,noreply@github.com,2026-12-03T02:31:53Z,chore(deps): Bump actions/upload-artifact from 7.0.1 to 7.0.2 (#3793),"Bumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 7.0.1 to 7.0.2.
+- [Release notes](https://github.com/actions/upload-artifact/releases)
+- [Commits](https://github.com/actions/upload-artifact/compare/043fb46d1a93c77aae656e7c1c64a875d1fc6a0a...cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+
+---
+updated-dependencies:
+- dependency-name: actions/upload-artifact
+  dependency-version: 7.0.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8e2dbb7ec9a701346efb855a140b2e807468ea1e,3793,false,dependabot[bot],2,4,4,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- chore(deps): Bump actions/upload-artifact from 7.0.1 to 7.0.2 (#3793) (Thanks dependabot[bot]!)
+apache/iceberg-rust,8e2dbb7ec9a701346efb855a140b2e807468ea1e,8e2dbb7,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:30:21Z,GitHub,noreply@github.com,2026-12-03T02:30:21Z,chore(deps): Bump actions/setup-python from 7.0.0 to 7.1.0 (#3790),"Bumps [actions/setup-python](https://github.com/actions/setup-python) from 7.0.0 to 7.1.0.
+- [Release notes](https://github.com/actions/setup-python/releases)
+- [Commits](https://github.com/actions/setup-python/compare/5fda3b95a4ea91299a34e894583c3862153e4b97...6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-python
+  dependency-version: 7.1.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",914bc714dca75c754ae44f4478aa3b82cb926a26,3790,false,dependabot[bot],4,4,4,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- chore(deps): Bump actions/setup-python from 7.0.0 to 7.1.0 (#3790) (Thanks dependabot[bot]!)
+apache/iceberg-rust,914bc714dca75c754ae44f4478aa3b82cb926a26,914bc71,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:29:59Z,GitHub,noreply@github.com,2026-12-03T02:29:59Z,chore(deps): Bump the codeql-action group with 2 updates (#3789),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.1 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+Updates `github/codeql-action/analyze` from 4.39.1 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",f310fb3c95848a9fdc12816883f28f367bb7ef9f,3789,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- chore(deps): Bump the codeql-action group with 2 updates (#3789) (Thanks dependabot[bot]!)
+apache/iceberg-rust,f310fb3c95848a9fdc12816883f28f367bb7ef9f,f310fb3,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:29:37Z,GitHub,noreply@github.com,2026-12-03T02:29:37Z,chore(deps): Bump aws-sigv4 from 1.4.5 to 1.6.0 (#3788),"Bumps [aws-sigv4](https://github.com/smithy-lang/smithy-rs) from 1.4.5 to 1.6.0.
+- [Release notes](https://github.com/smithy-lang/smithy-rs/releases)
+- [Changelog](https://github.com/smithy-lang/smithy-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/smithy-lang/smithy-rs/commits)
+
+---
+updated-dependencies:
+- dependency-name: aws-sigv4
+  dependency-version: 1.6.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a2d79856ccbcfe9d1ff4cb8401ccd05dee55a9a1,3788,false,dependabot[bot],1,21,23,Cargo.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Spec: Add v4 content stats representation,- chore(deps): Bump aws-sigv4 from 1.4.5 to 1.6.0 (#3788) (Thanks dependabot[bot]!)
+apache/iceberg-rust,a5db7a52dbf4d505855f6a5dd82c486410c8b69b,a5db7a5,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T02:00:59Z,GitHub,noreply@github.com,2026-12-03T02:00:59Z,chore(deps): Bump the arrow-parquet group across 1 directory with 9 updates (#3787),"Bumps the arrow-parquet group with 9 updates in the / directory:
+
+| Package | From | To |
+| --- | --- | --- |
+| [arrow-arith](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-array](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-avro](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-buffer](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-cast](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-ord](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-schema](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-select](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+| [arrow-string](https://github.com/apache/arrow-rs) | `60.1.0` | `60.2.0` |
+
+
+
+Updates `arrow-arith` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-array` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-avro` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-buffer` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-cast` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-ord` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-schema` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-select` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+Updates `arrow-string` from 60.1.0 to 60.2.0
+- [Release notes](https://github.com/apache/arrow-rs/releases)
+- [Changelog](https://github.com/apache/arrow-rs/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/apache/arrow-rs/compare/60.1.0...60.2.0)
+
+---
+updated-dependencies:
+- dependency-name: arrow-arith
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-array
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-avro
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-buffer
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-cast
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-ord
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-schema
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-select
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+- dependency-name: arrow-string
+  dependency-version: 60.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: arrow-parquet
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5dc1fc6a97cb1a2a45ba9058d36e3d8936cb8f48,3787,false,dependabot[bot],1,22,22,Cargo.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Flink: Backport Add the possibility to use Coordinator Lock when using Flink SQL to 2.0 and 1.20,- chore(deps): Bump the arrow-parquet group across 1 directory with 9 updates (#3787) (Thanks dependabot[bot]!)
+apache/iceberg-rust,5dc1fc6a97cb1a2a45ba9058d36e3d8936cb8f48,5dc1fc6,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-03T01:59:57Z,GitHub,noreply@github.com,2026-12-03T01:59:57Z,chore(deps): Bump roaring from 0.11.4 to 0.11.5 (#3796),"Bumps [roaring](https://github.com/RoaringBitmap/roaring-rs) from 0.11.4 to 0.11.5.
+- [Release notes](https://github.com/RoaringBitmap/roaring-rs/releases)
+- [Commits](https://github.com/RoaringBitmap/roaring-rs/compare/v0.11.4...v0.11.5)
+
+---
+updated-dependencies:
+- dependency-name: roaring
+  dependency-version: 0.11.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",1d4c20a03f03d9480dce13440b1511cf93dbfbc5,3796,false,dependabot[bot],1,4,4,Cargo.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore(deps): Bump roaring from 0.11.4 to 0.11.5 (#3796) (Thanks dependabot[bot]!)

@@ -1,0 +1,1794 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-python,b7d89e23b03fa104603b923aae86c382609121ef,b7d89e2,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-07T23:15:07Z,GitHub,noreply@github.com,2026-12-07T23:15:07Z,Core: Retry commits on catalogs that only expose the current snapshot (#4333),"* Retry appends when the catalog hides the starting snapshot
+
+* Validate the commit window from the starting snapshot id
+
+Match Java's MergingSnapshotProducer.validationHistory: walk back from the
+branch head to the starting snapshot id and only require the snapshots after
+it. CommitWindow now keeps just the id, so deletes and overwrites can retry on
+catalogs that no longer expose the starting snapshot, as long as the history
+still connects to it. A broken chain raises ValidationException with Java's
+message instead of failing up front.
+
+The sequence number lookup falls back to INITIAL_SEQUENCE_NUMBER when the
+starting snapshot is missing, and the validate helpers use Java's
+parent/startingSnapshotId naming.
+
+* Core: Shrink the retry diff and cover a hidden-base conflict
+
+Keep the existing validate parameter names and Args order, and only pass the starting snapshot as an id. Reorder CommitWindow fields and require base_id so a missing argument fails.
+
+Add a retry test where the starting snapshot is hidden and a concurrent delete of the same rows must still raise.",c3d653905147dd14d2c0c4796f83dc3a1d9efc94,4333,false,,4,251,96,pyiceberg; tests,89,7,96,base; feature/api verb; fix; important area: core; strategic: catalog; medium churn; multi-area change; has PR number; LanceDB similarity 0.24,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- Core: Retry commits on catalogs that only expose the current snapshot (#4333) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,e1fc90e122f13cd6a4e89fecc541e16e04b541e1,e1fc90e,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T13:02:58Z,GitHub,noreply@github.com,2026-11-18T13:02:58Z,Add update_partition_statistics() to Table and Transaction (#4397),"* Add update_partition_statistics() to Table and Transaction
+
+Add an UpdatePartitionStatistics builder with set_partition_statistics() and
+remove_partition_statistics(), so callers no longer build update objects by
+hand. Sets apply before removals and absent removals are no-ops, as in Java.
+The RemovePartitionStatisticsUpdate handler therefore no longer raises.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Take partition statistics fields instead of the file object
+
+Review feedback: set_partition_statistics takes snapshot_id, statistics_path
+and file_size_in_bytes and builds the PartitionStatisticsFile, so the model
+can evolve separately from the API. Add docstrings to both public methods.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",710d15e8f437f59dc1684dfb9cb49168e505697b,4397,false,Isaac,6,296,11,mkdocs; pyiceberg; tests,73,7,80,base; feature/api verb; strategic: partition statistics; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Docs: Add informational properties section for table comment,- Add update_partition_statistics() to Table and Transaction (#4397) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,e69c6e7153a2c4a39ed669683e116766d7ea6cf4,e69c6e7,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-25T19:16:59Z,GitHub,noreply@github.com,2026-11-25T19:16:59Z,Core: Cache manifest and manifest-list bytes per FileIO (#4335),Cache manifest and manifest-list bytes per FileIO,c5a39b5d0cfb2145726bd39fe7d9e4198b4bc60f,4335,false,,4,341,3,pyiceberg; tests,74,5,79,base; important area: core; strategic: manifest; community signal: fileio; medium churn; multi-area change; has PR number; LanceDB similarity 0.18,Flink: Support UUID type in Avro and Parquet readers and writers,- Core: Cache manifest and manifest-list bytes per FileIO (#4335) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,46749af65be8cb091310316b8a23025b3a0f512d,46749af,Ankit Kumar,57802410+Ankitkj1999@users.noreply.github.com,2026-11-25T22:17:52Z,GitHub,noreply@github.com,2026-11-25T22:17:52Z,fix(inspect): map partition record by field id to support renamed partition fields (#4363),"* fix(inspect): map partition record by field id to support renamed partition fields
+
+When a partition field is renamed (via update_spec().rename_field() or via v1 auto-renaming voided fields on re-add), specs_struct() adopts the latest field names per field_id. Previously, inspect.py constructed partition dicts using the historical spec's field names directly, causing PyArrow conversion to silently drop pre-rename partition values as None (or misattribute them to newly added fields sharing the old name).
+
+This updates InspectTable.entries(), partitions(), and _get_files_from_manifest() to map partition field values by field_id using specs_struct() names, and keys partitions_map by (spec_id, partition_record_dict) to track partition stats per specification layout.
+
+* style(inspect): use direct lookup for partition field ID mapping",bdebaf35ae5215b6679c418b926ca174bda8953b,4363,false,,2,70,7,pyiceberg; tests,70,7,77,base; feature/api verb; fix; strategic: manifest; multi-area change; has PR number; LanceDB similarity 0.25,Core: Add partition to TrackedFile,- fix(inspect): map partition record by field id to support renamed partition fields (#4363) (Thanks Ankit Kumar!)
+apache/iceberg-python,046e5843cffe86b076ecac3ccd69d452cf58b504,046e584,Xander,zander181@googlemail.com,2026-11-19T20:28:03Z,GitHub,noreply@github.com,2026-11-19T20:28:03Z,feat(encryption): [14/N] Add EncryptedOutputFile (#4380),"* Add EncryptedOutputFile
+
+Writes a file, such as a manifest, as an AGS1 stream and records its key
+metadata with the written file length.
+
+* Close EncryptedOutputFile stream even if the write fails
+
+Otherwise garbage collection calls close again and retries the write.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Add @override to EncryptedOutputFile methods
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",87d414398fd7b1b91b488ab4a3d5c2951aab295c,4380,false,Copilot App; Kevin Liu,2,102,4,pyiceberg; tests,65,10,75,"base; feature/api verb; strategic: encryption, manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.32",Add Flink Quickstart docker image,"- feat(encryption): [14/N] Add EncryptedOutputFile (#4380) (Thanks Xander, Copilot App, and Kevin Liu!)"
+apache/iceberg-python,251bfa9ed5205024d10537ba91f1358759af5792,251bfa9,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T13:43:42Z,GitHub,noreply@github.com,2026-12-03T13:43:42Z,Use cachetools to make the manifest content cache thread-safe (#4527),"* Guard the manifest content cache with a lock
+
+Scan planning reads manifests on a thread pool through the FileIO's ContentCache,
+an OrderedDict without a lock, so planning could raise ""OrderedDict mutated during
+iteration"" or a KeyError. Guard get, put and clear with one lock per cache, keep
+storage reads outside it, and pickle a snapshot of the entries taken under it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Use cachetools for the manifest content cache
+
+ContentCache had no lock, so concurrent scan planning could fail. As
+suggested in review, read through a cachetools TTLCache with
+cached(lock=...) instead, keep the cached reader as a transient FileIO
+attribute, and drop ContentCache.
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",e430f8998940aa4a0526d8a182f7bf7bc10defd7,4527,false,Isaac; Fokko Driesprong,6,119,185,pyiceberg; tests,66,7,73,"base; strategic: manifest, storage; community signal: fileio; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.23",Core: Convert metrics to Content Stats,"- Use cachetools to make the manifest content cache thread-safe (#4527) (Thanks Rahul Shivu Mahadev, Isaac, and Fokko Driesprong!)"
+apache/iceberg-python,c73bee86489b4d1c8d634b441c13efdede21cd3e,c73bee8,dor-bernstein,160585775+dor-bernstein@users.noreply.github.com,2026-11-29T16:40:58Z,GitHub,noreply@github.com,2026-11-29T16:40:58Z,Add s3.allow-delayed-open property for PyArrowFileIO (#4518),"pyarrow's S3 output stream starts a multipart upload when a file is
+opened unless S3FileSystem(allow_delayed_open=True) is set, so every
+object PyArrowFileIO writes (manifests, manifest lists, metadata.json)
+costs CreateMultipartUpload + UploadPart + CompleteMultipartUpload.
+With the flag on, objects under the 10 MiB part size go out as a single
+PutObject. pyarrow exposes the option from 21.0.0, so the property is
+guarded the same way as s3.ssl.ca-cert.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",366ecaa6443bacb9c0a84b1329d7c86388121040,4518,false,Claude Opus 5.5,4,69,1,mkdocs; pyiceberg; tests,65,6,71,base; feature/api verb; strategic: manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,Core: populate manifest created/replaced/kept count when commit a snapshot,- Add s3.allow-delayed-open property for PyArrowFileIO (#4518) (Thanks dor-bernstein and Claude Opus 5.5!)
+apache/iceberg-python,2d61a814d17ec7a12e8115ef6d76fa2371237b77,2d61a81,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-11-30T14:08:05Z,GitHub,noreply@github.com,2026-11-30T14:08:05Z,Core: Fall back to zstandard when stdlib compression.zstd is missing (#4498),"* Core: Fall back to zstandard when stdlib compression.zstd is missing
+
+PEP 784 makes compression.zstd optional, so on Python 3.14+ builds
+without libzstd the Avro codec import failed at module load and broke
+reading any manifest, and Puffin imports failed the same way when the
+zstandard package was missing. Move the backend selection into a shared
+pyiceberg.utils.zstd module that tries the stdlib module first, then the
+zstandard package, and only raises ImportError on use when neither is
+available.
+
+Refs #4495
+
+* Tests: Import ZStandardCodec from its defining module in puffin tests
+
+mypy with no_implicit_reexport rejects importing ZStandardCodec through
+the pyiceberg.avro.codecs package, which does not explicitly re-export
+it. Import it from pyiceberg.avro.codecs.zstandard_codec instead.
+
+* Tests: Accept stdlib zstd wording for truncated frames in puffin tests
+
+On Python 3.14 the stdlib compression.zstd backend reports a truncated
+frame as 'Compressed data ended before the end-of-stream marker was
+reached', which the existing match terms do not cover, so the truncated
+frame and concatenated frames tests failed on 3.14 only. Widen both
+matches with end-of-stream.
+
+* Core: Bump zstandard floor to 0.19.0 and align the fallback with stdlib
+
+The fallback relies on ZstdDecompressionObj.eof and unused_data, so zstandard 0.19.0 is the oldest safe release on Python < 3.14. Empty input now raises the same ZstdError as the stdlib, the module exposes the active backend's ZstdError, and Puffin calls the shared module directly.
+
+* Tests: Move zstd codec tests to the avro file tests and cover the fallback
+
+The codec tests belong with the other codec tests in tests/avro/test_file.py, with exact ZstdError assertions. A new subprocess test blocks only compression.zstd while zstandard is installed and roundtrips through the fallback.
+
+* Core: Make the zstd helper private and test backend selection in-process
+
+Rename pyiceberg/utils/zstd.py to pyiceberg/utils/_zstd.py so compress, decompress and ZstdError do not become public API. Replace the subprocess backend tests with patch.dict and importlib.reload tests, and revert the unrelated beautifulsoup4 churn in uv.lock so only the zstandard specifier changes.
+
+---------
+
+Co-authored-by: TEJA P C <pcteja@users.noreply.github.com>",7f4391bda2da5b15ff53bb768c4ccb3e029b0f5a,4498,false,TEJA P C,7,183,58,pyiceberg; pyproject.toml; tests; uv.lock,63,6,69,"base; important area: core; strategic: manifest, puffin; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.21","Core, Spark: Rename read.identifier-fields.rely to identifier-fields.rely",- Core: Fall back to zstandard when stdlib compression.zstd is missing (#4498) (Thanks TEJA P C!)
+apache/iceberg-python,307337c797970425efc3fa87be2bd962ba70f088,307337c,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-30T16:59:58Z,GitHub,noreply@github.com,2026-11-30T16:59:58Z,REST: Allow disabling remote signing with s3.remote-signing-enabled (#4134),"* REST: Allow disabling remote signing with an empty s3.signer
+
+Closes #3888
+
+* Use s3.remote-signing-enabled instead of an empty s3.signer",2df97e85e538cb1682219189931b0a42a8cf3792,4134,false,,4,49,0,mkdocs; pyiceberg; tests,57,7,64,base; feature/api verb; important area: rest; multi-area change; has PR number; LanceDB similarity 0.24,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- REST: Allow disabling remote signing with s3.remote-signing-enabled (#4134) (Thanks Ankit Raj!)
+apache/iceberg-python,788bf30ed8d62d1e5e00a1fd1f8ca92fd6e33b69,788bf30,Pralay Ghosh,ghoshp83@users.noreply.github.com,2026-11-30T17:43:13Z,GitHub,noreply@github.com,2026-11-30T17:43:13Z,fix(deletion-vector): reject a bitmap count larger than the payload (#3992),"_deserialize_bitmap read an 8-byte count and used it directly as a loop
+bound, so a small blob could declare a large number of bitmaps. Reading
+past the payload surfaced as an IndexError from the native bitmap
+decoder. Validate the count against the remaining bytes, since every
+bitmap contributes at least a 4-byte key.",95226ce1d116465fd06405e168700fb8e2add850,3992,false,,2,15,0,pyiceberg; tests,57,6,63,base; fix; summary signal: deletion-vector; deletion vector signal; multi-area change; has PR number; LanceDB similarity 0.21,"API, Spark: Optimize NOT IN and != predicate evaluation for fields containing a single-value <Joy Haldar>",- fix(deletion-vector): reject a bitmap count larger than the payload (#3992) (Thanks Pralay Ghosh!)
+apache/iceberg-python,535425d2d6abc1bcf3cf3e867f6e266eb108b34b,535425d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-21T07:15:40Z,GitHub,noreply@github.com,2026-11-21T07:15:40Z,Core: Check only snapshots an attempt added when detecting a landed commit (#4447),"A transaction can register a producer that stages no snapshot, such as a
+delete that matches no files during an overwrite. The landed-attempt check
+required a snapshot for every producer, so it never detected a commit that
+landed and was reported as failed. The retry then raised a validation error
+and deleted the manifests of the snapshot that had already landed.
+
+Check the snapshots the attempt actually added instead.",f323f289581bfb3f29fd3b4b806f4748045cae5f,4447,false,,2,35,3,pyiceberg; tests,52,10,62,base; important area: core; strategic: manifest; multi-area change; has PR number; LanceDB similarity 0.32,"Core, Hive: Detect if a view already exists when registering a table",- Core: Check only snapshots an attempt added when detecting a landed commit (#4447) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,710d15e8f437f59dc1684dfb9cb49168e505697b,710d15e,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T11:00:26Z,GitHub,noreply@github.com,2026-11-18T11:00:26Z,Standardize uuid values on uuid.UUID to fix uuid partition filters (#4370),"* Plan uuid identity partitions with the literal's uuid representation
+
+Manifests are read with uuid partition values as uuid.UUID, while UUID literals
+hold the 16 bytes, so partition filters and residuals on a uuid identity
+partition never matched: EqualTo and In planned no files, and NotEqualTo and
+NotIn planned every file. Give partition values the literal representation
+before the partition and residual evaluators compare them.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Represent uuid values as uuid.UUID in literals and conversions
+
+The Avro reader returns uuid.UUID for uuid values, while UUIDLiteral and
+from_bytes(UUIDType) used the 16 bytes, so the partition and residual
+evaluators, and the projected identity partition values, compared a UUID with
+bytes. Standardize on uuid.UUID, as Java does (Literal<UUID>,
+Conversions.fromByteBuffer): UUIDLiteral wraps a UUID, the string, fixed and
+binary conversions build one, from_bytes(UUIDType) returns one, and identity
+partition values stay UUID. PyArrow gets the 16 bytes. This replaces the
+partition value conversion in the scan planner.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",2dd390bffd9f77c9bf1b035f7d086c70373a2867,4370,false,Isaac,8,176,36,pyiceberg; tests,56,6,62,base; fix; strategic: manifest; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.21,Hive: Update view query in HMS when replacing view <wuya>,- Standardize uuid values on uuid.UUID to fix uuid partition filters (#4370) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,78d5ea7dfbc7db28ca075a04aedc6a83ab5b1b2c,78d5ea7,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-30T14:29:07Z,GitHub,noreply@github.com,2026-11-30T14:29:07Z,Core: Decode dictionary arrays before applying Arrow partition transforms (#4340),"* Decode dictionary arrays before applying Arrow partition transforms
+
+* Core: Decode dictionary arrays in PyArrow transform methods
+
+Decode only in the transforms that need it instead of the shared Arrow wrapper, drop the catalog behavior test since it is not catalog specific, and parameterize the transform test to cover all transforms.",11dab8274b951c633d52818e1f5c4bf9efbce5ca,4340,false,,2,54,6,pyiceberg; tests,52,9,61,base; important area: core; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.31,"API, Core: Scan API for partition stats <gaborkaszab>",- Core: Decode dictionary arrays before applying Arrow partition transforms (#4340) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,e430f8998940aa4a0526d8a182f7bf7bc10defd7,e430f89,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-03T12:20:17Z,GitHub,noreply@github.com,2026-12-03T12:20:17Z,REST: Send x-amz-content-sha256 for SigV4 requests with a body (#4586),"The SigV4 adapter sets x-amz-content-sha256 only for requests without a
+body. Requests with a body (create namespace or table, commits, renames)
+go out without it, and REST catalogs that require the header reject them.
+Iceberg Java sends the header on every request.
+
+Set it to the hex SHA256 of the body. botocore's SigV4Auth signs this
+header's value as the payload hash when it is present, so the header and
+the signature stay consistent, as in standard SigV4.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",ec307ff6df182b661241c64f9fdd61fb2a49d8cc,4586,false,Claude Opus 5.5,2,49,2,pyiceberg; tests,55,5,60,"base; important area: rest; strategic: catalog, v4; multi-area change; co-authored; has PR number; LanceDB similarity 0.17",Docs: Add informational properties section for table comment,- REST: Send x-amz-content-sha256 for SigV4 requests with a body (#4586) (Thanks Jiajia Li and Claude Opus 5.5!)
+apache/iceberg-python,11dab8274b951c633d52818e1f5c4bf9efbce5ca,11dab82,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-30T14:26:23Z,GitHub,noreply@github.com,2026-11-30T14:26:23Z,REST: Send an empty pageToken on the first paginated request (#4511),"* REST: Send an empty pageToken on the first paginated request
+
+When rest-page-size is set, the first list request sent pageSize without pageToken, so servers returned all results in one response or failed. Send an empty pageToken to opt in to pagination, and keep blank query values when signing with SigV4.
+
+* REST: Always send an empty pageToken on list requests
+
+Match the Java client by sending pageToken= on the first request even when rest-page-size is unset, so servers paginate with their default page size instead of returning everything in one response.
+
+Parametrize the pagination test over namespaces, tables, and views, and assert the canonical query string that gets signed so a blank pageToken cannot be dropped from the signature.",2d61a814d17ec7a12e8115ef6d76fa2371237b77,4511,false,,2,108,16,pyiceberg; tests,52,5,57,base; important area: rest; strategic: v4; multi-area change; has PR number; LanceDB similarity 0.16,Website: remove duplicated entries from search,- REST: Send an empty pageToken on the first paginated request (#4511) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,9fc6a0816c5038a0b65d0af925ea51ea721748be,9fc6a08,Sohail Shaikh,122166523+sohailshk@users.noreply.github.com,2026-11-25T20:01:19Z,GitHub,noreply@github.com,2026-11-25T20:01:19Z,"REST: Read an explicit null config, storage-credentials, defaults or overrides as empty (#4353)","* REST: Read an explicit null config, storage-credentials, defaults or overrides as empty
+
+A REST server that serializes unset fields as null made loading a table or view, or constructing the catalog, fail. Java reads a null config as empty.
+
+* Use annotated types for null-tolerant REST fields",36069b76e16b09d144d0b6450776d860975f25af,4353,false,,2,47,7,pyiceberg; tests,52,5,57,"base; important area: rest; strategic: catalog, storage; multi-area change; has PR number; LanceDB similarity 0.17",Core: Do not cleanup when CREATE transactions fail with 503,"- REST: Read an explicit null config, storage-credentials, defaults or overrides as empty (#4353) (Thanks Sohail Shaikh!)"
+apache/iceberg-python,b84df8dd70d2ed6f8a527b742549cb691d4ae5f6,b84df8d,Rahul Seervi,156231451+Rahul-cs50@users.noreply.github.com,2026-11-19T21:12:31Z,GitHub,noreply@github.com,2026-11-19T21:12:31Z,Fix `inspect.entries()` when `column_sizes` is missing (#4199),"* Fix inspect.entries() for data files without column_sizes
+
+column_sizes is optional in a data file, but entries() built it with
+dict(entry.data_file.column_sizes), which raises TypeError when it is
+missing. DuckDB writes data files without it. Use the `or {}` that
+
+Closes #4186
+
+* Shorten the comment in the missing-metrics test
+
+* Set spec_id on the test DataFile
+
+The snapshot producer now reads DataFile.spec_id, so the test failed
+after rebasing onto main.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Drop the Parquet write from the missing-metrics test
+
+inspect only reads manifests, so the data file doesn't need to exist.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",046e5843cffe86b076ecac3ccd69d452cf58b504,4199,false,Copilot App; Kevin Liu,2,30,2,pyiceberg; tests,48,8,56,base; fix; strategic: manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.27,Spark: Validate Z-order rewrite does not conflict with internal ICEZVALUE column name,"- Fix `inspect.entries()` when `column_sizes` is missing (#4199) (Thanks Rahul Seervi, Copilot App, and Kevin Liu!)"
+apache/iceberg-python,e0538f711c596c2fe2853f80631f4858113d3718,e0538f7,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-02T01:56:10Z,GitHub,noreply@github.com,2026-12-02T01:56:10Z,Fix case-insensitive parent namespace match in SqlCatalog.namespace_exists (#4164),"* Fix case-insensitive parent namespace match in SqlCatalog.namespace_exists
+
+The parent-namespace check uses LIKE, which SQLite evaluates
+case-insensitively for ASCII. With only `sales.eu` present,
+`namespace_exists(""SALES"")` returned True, so `create_table(""SALES.t"")`
+succeeded in a namespace that does not exist and `create_namespace(""SALES"")`
+failed with NamespaceAlreadyExistsError. Re-check the LIKE matches with a
+case-sensitive prefix comparison so the result matches the exact-equality
+lookups used elsewhere in the catalog.
+
+* Compare the parent namespace prefix in SQL and keep LIMIT 1
+
+namespace_exists filtered the LIKE matches in Python, which needed a
+DISTINCT over the whole namespace subtree and compared names
+case-sensitively even on backends whose collation makes ""="" case-
+insensitive. Compare the prefix with substr() = '<namespace>.' in the
+query instead, next to the index-friendly LIKE, so the lookup stops at
+the first row again and follows the same rules as the exact namespace
+lookups elsewhere in the catalog.
+
+Add the reproduction from #4163: with only sales.eu, creating a table in
+SALES raises NoSuchNamespaceError and creating the SALES namespace works.
+
+* Test IcebergTables branch in case-sensitive parent namespace check
+
+Create a table in sales.eu so namespace_exists(""SALES"") exercises both
+the IcebergTables and IcebergNamespaceProperties queries.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",677296c63ce7031ec78358e091c4abc099bb4fab,4164,false,Copilot App; Kevin Liu,2,28,2,pyiceberg; tests,48,7,55,base; fix; strategic: catalog; multi-area change; co-authored; has PR number; LanceDB similarity 0.23,Flink: TableMaintenance Support Coordinator Lock,"- Fix case-insensitive parent namespace match in SqlCatalog.namespace_exists (#4164) (Thanks Dhruv Gupta, Copilot App, and Kevin Liu!)"
+apache/iceberg-python,c017b204cd61ae42d89a1f11c701ed7e2eaa3d50,c017b20,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-11-26T16:02:49Z,GitHub,noreply@github.com,2026-11-26T16:02:49Z,Reject dropping a SqlCatalog namespace that has child namespaces (#4469),"drop_namespace only checked for tables, so dropping a parent namespace
+deleted its properties and reported success while its children kept it
+listed. Java's JdbcCatalog.dropNamespace throws NamespaceNotEmptyException
+in this case.",829cbb94da728e15ddd5dca7f62cc66b0130fee4,4469,false,,2,16,0,pyiceberg; tests,49,6,55,base; strategic: catalog; multi-area change; correctness signal; has PR number; LanceDB similarity 0.20,Core: populate manifest created/replaced/kept count when commit a snapshot,- Reject dropping a SqlCatalog namespace that has child namespaces (#4469) (Thanks Gedalia Kliger!)
+apache/iceberg-python,d6a229cd1e1bdab72d254d959551fd615e19b92c,d6a229c,Abanoub Doss,abanoub.doss@gmail.com,2026-11-26T08:07:07Z,GitHub,noreply@github.com,2026-11-26T08:07:07Z,feat: support arrow pycapsule streams (#3447),"* feat: support arrow pycapsule streams
+
+Adopt the Arrow PyCapsule interface on both sides of the read/write
+boundary. append/overwrite accept any object implementing
+__arrow_c_stream__ (coerced to a streaming RecordBatchReader), and
+Table plus every scan expose __arrow_c_stream__ via BaseScan (not just
+DataScan) so any Arrow consumer can ingest them.
+
+* test: update arrow input error expectations
+
+* fix: keep BaseScan free of new abstract methods
+
+* fix: remove Table.__arrow_c_stream__
+
+* fix: export scan arrow c streams without field ids
+
+* fix: cast arrow view types on write
+
+* test: tighten arrow capsule coverage
+
+* fix: accept arrow c stream input for partitioned tables
+
+* docs: describe arrow c stream input and scan export
+
+* fix: clean up arrow c stream comments, docs and duplicate view cast",2308f9939cc7a6ac7b4b528853113ce860a75aae,3447,false,,9,377,47,mkdocs; pyiceberg; tests,50,5,55,base; feature/api verb; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.17,Core: Drop support for Java 11,- feat: support arrow pycapsule streams (#3447) (Thanks Abanoub Doss!)
+apache/iceberg-python,926808efce03c5833d0b8b64cf7510aa0d6e3627,926808e,Krishna Prasad Chapagain,63334032+entertainingrover01@users.noreply.github.com,2026-11-25T23:36:47Z,GitHub,noreply@github.com,2026-11-25T23:36:47Z,Support downcasting time64[ns] to time64[us] on write (#1169) (#4471),"Iceberg time is microsecond precision, so time64[ns] columns previously
+failed schema conversion with 'Unsupported type: time64[ns]'. Mirror the
+existing timestamp[ns] downcast behavior: with the
+'downcast-ns-timestamp-to-us-on-write' property set, time64[ns] converts
+to TimeType (with a warning) and time64[ns] arrays are cast to
+time64[us] on write; without it, conversion raises a TypeError pointing
+at the property. time64[us] behavior is unchanged.
+
+Co-authored-by: Krishna Prasad Chapagain <kchap225@uic.edu>",5c3a2bc6a8659d8c575935f504ce87a7991eac50,4471,false,Krishna Prasad Chapagain,3,63,3,pyiceberg; tests,45,9,54,base; feature/api verb; multi-area change; co-authored; has PR number; LanceDB similarity 0.29,OpenAPI: Add CatalogObjectIdentifier schema,- Support downcasting time64[ns] to time64[us] on write (#1169) (#4471) (Thanks Krishna Prasad Chapagain!)
+apache/iceberg-python,5ad570ac38dfaeb02be89dd9421f407af3eba183,5ad570a,Yuang Gao,91290127+YuangGao@users.noreply.github.com,2026-12-02T12:14:41Z,GitHub,noreply@github.com,2026-12-02T12:14:41Z,fix: return empty file metadata tables for snapshots without manifests (#4272),"* fix: return empty file metadata tables for snapshots without manifests
+
+* test: cover all_files history when the current snapshot has no manifests",22d9ece3137d9dd4f5522dfa036554f6ddf4e8f7,4272,false,,2,22,5,pyiceberg; tests,45,8,53,base; fix; strategic: manifest; multi-area change; has PR number; LanceDB similarity 0.25,"Core, Spark 4.1: Fix distributed planning for CoW operations",- fix: return empty file metadata tables for snapshots without manifests (#4272) (Thanks Yuang Gao!)
+apache/iceberg-python,677296c63ce7031ec78358e091c4abc099bb4fab,677296c,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-01T22:48:30Z,GitHub,noreply@github.com,2026-12-01T22:48:30Z,Remove experimental DataFusion TableProvider integration (#4547),"pyiceberg-core removed the DataFusion TableProvider export
+(apache/iceberg-rust#3143) because it bypassed PyIceberg's scan path
+and tightly coupled pyiceberg-core to DataFusion's FFI ABI.
+
+Breaking changes:
+- Remove experimental Table.__datafusion_table_provider__
+- Remove the optional datafusion extra (moved to dev for upsert tests)
+- Drop the <0.11.0 upper bound on pyiceberg-core and bump lockfile to 0.11.0
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",d54414000f2ae3690ed69bed46f11432d8b159ff,4547,false,Copilot App,7,28,205,.github; mkdocs; pyiceberg; pyproject.toml; tests; uv.lock,46,7,53,base; community signal: pyiceberg-core; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.23,Remove leaked transitive dependencies from Aliyun module runtime Jars,- Remove experimental DataFusion TableProvider integration (#4547) (Thanks Kevin Liu and Copilot App!)
+apache/iceberg-python,79a87ed378a24fe2f8a603b5ca128ca88ffd7be1,79a87ed,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T11:41:29Z,GitHub,noreply@github.com,2026-11-30T11:41:29Z,Add `dictionary_columns` to incremental append scan Arrow reads (#4521),"Add `dictionary_columns` to `IncrementalAppendScan` Arrow reads
+
+`DataScan.to_arrow` and `to_arrow_batch_reader` accept `dictionary_columns`,
+but the `IncrementalAppendScan` equivalents did not, even though the shared
+Arrow helpers already thread the option through. Forward it with the same
+signature and docstring as `DataScan`.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",d90e2056abe48b3eafab1718c0e5f8e4ec932ea1,4521,false,Claude Opus 5.5,2,47,4,pyiceberg; tests,45,8,53,base; feature/api verb; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Core: Fix BinPackRewriteFilePlanner producing incorrect output file count with max-files-to-rewrite,- Add `dictionary_columns` to incremental append scan Arrow reads (#4521) (Thanks Sreesh Maheshwar and Claude Opus 5.5!)
+apache/iceberg-python,c125c0bf0cfa94a096065c2b7f9864cfcf7b7c78,c125c0b,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T04:25:53Z,GitHub,noreply@github.com,2026-11-18T04:25:53Z,Write gzip metadata files for write.metadata.compression-codec (#4398),"* feat: write gzip metadata files for write.metadata.compression-codec
+
+Metastore catalogs wrote table metadata as .metadata.json even when
+write.metadata.compression-codec was gzip. Name new metadata files
+.gz.metadata.json for gzip, as Java does. None stays the default, and
+other values raise only when metadata is written, so no-op commits on
+existing tables keep working.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Define the metadata codec suffixes next to the gzip reader
+
+Review feedback: keep the codec names and the .gz suffix in serializers.py
+with the reader's GZIP constant, build the error message from the mapping,
+and leave REST out of the property docs.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",46d7835be0ecd101a7de324165fddb1f2d8e1e33,4398,false,Isaac,7,152,5,mkdocs; pyiceberg; tests,44,8,52,base; strategic: catalog; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Core: Make sequence number conflicts retryable when there are concurrent commits,- Write gzip metadata files for write.metadata.compression-codec (#4398) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,0b8b26a8992fd04a0372875795347a1cf4a24ee7,0b8b26a,Ankit Kumar,57802410+Ankitkj1999@users.noreply.github.com,2026-11-27T09:42:30Z,GitHub,noreply@github.com,2026-11-27T09:42:30Z,fix(inspect): resolve dropped partition source columns in specs_struct (#4356),"When a partition column is removed and subsequently dropped from the table schema, historical partition specs still reference the dropped source_id. specs_struct() previously only looked up field IDs in the current schema, causing inspect metadata tables to fail with ValueError and manifests partition summaries to lose bound values.
+
+This updates specs_struct() to fall back to historical schemas when resolving source column types, and updates inspect manifest generation to look up partition types from specs_struct().",f11347dd061159fb592895f3ffa2fc54047f25df,4356,false,,4,143,6,pyiceberg; tests,45,6,51,base; fix; strategic: manifest; multi-area change; has PR number; LanceDB similarity 0.19,Spark: Add ordering to TestSelect to remove flakiness <Huaxin Gao>,- fix(inspect): resolve dropped partition source columns in specs_struct (#4356) (Thanks Ankit Kumar!)
+apache/iceberg-python,5c3a2bc6a8659d8c575935f504ce87a7991eac50,5c3a2bc,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-25T23:16:05Z,GitHub,noreply@github.com,2026-11-25T23:16:05Z,Document why promote() allows string <-> binary and fixed(16) -> uuid (#4410),"* Deprecate implicit non-spec type changes in update_column
+
+update_column applied string <-> binary and fixed(16) -> uuid silently,
+using the read-side promote(). Check the spec's promotion list instead.
+Those three pairs now warn with a DeprecationWarning, and are rejected
+in a later release unless allow_incompatible_changes=True is set.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Retrigger CI
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Allow non-spec type changes in update_column and document them
+
+Drop the deprecation: update_column keeps using promote(), the one place
+for type promotions. Comment why promote() allows string <-> binary and
+fixed(16) -> uuid, and test that update_column allows them.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f3d147b7f4c4a2d0fe9d436c02bf14eae41fc9c5,4410,false,Isaac,3,20,1,pyiceberg; tests,45,6,51,base; feature/api verb; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Flink: Support UUID type in Avro and Parquet readers and writers,- Document why promote() allows string <-> binary and fixed(16) -> uuid (#4410) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,736181485276e12b1ab1f04980ac7db29c933f94,7361814,Dewey Dunnington,dewey@dunnington.ca,2026-11-23T09:01:49Z,GitHub,noreply@github.com,2026-11-23T09:01:49Z,Ensure GEOMETRY and GEOGRAPHY tables can be read by pyiceberg (#4422),"* simplify dependency
+
+* algorithm checks
+
+* add srid:0 support
+
+* add geoarrow -> Iceberg
+
+* implement roundtrip read test",fef852f4375569f2a5d94ad0af2a2ec870f877ec,4422,false,,9,386,128,mkdocs; pyiceberg; pyproject.toml; tests; uv.lock,43,6,49,"base; community signal: geography, geometry; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.21",Remove leaked transitive dependencies from Aliyun module runtime Jars,- Ensure GEOMETRY and GEOGRAPHY tables can be read by pyiceberg (#4422) (Thanks Dewey Dunnington!)
+apache/iceberg-python,52d070c7107a5dcf3b7b2a9e11f727a049c5153f,52d070c,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-01T20:25:15Z,GitHub,noreply@github.com,2026-12-01T20:25:15Z,Add ty to CI (#4546),,0bef230bb09b77f664bcc7fe70fb75fc7e311d75,4546,false,,4,54,28,.github; Makefile; pyproject.toml; uv.lock,42,5,47,base; feature/api verb; multi-area change; has PR number; LanceDB similarity 0.17,Add Flink Quickstart docker image,- Add ty to CI (#4546) (Thanks Alex Stephen!)
+apache/iceberg-python,95226ce1d116465fd06405e168700fb8e2add850,95226ce,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-30T17:07:01Z,GitHub,noreply@github.com,2026-11-30T17:07:01Z,Reject v3-only types and initial defaults in schema updates on pre-v3 tables (#4160),"* Reject v3-only types and initial defaults in schema updates on pre-v3 tables
+
+* Refresh table after Spark upgrades it to v3 in test_initial_default
+
+* Check format version compatibility in UpdateSchema._commit",307337c797970425efc3fa87be2bd962ba70f088,4160,false,,5,66,1,pyiceberg; tests,41,6,47,base; strategic: v3; medium file count; multi-area change; has PR number; LanceDB similarity 0.21,Flink: Support UUID type in Avro and Parquet readers and writers,- Reject v3-only types and initial defaults in schema updates on pre-v3 tables (#4160) (Thanks Ankit Raj!)
+apache/iceberg-python,2df97e85e538cb1682219189931b0a42a8cf3792,2df97e8,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T15:48:10Z,GitHub,noreply@github.com,2026-11-30T15:48:10Z,Ignore unset keys when removing table properties (#4522),"* Ignore unset keys when removing table properties
+
+Applying a property removal popped each key, so the commit failed with a
+KeyError if another writer had already removed the property. Skip keys
+that aren't set, as the REST catalog does, and treat a removal of only
+unset keys as a no-op.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Record property removals even when none of the keys are set
+
+As Java's TableMetadata.Builder.removeProperties does, only an empty
+removal is skipped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",71c342268dc8b09217c8db2b74db5ef77513dabc,4522,false,Claude Opus 5.5,4,35,6,pyiceberg; tests,40,7,47,base; strategic: catalog; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,"Core, Data: File Format API interfaces",- Ignore unset keys when removing table properties (#4522) (Thanks Sreesh Maheshwar and Claude Opus 5.5!)
+apache/iceberg-python,d90e2056abe48b3eafab1718c0e5f8e4ec932ea1,d90e205,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T11:30:51Z,GitHub,noreply@github.com,2026-11-30T11:30:51Z,Write manifests to the transaction's metadata location (#4523),"Snapshot producers wrote manifests and manifest lists using the location
+provider of the table the transaction started from, while data files use
+the transaction's metadata. A transaction that changes the location or
+write.metadata.path before writing would split its files between the old
+and new paths. Use the transaction's metadata for both, as Java does.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",2e4cd90798f1366c4e3754ebdd3127e4b8f72805,4523,false,Claude Opus 5.5,2,34,4,pyiceberg; tests,40,7,47,base; strategic: manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.23,Core: v4 table metadata location should be optional,- Write manifests to the transaction's metadata location (#4523) (Thanks Sreesh Maheshwar and Claude Opus 5.5!)
+apache/iceberg-python,d6e660af265340b8b56e64d8ab9af273fb74a594,d6e660a,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-11-19T15:30:49Z,GitHub,noreply@github.com,2026-11-19T15:30:49Z,Row lineage: Read _last_updated_sequence_number (#4413),"* Row lineage: Read _last_updated_sequence_number
+
+Carry the data sequence number of each data file on FileScanTask, and fill
+null _last_updated_sequence_number values with it, as the Java readers do.
+The value is null when the file has no first row ID or no data sequence
+number, such as for files planned by a REST server.
+
+Part of #4080.
+
+* Row lineage: Show first_row_id in inspect.files()
+
+Add the first_row_id column to the files metadata tables, matching the
+Java files table schema.
+
+Part of #4080.",85dbedc66847dc6ebef5e52e52391fe73970d5c3,4413,false,,7,121,21,mkdocs; pyiceberg; tests,41,6,47,base; strategic: row lineage; medium file count; multi-area change; has PR number; LanceDB similarity 0.21,GCP: Add scheduled refresh for storage credentials held by GCSFileIO,- Row lineage: Read _last_updated_sequence_number (#4413) (Thanks Alex Stephen!)
+apache/iceberg-python,85dbedc66847dc6ebef5e52e52391fe73970d5c3,85dbedc,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-19T14:49:39Z,GitHub,noreply@github.com,2026-11-19T14:49:39Z,Remove partition statistics of removed snapshots (#4364),"RemoveSnapshotsUpdate dropped the statistics files of removed snapshots
+but kept their partition statistics files, so expire_snapshots left
+partition-statistics entries that point at snapshots that no longer
+exist. Iceberg Java removes both in TableMetadata.Builder.
+
+
+Claude-Session: https://claude.ai/code/session_012XPuJeHi7A5CeHSKHjHmwx
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",7c425ed9eea62263e6e5ae508fc02c60e70cb29c,4364,false,Claude Opus 5.5,2,34,2,pyiceberg; tests,40,7,47,base; strategic: partition statistics; multi-area change; co-authored; has PR number; LanceDB similarity 0.24,"API, Core, Orc: Implement project() for partition statistics scan API",- Remove partition statistics of removed snapshots (#4364) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-python,7c6f38dd8b51dfbc1a5208b7052e354bed726c54,7c6f38d,Daeseong Kim,a9251992@gmail.com,2026-12-07T22:47:30Z,GitHub,noreply@github.com,2026-12-07T22:47:30Z,Skip remove-snapshots commits that change nothing (#4638),"ExpireSnapshots stages a RemoveSnapshotsUpdate even when no snapshot is
+selected. Applying it with no snapshot ids still recorded the update, so
+update_table_metadata bumped last_updated_ms and defeated the catalogs'
+skip-commit check: an expiration that expires nothing wrote a new metadata
+JSON, added a metadata-log entry and swapped the catalog pointer.
+
+Record the update only when there are snapshots to remove, the same way
+the remove-properties handler returns early. Java likewise leaves the
+table metadata unchanged when nothing is expired.
+
+Co-authored-by: DE-Dobby <232288366+DE-Dobby@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",331079d84550acca35b6ce233e56d4560c289968,4638,false,DE-Dobby; Claude Opus 5.5,3,48,0,pyiceberg; tests,40,6,46,base; strategic: catalog; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,Core: populate manifest created/replaced/kept count when commit a snapshot,"- Skip remove-snapshots commits that change nothing (#4638) (Thanks Daeseong Kim, DE-Dobby, and Claude Opus 5.5!)"
+apache/iceberg-python,2e4cd90798f1366c4e3754ebdd3127e4b8f72805,2e4cd90,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-30T11:09:12Z,GitHub,noreply@github.com,2026-11-30T11:09:12Z,"Make partition_type fields optional, as Java does (#4530)","A partition value can be NULL even when its source column is required: the
+column can sit in a NULL optional struct, and a v1 void transform always
+produces NULL. The required field made append and overwrite fail while
+writing the manifest entry.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",84bcfbc3e043b910f0d6b68a8af4f6ae46389467,4530,false,Isaac,3,41,2,pyiceberg; tests,40,6,46,base; strategic: manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.21,API: Optimize NOT IN and != predicates for single-value partition manifests,"- Make partition_type fields optional, as Java does (#4530) (Thanks Rahul Shivu Mahadev and Isaac!)"
+apache/iceberg-python,ee86b4beffd0a40a0fedf1e045302be8cfeca7eb,ee86b4b,Artemii Dubovoi,31593103+amdubovoi@users.noreply.github.com,2026-11-21T20:52:57Z,GitHub,noreply@github.com,2026-11-21T20:52:57Z,fix(io): pass GCS token expiry to gcsfs (#4089),,f3e735ebe6fb5d6b1dce744a22ecce10a0f7afdf,4089,false,,2,33,1,pyiceberg; tests,40,6,46,base; fix; important area: io; multi-area change; has PR number; LanceDB similarity 0.18,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix(io): pass GCS token expiry to gcsfs (#4089) (Thanks Artemii Dubovoi!)
+apache/iceberg-python,7c425ed9eea62263e6e5ae508fc02c60e70cb29c,7c425ed,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-19T12:44:56Z,GitHub,noreply@github.com,2026-11-19T12:44:56Z,Read deletion vectors whose first bitmaps are empty (#4425),"DeletionVector.to_vector() built its chunked array without a type, so an
+empty first bitmap (positions only at or above 2**32) or a vector with no
+bitmaps raised ArrowInvalid, and a vector of only empty bitmaps came back
+null-typed. Build it as int64.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f26689aaa29135a31fc14474dd363c7600d1e173,4425,false,Isaac,2,22,1,pyiceberg; tests,40,6,46,base; strategic: deletion vector; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Core: Detect and merge duplicate DVs for a data file and merge them before committing,- Read deletion vectors whose first bitmaps are empty (#4425) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,331079d84550acca35b6ce233e56d4560c289968,331079d,Tom Ron,rontom@gmail.com,2026-12-07T22:45:59Z,GitHub,noreply@github.com,2026-12-07T22:45:59Z,Skip set-properties updates that change nothing (#4632),"Setting properties to the values they already have still recorded the update, bumping last_updated_ms and defeating the catalogs' skip-commit check, so a metadata version was written for a commit that changes nothing. Record the update only when the merged properties differ from the current ones, matching the remove-properties handler (#4545) and Java's PropertiesUpdate.",32f6330ccbd97b39fc6fb521cfec88e5943e71a7,4632,false,,3,43,0,pyiceberg; tests,37,8,45,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.27,OpenAPI: Promote the S3 signing endpoint to the main spec,- Skip set-properties updates that change nothing (#4632) (Thanks Tom Ron!)
+apache/iceberg-python,7ebad1b540e2748bec935e485ba77bf38b3cbb35,7ebad1b,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-07T22:22:42Z,GitHub,noreply@github.com,2026-12-07T22:22:42Z,Glue: Keep Glue column comments on commit (#4644),"Every commit rebuilds the Glue StorageDescriptor columns from the Iceberg
+schema, so a comment added to a column in Glue (for example in the Glue
+console) was dropped on the next append or property change. Java's
+IcebergToGlueConverter keeps the existing Glue comment when the field has
+no doc. Do the same: the field doc still wins when set.",9abf5b1919f5767b8bd70a8fc9135183a7026257,4644,false,,2,46,2,pyiceberg; tests,37,7,44,base; strategic: storage; multi-area change; has PR number; LanceDB similarity 0.24,OpenAPI: Promote the S3 signing endpoint to the main spec,- Glue: Keep Glue column comments on commit (#4644) (Thanks Dhruv Gupta!)
+apache/iceberg-python,7864d4c34e90711da363041bc5de4bdeff777823,7864d4c,chenjian2664,chenjian2664@gmail.com,2026-11-27T09:57:43Z,GitHub,noreply@github.com,2026-11-27T09:57:43Z,Read py-catalog-impl from the catalog configuration (#4301),"load_catalog only looked for py-catalog-impl in its keyword arguments, so
+the documented .pyiceberg.yaml and PYICEBERG_CATALOG__* settings were
+ignored and loading failed with ""URI missing"". When the implementation was
+passed as an argument, the custom catalog also lost the properties from the
+configuration. Read it from the merged configuration and pass that
+configuration to the custom catalog.
+
+test_missing_uri patched the configuration with a MagicMock rather than a
+Config, so it now patches an empty Config again.",0b8b26a8992fd04a0372875795347a1cf4a24ee7,4301,false,,3,17,4,pyiceberg; tests,37,7,44,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.22,API: Implement properties method in EncryptingFileIO,- Read py-catalog-impl from the catalog configuration (#4301) (Thanks chenjian2664!)
+apache/iceberg-python,07216edd0eca59c1d398e8f77f61ad2d9ae2ef2f,07216ed,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-11-20T04:18:05Z,GitHub,noreply@github.com,2026-11-20T04:18:05Z,Add AWS KMS client and Spark-encrypted table read tests (#4431),"* Add integration tests for reading Spark-encrypted tables
+
+Spark writes encrypted v3 tables through its hive catalog with Java's UnitestKMS, and PyIceberg reads them with a matching in-memory KMS.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Check that Spark encrypts Parquet data files
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Use AWS KMS backed by moto for encryption integration tests
+
+Adds AwsKeyManagementClient and a moto KMS service, replacing UnitestKMS and the iceberg-core tests jar in the Spark image.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",b84df8dd70d2ed6f8a527b742549cb691d4ae5f6,4431,false,Copilot App,5,253,0,dev; pyiceberg; tests,41,3,44,base; feature/api verb; medium file count; medium churn; multi-area change; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Add TCK tests for Schema Evolution in BaseFormatModelTests,- Add AWS KMS client and Spark-encrypted table read tests (#4431) (Thanks Kevin Liu and Copilot App!)
+apache/iceberg-python,57994f56709f15478443ed2e20a0b6c503a4df15,57994f5,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-03T11:43:26Z,GitHub,noreply@github.com,2026-12-03T11:43:26Z,feat(dynamodb): accept the Java table-name property (#4593),"Java configs name the catalog table with dynamodb.table-name. Read it
+when table-name is not set, so one config works for both clients.",c7f78348921410028441d246b044198fc682c805,4593,false,,2,18,1,pyiceberg; tests,37,6,43,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.18,Bump to Parquet 1.17.0,- feat(dynamodb): accept the Java table-name property (#4593) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,c7f78348921410028441d246b044198fc682c805,c7f7834,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-03T11:43:22Z,GitHub,noreply@github.com,2026-12-03T11:43:22Z,feat(hive): accept the Java lock-check millisecond properties (#4592),"* feat(hive): accept the Java lock-check millisecond properties
+
+Java configs set iceberg.hive.lock-check-min-wait-ms and max-wait-ms.
+Convert them to seconds when the native second-based keys are absent,
+so one config works for both clients.
+
+* test(hive): pass lock-check wait times as strings
+
+Catalog properties are typed as strings, and passing ints and floats
+fails the mypy hook in CI.",a9262079ab50c8fbeeb0fe0404e88cedb63aee7c,4592,false,,2,53,2,pyiceberg; tests,37,6,43,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.20,OpenAPI: Promote the S3 signing endpoint to the main spec,- feat(hive): accept the Java lock-check millisecond properties (#4592) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,d86ec6fe124218520073babdb4ff7ebe83761eac,d86ec6f,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-11-30T21:50:12Z,GitHub,noreply@github.com,2026-11-30T21:50:12Z,Fix UpdateStatistics.remove_statistics overwriting prior queued updates (#4488),"UpdateStatistics.remove_statistics() assigned self._updates = (...)
+instead of appending via self._updates += (...), silently discarding
+any preceding set_statistics() or remove_statistics() calls queued in
+the same UpdateStatistics batch or context manager.
+
+Append the RemoveStatisticsUpdate to self._updates so chained and
+context-manager statistics updates preserve all pending operations,
+matching the documented UpdateStatistics behavior.",d0e3410f16761ef4dcf0557e29a27df7ce8d4ced,4488,false,,2,111,1,pyiceberg; tests,37,6,43,base; fix; multi-area change; correctness signal; has PR number; LanceDB similarity 0.20,"API, Core: Add FileIO to Scan API",- Fix UpdateStatistics.remove_statistics overwriting prior queued updates (#4488) (Thanks 小哥不太逍遥!)
+apache/iceberg-python,32eee6f991d15086470b6a76ff85547596864bd1,32eee6f,Fokko Driesprong,fokko@apache.org,2026-11-30T18:07:39Z,GitHub,noreply@github.com,2026-11-30T18:07:39Z,AGENTS: Add visitors section (#4539),I noticed a few PRs that started building recursion on their own.,788bf30ed8d62d1e5e00a1fd1f8ca92fd6e33b69,4539,false,,1,13,0,AGENTS.md,37,6,43,base; feature/api verb; has PR number; LanceDB similarity 0.20,"CI: Make CVE scan blocking on PRs, informational on main",- AGENTS: Add visitors section (#4539) (Thanks Fokko Driesprong!)
+apache/iceberg-python,044af24b95079b7f3edebc50f2934aa0538fa048,044af24,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-11-30T05:07:53Z,GitHub,noreply@github.com,2026-11-30T05:07:53Z,Keep a SQL catalog namespace after removing its last property (#4503),"A namespace without tables exists only through its rows in
+iceberg_namespace_properties, so update_namespace_properties with
+removals covering every property made the namespace disappear.
+Store the minimal `exists` property again when the last one is removed.",070695f01a2bcc459a75d31c1321399c7f99614c,4503,false,,2,23,2,pyiceberg; tests,37,6,43,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Hive: Detect if a view already exists when registering a table",- Keep a SQL catalog namespace after removing its last property (#4503) (Thanks Gedalia Kliger!)
+apache/iceberg-python,9955502c73758611d5ad69220b67aedb3d4a443e,9955502,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-18T18:52:23Z,GitHub,noreply@github.com,2026-11-18T18:52:23Z,Register the S3 signer on a session instead of a shared client (#4405),"* Register the S3 signer on a session instead of a shared client
+
+_s3 registered the remote signer on the botocore client, which s3fs caches
+and every thread shares. Unregistering the signer before registering it
+again left a window in which a request went out without an Authorization
+header, and the store answered 403 against a remote-signing catalog.
+
+Create an AioSession per filesystem, register the signer on it, and pass it
+to S3FileSystem so every filesystem keeps its own signer and never touches a
+shared client. The path without a signer is unchanged.
+
+* Type S3 session kwargs as Any
+
+AioSession accepts options beyond the string profile, so keep the forwarding dict permissive.",b104a9d09500633b21de3bdee7503ac1e6201772,4405,false,,2,73,5,pyiceberg; tests,37,6,43,base; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.19,"CI: Make CVE scan blocking on PRs, informational on main",- Register the S3 signer on a session instead of a shared client (#4405) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,d5b740de1357278dc655e2095a1191f351d881fb,d5b740d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-18T14:08:05Z,GitHub,noreply@github.com,2026-11-18T14:08:05Z,Report NaN value counts for written Parquet files (#4401),"* Report NaN value counts for written Parquet files
+
+Data files written by the PyArrow writer always had an empty
+nan_value_counts map, because the counts were never computed from the
+Parquet metadata. The scan planner supports them, so files written by
+pyiceberg could never be pruned on is_nan, not_nan, or range filters,
+while files written by parquet-mr could.
+
+PyArrow does not expose a NaN count on its Parquet column statistics, so
+count the non-null NaNs of the top-level float and double columns in the
+Arrow table the writer receives, and merge them into the statistics of the
+file. Columns that cannot be counted are left out of the map, which only
+keeps them from being pruned.
+
+* Expect NaN counts on written files in the merge manifest test
+
+* fix(pyarrow): accumulate NaN counts and respect metrics mode
+
+* test(pyarrow): cover NaN count accumulation and metrics mode",e1fc90e122f13cd6a4e89fecc541e16e04b541e1,4401,false,,4,134,6,pyiceberg; tests,37,6,43,base; strategic: manifest; multi-area change; has PR number; LanceDB similarity 0.19,"Core, Parquet: Allow for Writing Parquet/Avro Manifests in V4",- Report NaN value counts for written Parquet files (#4401) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,c0448bcaae7423e3a9de0caf79a4743c8c97e801,c0448bc,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-11-30T07:41:59Z,GitHub,noreply@github.com,2026-11-30T07:41:59Z,Use NullableList / NullableProperties throughout codebase (#4497),"REST: Read an explicit null in scan planning responses as an empty list
+
+Move NullableList and NullableProperties to typedef so they can be shared,
+and use them for delete-files, file-scan-tasks, plan-tasks,
+delete-file-references and storage-credentials in scan planning responses,
+and for NamespaceResponse.properties. Java reads a null for these fields as
+absent.",4ed947850b9e15e84a753f884e0712fe6c747a55,4497,false,,4,41,36,pyiceberg; tests,37,5,42,base; strategic: storage; multi-area change; has PR number; LanceDB similarity 0.17,Core: Add manifest partition pruning to DV validation in MergingSnapshotProducer,- Use NullableList / NullableProperties throughout codebase (#4497) (Thanks Alex Stephen!)
+apache/iceberg-python,f11347dd061159fb592895f3ffa2fc54047f25df,f11347d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-27T09:03:32Z,GitHub,noreply@github.com,2026-11-27T09:03:32Z,Fix scan filters at the edges of the date and float ranges (#4406),"* Fix scan filters at the edges of the date and float ranges
+
+Year and month partitions raised OverflowError when a filter projected
+past 9999-12-31 or before 0001-01-01, because the transform converted the
+day count to a datetime.date. Compute years and months from the day count
+with integer arithmetic, so projections just past the last representable
+date produce year 10000 and match no partition instead of raising.
+
+A Python float became a DoubleLiteral, and converting that to a float
+column turned inf into FloatAboveMax or FloatBelowMin, which bound the
+predicate to AlwaysFalse or AlwaysTrue. inf is a valid float value, so
+convert it to a FloatLiteral like any other float that fits.
+
+* fix(datetime): floor-divide the era in the civil date conversion
+
+The C++ algorithm truncates toward zero and compensates with z - 146096, but Python's // already floors. The correction made the era one too small for days before 0000-03-01, so year and month partitions before year 1 projected to the wrong partition.
+
+* test(datetime): drop nanos asserts beyond the timestamp_ns range
+
+A timestamp_ns cannot hold 2932897 days, so the asserts covered an input no table can contain.
+
+* test(io): cover infinity range filters and deletes
+
+A double infinity on a float column now binds as a float literal, so <, <=, > and >= match rows instead of binding to always true or always false.
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",fb317b2ad7cf3e144d38a972f4e3c2ab31039598,4406,false,Fokko Driesprong,6,133,11,pyiceberg; tests,32,8,40,base; fix; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.28,Control merge schema evolution via table property in Spark 4.1,- Fix scan filters at the edges of the date and float ranges (#4406) (Thanks Anurag-S1ngh and Fokko Driesprong!)
+apache/iceberg-python,f91ce53145fa6780961c23092fa75f090ae853f2,f91ce53,Seunghyeon Yang,61305117+1yangsh@users.noreply.github.com,2026-11-21T19:48:55Z,GitHub,noreply@github.com,2026-11-21T19:48:55Z,REST: Map commit_table 404 and 503 responses like Java (#4465),"commit_table documents NoSuchTableError for a missing table, but a 404
+was not mapped and surfaced as a generic RESTError. A 503 raised
+ServiceUnavailableError, while Java's CommitErrorHandler treats 500,
+502, 503 and 504 as CommitStateUnknownException, since the server may
+have applied the commit.",9004c6cb89df559068e9879bc85d3985d7de5ba5,4465,false,,2,31,0,pyiceberg; tests,32,6,38,base; important area: rest; multi-area change; has PR number; LanceDB similarity 0.19,Licenses / Notices / Dependencies / Bundles <Thanks Blue and Kevin>,- REST: Map commit_table 404 and 503 responses like Java (#4465) (Thanks Seunghyeon Yang!)
+apache/iceberg-python,64bdf5db21a61e0089097dba633295d61c92e6cf,64bdf5d,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T19:13:29Z,GitHub,noreply@github.com,2026-12-03T19:13:29Z,Fix StartsWith filters on dictionary-encoded columns (#4605),"* Fix StartsWith filters on dictionary-encoded columns
+
+pc.starts_with has no kernel for dictionary arrays, so LIKE 'ap%' raised in scans, deletes and
+overwrites when a string column was read as a dictionary (dictionary_columns, or a file written
+from a pandas categorical). Read the field of StartsWith and NotStartsWith as the Arrow type of its
+Iceberg type (large_string or large_binary), which decodes dictionaries and keeps binary prefixes.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Link the Arrow issue for string kernels on dictionary input
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",a98f1a208d1e54c32c0badef3d81d2a9ccf480d7,4605,false,Isaac,2,84,8,pyiceberg; tests,28,8,36,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Core: Fix rewriting delete manifests in RewriteTablePathUtil,- Fix StartsWith filters on dictionary-encoded columns (#4605) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,3c497ad0f4f5a80b92edc3fcf3f42ac26896ffc1,3c497ad,Stefan Wang,1fannnw@gmail.com,2026-11-30T18:52:44Z,GitHub,noreply@github.com,2026-11-30T18:52:44Z,Preserve a ref's retention policy when its snapshot moves (#4020),"* Preserve a ref's retention policy when its snapshot moves
+
+Branch writes and current-snapshot moves rebuilt refs without carrying their retention fields, clearing policies that create_branch had set. Preserve the existing ref's max ref age, max snapshot age, and min snapshots to keep on those move paths. Refs without retention stay unset.
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>
+
+* Set main's retention through a ref update in the rollback test
+
+create_branch now rejects an existing ref name, so the test can no
+longer use it to put a retention policy on main.
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>
+
+---------
+
+Signed-off-by: 1fanwang <1fannnw@gmail.com>",2f6ea847879217aac712cc6cf579d87e30e56b87,4020,false,,3,143,0,pyiceberg; tests,29,7,36,base; multi-area change; correctness signal; has PR number; LanceDB similarity 0.22,"Core, Hive: Detect if a view already exists when registering a table",- Preserve a ref's retention policy when its snapshot moves (#4020) (Thanks Stefan Wang!)
+apache/iceberg-python,d0e3410f16761ef4dcf0557e29a27df7ce8d4ced,d0e3410,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T19:17:26Z,GitHub,noreply@github.com,2026-11-30T19:17:26Z,Fix writes to partition specs with several fields on one source column (#4519),"PartitionKey looked up each value's partition field by its source column
+and raised ""Cannot have redundant partitions"" when the spec had more than
+one field on that column, such as void(a) and bucket[4](a) after changing
+a transform on v1, or identity(a) and bucket[4](a) on v2. Each value
+already names its partition field, so use it.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",3c497ad0f4f5a80b92edc3fcf3f42ac26896ffc1,4519,false,Claude Opus 5.5; Kevin Liu; Copilot App,2,41,7,pyiceberg; tests,28,7,35,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,Bump to Parquet 1.17.0,"- Fix writes to partition specs with several fields on one source column (#4519) (Thanks Sreesh Maheshwar, Claude Opus 5.5, Kevin Liu, and Copilot App!)"
+apache/iceberg-python,71c342268dc8b09217c8db2b74db5ef77513dabc,71c3422,chenjian2664,chenjian2664@gmail.com,2026-11-30T15:10:52Z,GitHub,noreply@github.com,2026-11-30T15:10:52Z,Fix moving a column that was deleted and added back in the same update (#4365),"Deleting a column, adding it back under the same name and then moving it
+in one update_schema() raised a bare StopIteration: the move resolved the
+name to the deleted field. Check the columns added in the update first,
+and track their names in case-aware form so case_sensitive=False also
+finds them, as Java's SchemaUpdate.findForMove does.
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",78d5ea7dfbc7db28ca075a04aedc6a83ab5b1b2c,4365,false,Fokko Driesprong; Isaac,2,37,5,pyiceberg; tests,28,7,35,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.24,OpenAPI: Promote the S3 signing endpoint to the main spec,"- Fix moving a column that was deleted and added back in the same update (#4365) (Thanks chenjian2664, Fokko Driesprong, and Isaac!)"
+apache/iceberg-python,7389e2d45590220f3e80ac048c6df70ab069dcad,7389e2d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-25T22:44:30Z,GitHub,noreply@github.com,2026-11-25T22:44:30Z,Write Parquet page indexes by default (#4402),"* Add an opt-in property to write Parquet page indexes
+
+Readers that support page indexes can skip non-matching pages during
+predicate evaluation, but PyIceberg never wrote them. Add the
+write.parquet.page-index-enabled table property, off by default so the
+current output and file sizes are preserved, and pass it to the Parquet
+writer.
+
+* feat(pyarrow): write parquet page indexes by default
+
+* Revert ""feat(pyarrow): write parquet page indexes by default""
+
+This reverts commit d172ab9de3d898a6699adc7e30984afe61a03e42.
+
+* feat(pyarrow): write parquet page indexes by default
+
+* test(integration): update column sizes for parquet page indexes
+
+* Remove whitespace
+
+* Apply suggestion
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",6874e73e86a59572e755f92b2f7415f5f7819f6d,4402,false,Fokko Driesprong,5,39,12,mkdocs; pyiceberg; tests,24,11,35,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.38,Bump to Parquet 1.17.0,- Write Parquet page indexes by default (#4402) (Thanks Anurag-S1ngh and Fokko Driesprong!)
+apache/iceberg-python,4f24f48d985c4963b99fff5b90953a154e17933a,4f24f48,GayathriSrividya,gayathrirajavarapu7@gmail.com,2026-11-22T21:27:22Z,GitHub,noreply@github.com,2026-11-22T21:27:22Z,Fix duplicate file checks after commit retry (#4446),"* Fix duplicate file checks after commit retry
+
+Revalidate add_files duplicate paths against the refreshed branch snapshot before rebuilding a retried snapshot.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+* Merge retry validation into concurrency checks
+
+* Use validation exceptions for retried duplicate files
+
+Raise ValidationException when a duplicate is discovered during a commit retry so cleanup only runs for validation failures known to be safe. Keep ValueError for the initial duplicate check.
+
+---------
+
+Co-authored-by: Gayathri Srividya Rajavarapu <gayathrir@Gayathris-MacBook-Air.local>
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",ee86b4beffd0a40a0fedf1e045302be8cfeca7eb,4446,false,Copilot; Gayathri Srividya Rajavarapu,3,51,5,pyiceberg; tests,28,7,35,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,"CI: Make CVE scan blocking on PRs, informational on main","- Fix duplicate file checks after commit retry (#4446) (Thanks GayathriSrividya, Copilot, and Gayathri Srividya Rajavarapu!)"
+apache/iceberg-python,a98f1a208d1e54c32c0badef3d81d2a9ccf480d7,a98f1a2,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T19:12:48Z,GitHub,noreply@github.com,2026-12-03T19:12:48Z,Fix moving a nested column added in the same schema update (#4606),"* Fix moving a nested column added in the same schema update
+
+add_column recorded the new column's parent as the path passed in, so a
+field added to a list or map of structs, or under a struct spelled in
+another case, could not be moved in the same update. Record the parent by
+the resolved struct's name in the schema, as for existing fields.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Register a column added in the same update under its schema name
+
+add_column registered the new column for moves only under the path
+passed in, so (""points"", ""z"") could not be moved as points.element.z,
+and after deleting a column of that name the move hit a StopIteration.
+Register both names; the first test now uses table_v2 like its neighbours.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Register a field added to a struct named """" as .z, not z
+
+find_column_name returns """" for a top-level struct named """", which the
+schema-name registration treated as the table root, so adding ("""", ""z"")
+also registered ""z"" and moving the top-level z raised StopIteration.
+Check for None instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",251bfa9ed5205024d10537ba91f1358759af5792,4606,false,Isaac,2,81,3,pyiceberg; tests,28,6,34,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- Fix moving a nested column added in the same schema update (#4606) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,84bcfbc3e043b910f0d6b68a8af4f6ae46389467,84bcfbc,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-11-30T09:08:47Z,GitHub,noreply@github.com,2026-11-30T09:08:47Z,Preserve falsy non-empty values in property helper functions (#4489),"property_as_int(), property_as_float(), and get_first_property_value()
+used truthiness checks (`if value := properties.get(...)`), causing
+explicitly configured falsy values such as 0, 0.0, or False to be
+silently ignored and replaced by defaults or fallback keys.
+
+Match property_as_bool() semantics by checking `is not None and value != """"`
+so explicit zero/False values are preserved while None and empty strings
+continue to fall back to defaults or subsequent keys, and widen
+property_as_int and property_as_float to accept Mapping[str, Any]
+(matching Properties callers).",c0448bcaae7423e3a9de0caf79a4743c8c97e801,4489,false,,2,27,5,pyiceberg; tests,29,5,34,base; multi-area change; correctness signal; has PR number; LanceDB similarity 0.17,Flink: Support Variant to Flink 2.1,- Preserve falsy non-empty values in property helper functions (#4489) (Thanks 小哥不太逍遥!)
+apache/iceberg-python,0bef230bb09b77f664bcc7fe70fb75fc7e311d75,0bef230,ayush,ayushkumarsaha32@gmail.com,2026-12-01T16:05:31Z,GitHub,noreply@github.com,2026-12-01T16:05:31Z,Fix truncate string upper bound producing an unencodable lone surrogate (#4516),"* Fix truncate string upper bound producing an unencodable lone surrogate
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+* Address review: match Java's UnicodeUtil exactly on surrogate and trailing code points
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+Co-authored-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>",d86ec6fe124218520073babdb4ff7ebe83761eac,4516,false,Ayush Kumar Saha,2,38,8,pyiceberg; tests,28,5,33,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.17,"Core, Spark: Fix equality deletes non-deterministic schema ordering",- Fix truncate string upper bound producing an unencodable lone surrogate (#4516) (Thanks ayush and Ayush Kumar Saha!)
+apache/iceberg-python,a9f306338dcdfe5ba5207f5fa020a5d9cb5555a7,a9f3063,Stefan Wang,1fannnw@gmail.com,2026-11-30T18:28:52Z,GitHub,noreply@github.com,2026-11-30T18:28:52Z,PyArrow: Preserve field IDs on dictionary batch reads (#4475),Signed-off-by: 1fanwang <1fannnw@gmail.com>,32eee6f991d15086470b6a76ff85547596864bd1,4475,false,,2,6,6,pyiceberg; tests,29,4,33,base; multi-area change; correctness signal; has PR number; LanceDB similarity 0.15,"CI: Make CVE scan blocking on PRs, informational on main",- PyArrow: Preserve field IDs on dictionary batch reads (#4475) (Thanks Stefan Wang!)
+apache/iceberg-python,fef852f4375569f2a5d94ad0af2a2ec870f877ec,fef852f,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-22T21:32:40Z,GitHub,noreply@github.com,2026-11-22T21:32:40Z,Keep the properties dict passed to create_table unchanged (#4456),"new_table_metadata popped format-version from the caller's properties
+dict, so reusing one dict gave the requested version only to the first
+table. Pop from a copy, and make the Glue and DynamoDB create paths,
+which relied on the pop, write the new metadata's properties instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",4f24f48d985c4963b99fff5b90953a154e17933a,4456,false,Isaac,7,66,6,pyiceberg; tests,24,8,32,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.26,OpenAPI: Promote the S3 signing endpoint to the main spec,- Keep the properties dict passed to create_table unchanged (#4456) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,d064b320954b31163eef3ff3a34a6e8f20ab75ae,d064b32,Shahzeb Ali,126076773+Shahzeb-DataEngineer@users.noreply.github.com,2026-11-18T09:26:13Z,GitHub,noreply@github.com,2026-11-18T09:26:13Z,fix(expressions): reject fractional strings converting to int/long (#4383),"* fix(expressions): reject fractional strings converting to int/long
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* test(expressions): expect ValueError for fractional strings to int/long
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* style: remove stray blank line in test_string_literal
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix: restore closing parentheses on pi_double_lit
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix: correct indentation of sqrt2 assert in test_string_literal
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix: dedent test_integral_decimal_to_integral_type to top level
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix(expressions): check fractional part before range check in StringLiteral.to
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* test: cover integral string to int/long happy flow in test_string_literal
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>",08ec3e6272ba3204809a68b59d3d5b789f6d9d2a,4383,false,,2,33,9,pyiceberg; tests,25,7,32,base; fix; multi-area change; has PR number; LanceDB similarity 0.24,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix(expressions): reject fractional strings converting to int/long (#4383) (Thanks Shahzeb Ali!)
+apache/iceberg-python,9004c6cb89df559068e9879bc85d3985d7de5ba5,9004c6c,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-11-21T19:24:26Z,GitHub,noreply@github.com,2026-11-21T19:24:26Z,Default writes to merge append (#3743),"* Default writes to merge append
+
+* Document fast append tradeoffs
+
+* Fix order-dependent partition overwrite assertion
+
+* Test merge append default end to end
+
+* Fix eol
+
+* Fix whitespace
+
+* Fix whitespace
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",286397383e65dff3bef67f43b6fe32a9da30eea0,3743,false,Fokko Driesprong,6,36,10,mkdocs; pyiceberg; tests,24,7,31,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,Core: Add manifest partition pruning to DV validation in MergingSnapshotProducer,- Default writes to merge append (#3743) (Thanks Kevin Liu and Fokko Driesprong!)
+apache/iceberg-python,8f6ea309f5a0e6bfea8dcfe50e2f45702e0753a2,8f6ea30,Faris Basha TM,72191505+farisbasha@users.noreply.github.com,2026-11-18T21:17:17Z,GitHub,noreply@github.com,2026-11-18T21:17:17Z,Fix the BigQuery namespace-exists error message (#4415),"The message was a plain string, so it showed the literal
+""{database_name}"" instead of the namespace name. Make it an f-string
+and add a test for create_namespace on an existing dataset.",a1a4f77b1a18c4dc9f3265377e1d1fbed644c77e,4415,false,,2,16,3,pyiceberg; tests,25,6,31,base; fix; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Spark: Moving Spark to use the new FormatModel API",- Fix the BigQuery namespace-exists error message (#4415) (Thanks Faris Basha TM!)
+apache/iceberg-python,00573608c68b401a695b2fd29d50f5f3bbec6e6c,0057360,Fokko Driesprong,fokko@apache.org,2026-11-18T18:04:19Z,GitHub,noreply@github.com,2026-11-18T18:04:19Z,Docs: Add module docstring to expression parser (#4378),"Describe what the parser supports and that the grammar should follow ANSI SQL where possible.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d5b740de1357278dc655e2095a1191f351d881fb,4378,false,Isaac,1,14,0,pyiceberg,28,3,31,base; feature/api verb; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Flink: Backport Add the possibility to use Coordinator Lock when using Flink SQL to 2.0 and 1.20,- Docs: Add module docstring to expression parser (#4378) (Thanks Fokko Driesprong and Isaac!)
+apache/iceberg-python,5d2b1237bd64a8eb3d003bd46fa7d3f5ea1cd3d2,5d2b123,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-03T12:04:38Z,GitHub,noreply@github.com,2026-12-03T12:04:38Z,Use internal values for temporal initial-defaults (#4435),"* Use internal values for temporal initial-defaults
+
+A file that lacks a date, time, timestamp or timestamptz column with a
+non-null initial-default compared the Python value with bound literals,
+which hold days or microseconds.
+Equality and IN dropped matching rows, != kept them, and range predicates raised TypeError.
+Add a private NestedField accessor for the internal form, used by the
+translator, the Avro default reader and Record defaults.
+initial_default is unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Compute the internal initial-default when the field is created
+
+Convert a temporal initial-default to days or microseconds once in
+NestedField.__init__ instead of on every access. initial_default keeps the
+date or datetime.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Convert every initial-default with literal() and read it through a property
+
+Readers and bound literals now use NestedField.initial_default_value instead
+of the private attribute, and the internal value comes from
+literal(initial_default).to(field_type) for every type, not only the
+temporal ones.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",57994f56709f15478443ed2e20a0b6c503a4df15,4435,false,Isaac,9,154,4,pyiceberg; tests,24,6,30,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,Add runtime dependency guard for all bundled shadow JAR artifacts,- Use internal values for temporal initial-defaults (#4435) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,1960c0d548ebdb356b6cdd7c4e193d8585c3bd11,1960c0d,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-01T21:18:31Z,GitHub,noreply@github.com,2026-12-01T21:18:31Z,Replace strictyaml with PyYAML (#4548),"* Replace strictyaml with PyYAML
+
+strictyaml is no longer maintained. BaseLoader keeps every scalar as a string, which matches how .pyiceberg.yaml is parsed today.
+
+* Add PyYAML type stubs for mypy
+
+The yaml import needs types-PyYAML in the pre-commit mypy environment.
+
+* Prefer CBaseLoader and expand scalar preservation test
+
+- Use yaml.CBaseLoader with yaml.BaseLoader fallback when loading
+  .pyiceberg.yaml since Config() is instantiated across runtime paths.
+- Cover NO, null, ~, empty values, and ISO dates in scalar-preservation
+  config tests.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",66c896df8af05e699cba1c0819c209297ec2398d,4548,false,Copilot App; Kevin Liu,5,48,24,.pre-commit-config.yaml; pyiceberg; pyproject.toml; tests; uv.lock,24,6,30,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,"Spark, Arrow, Parquet: Add vectorized read support for parquet BYTE_STREAM_SPLIT encoding","- Replace strictyaml with PyYAML (#4548) (Thanks Anurag-S1ngh, Copilot App, and Kevin Liu!)"
+apache/iceberg-python,fb317b2ad7cf3e144d38a972f4e3c2ab31039598,fb317b2,Shivam Sharma,192242476+ShivamSharma43@users.noreply.github.com,2026-11-26T18:05:50Z,GitHub,noreply@github.com,2026-11-26T18:05:50Z,Leave intermediate snapshots out of the snapshot log (#4470),"A commit that sets main more than once, such as an overwrite, added every
+snapshot to the snapshot log, so time travel could resolve to a snapshot
+that was never the committed state of the table. Keep only the last one,
+like Java does.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",49413d1e4b40fc6e9a147c1450968c7bbc30d3d4,4470,false,Claude Opus 5.5,3,70,0,pyiceberg; tests,20,9,29,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.29,OpenAPI: Promote the S3 signing endpoint to the main spec,- Leave intermediate snapshots out of the snapshot log (#4470) (Thanks Shivam Sharma and Claude Opus 5.5!)
+apache/iceberg-python,b104a9d09500633b21de3bdee7503ac1e6201772,b104a9d,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T18:30:14Z,GitHub,noreply@github.com,2026-11-18T18:30:14Z,Reject colliding names in case-insensitive Schema lookups (#4389),"* Raise when a case-insensitive lookup matches two columns
+
+The lower-case name index kept only the last of two columns whose
+names differ only by case (ID and id), so case-insensitive lookups
+silently used it. Raise ValueError when two field IDs share a
+lower-case name, as Java does, and let the schema update and metadata
+column checks propagate that error instead of reading it as a missing
+name. Exact-case lookups are unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Document the case-insensitive collision in find_field and select
+
+Review feedback: the public docstrings now list the ValueError raised when
+case_sensitive is False and two fields have names that differ only by case.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",00573608c68b401a695b2fd29d50f5f3bbec6e6c,4389,false,Isaac,5,172,26,pyiceberg; tests,24,5,29,base; medium file count; multi-area change; co-authored; has PR number; LanceDB similarity 0.17,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Reject colliding names in case-insensitive Schema lookups (#4389) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,114a96730d5c46b4f0b3c6dc5e6cc612b4f77115,114a967,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-04T09:35:25Z,GitHub,noreply@github.com,2026-12-04T09:35:25Z,Use the table's format version in union_by_name (#4604),"* Use the table's format version in union_by_name
+
+union_by_name converted a PyArrow schema with format_version=2 unless the caller passed another
+version, so on a v3 table timestamp[ns] and null columns were rejected with an error naming v2.
+format_version now defaults to None, which means the format version of the table being updated,
+the same version that the schema update checks the new schema against at commit.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test an explicit format_version and document union_by_name errors
+
+A mutant that always used the table's version still passed, so also check that format_version=2 on
+a v3 table rejects timestamp[ns]. List the PyArrow conversion errors in the docstring's Raises.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Widen the union_by_name Raises text for unsupported PyArrow types
+
+UnsupportedPyArrowTypeException is raised for any unsupported PyArrow
+type, not only for types that depend on the format version.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",64bdf5db21a61e0089097dba633295d61c92e6cf,4604,false,Isaac,3,40,3,pyiceberg; tests,25,3,28,base; strategic: v3; multi-area change; co-authored; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Core: Reduce manifest logging noise on drop table,- Use the table's format version in union_by_name (#4604) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,829cbb94da728e15ddd5dca7f62cc66b0130fee4,829cbb9,linzch3,linzch3@outlook.com,2026-11-26T08:46:38Z,GitHub,noreply@github.com,2026-11-26T08:46:38Z,Clarify missing literal errors in row filters (#4416),"Give the parser names for scalar and list literals so missing values report what is expected.
+
+Co-authored-by: linzch3 <20380442+linzch3@users.noreply.github.com>",d6a229cd1e1bdab72d254d959551fd615e19b92c,4416,false,linzch3,2,16,2,pyiceberg; tests,20,8,28,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.26,Add TCK tests for Schema Evolution in BaseFormatModelTests,- Clarify missing literal errors in row filters (#4416) (Thanks linzch3!)
+apache/iceberg-python,a9262079ab50c8fbeeb0fe0404e88cedb63aee7c,a926207,Rahul Seervi,156231451+Rahul-cs50@users.noreply.github.com,2026-12-02T12:58:12Z,GitHub,noreply@github.com,2026-12-02T12:58:12Z,Read a naive datetime in older_than as local time (#4220),"expire_snapshots().older_than() converted its cutoff with
+datetime_to_millis, which reads a naive datetime as UTC. The docs call
+it with datetime.now() - timedelta(...), a naive local time, so east of
+UTC the cutoff landed later and expired snapshots that should be kept,
+and west of UTC it landed earlier. A naive datetime is now read as local
+time, as datetime.timestamp() does; an aware one is unchanged.
+
+Closes #4182
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",5ad570ac38dfaeb02be89dd9421f407af3eba183,4220,false,Fokko Driesprong,2,32,0,pyiceberg; tests,20,7,27,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.23,Flink: Allow arbitrary post-commit maintenance tasks via IcebergSink Builder,- Read a naive datetime in older_than as local time (#4220) (Thanks Rahul Seervi and Fokko Driesprong!)
+apache/iceberg-python,49413d1e4b40fc6e9a147c1450968c7bbc30d3d4,49413d1,g0itb4,ipmeterbridge@pm.me,2026-11-26T16:27:57Z,GitHub,noreply@github.com,2026-11-26T16:27:57Z,Relabel UTC aliases when projecting timestamptz_ns columns (#4468),"* Relabel UTC aliases when projecting timestamptz_ns columns
+
+* Reinstate `raise`
+
+---------
+
+Co-authored-by: g0itb4 <253692991+g0itb4@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",c017b204cd61ae42d89a1f11c701ed7e2eaa3d50,4468,false,g0itb4; Fokko Driesprong,2,40,0,pyiceberg; tests,20,7,27,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,Add idempotency adapter and E2E coverage,- Relabel UTC aliases when projecting timestamptz_ns columns (#4468) (Thanks g0itb4 and Fokko Driesprong!)
+apache/iceberg-python,b9398279265592537f8d178514f91772151229b0,b939827,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T10:06:11Z,GitHub,noreply@github.com,2026-11-18T10:06:11Z,Default ascending sort fields to nulls-first (#4390),"asc() defaulted to nulls-last, and SortField with a str direction did too: the
+validator compared the raw str with the enum. Java and SortField default ascending
+fields to nulls-first, so default asc() to nulls-first and normalize the direction.
+desc() and explicit null orders are unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",108ce0f8a51292a3519b2a41f2ec5d4359b415a1,4390,false,Isaac,4,36,2,pyiceberg; tests,20,7,27,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,OpenAPI: Promote the S3 signing endpoint to the main spec,- Default ascending sort fields to nulls-first (#4390) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,570e06cf9338ace4731525acf9c2ae07a970cef0,570e06c,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-02T11:50:25Z,GitHub,noreply@github.com,2026-12-02T11:50:25Z,Group NaNs with different sign bits into one identity partition (#4434),"_determine_partitions groups identity values by raw bits, so NaNs with different sign
+bits form separate partitions. Each partition selects its rows with is_nan, which matches
+every NaN row, so each NaN row was written into every NaN partition. Canonicalize NaN in
+the partition helper column before grouping. Data is unchanged.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ee62f8ad24fc5e3c32696abec7e82d7c07b5256f,4434,false,Isaac,3,34,1,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,API: Implement properties method in EncryptingFileIO,- Group NaNs with different sign bits into one identity partition (#4434) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,66c896df8af05e699cba1c0819c209297ec2398d,66c896d,ZIHAN DAI,99155080+PDGGK@users.noreply.github.com,2026-12-01T20:50:59Z,GitHub,noreply@github.com,2026-12-01T20:50:59Z,Write each row once when an identity partition has both -0.0 and 0.0 (#4274),"* Write each row once when an identity partition has both -0.0 and 0.0
+
+_determine_partitions groups rows by partition value and then selects
+each group with an equality filter. group_by keeps -0.0 and 0.0 apart,
+but -0.0 == 0.0, so both partitions selected the rows of both, and every
+such row was written twice. Match the sign of zero as well, the same way
+NaN is already selected with is_nan.
+
+* Match the sign of zero with a single comparison
+
+* Apply suggestion from @rambleraptor
+
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+
+* Sorry
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+Co-authored-by: Kevin Liu <kevin.jq.liu@gmail.com>
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",52d070c7107a5dcf3b7b2a9e11f727a049c5153f,4274,false,Alex Stephen; Fokko Driesprong; Kevin Liu; Copilot App,3,49,0,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,Spark 4.0/4.1: Display write metrics on SQL UI,"- Write each row once when an identity partition has both -0.0 and 0.0 (#4274) (Thanks ZIHAN DAI, Alex Stephen, Fokko Driesprong, Kevin Liu, and Copilot App!)"
+apache/iceberg-python,7f4391bda2da5b15ff53bb768c4ccb3e029b0f5a,7f4391b,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-30T12:22:43Z,GitHub,noreply@github.com,2026-11-30T12:22:43Z,Detect a landed commit after another writer expires one of its snapshots (#4520),"A transaction that adds several snapshots counted a failed commit as
+landed only if all of them were in the refreshed table. No ref points at
+the earlier snapshots once the last one is committed on top, so another
+writer can expire them before the check. The transaction then deleted
+the files of the snapshot that landed, or committed it again and failed.
+
+A commit adds all of its snapshots or none, so check for any of them.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",79a87ed378a24fe2f8a603b5ca128ca88ffd7be1,4520,false,Claude Opus 5.5,2,93,6,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,OpenAPI: Promote the S3 signing endpoint to the main spec,- Detect a landed commit after another writer expires one of its snapshots (#4520) (Thanks Sreesh Maheshwar and Claude Opus 5.5!)
+apache/iceberg-python,31cda8edd9813ea9b862bed9060b5020df8286f8,31cda8e,Bethvour Chike,50747359+bethvourc@users.noreply.github.com,2026-11-30T04:29:49Z,GitHub,noreply@github.com,2026-11-30T04:29:49Z,Use transaction metadata in dynamic_partition_overwrite (#4221),Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>,c73bee86489b4d1c8d634b441c13efdede21cd3e,4221,false,Claude Opus 5.5,2,56,1,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Core: Add manifest partition pruning to DV validation in MergingSnapshotProducer,- Use transaction metadata in dynamic_partition_overwrite (#4221) (Thanks Bethvour Chike and Claude Opus 5.5!)
+apache/iceberg-python,6874e73e86a59572e755f92b2f7415f5f7819f6d,6874e73,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-25T22:26:03Z,GitHub,noreply@github.com,2026-11-25T22:26:03Z,Convert float literals to wide decimal columns without InvalidOperation (#4372),"FloatLiteral.to(DecimalType) and DoubleLiteral.to(DecimalType) quantize the
+value under the default 28-digit decimal context, so a value whose quantized
+form has more digits raised decimal.InvalidOperation: amt > 1e26 on a
+decimal(38, 2) column, or amt < 0.5 on a decimal(38, 30) column. Quantize under
+a context with enough precision for the result.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",46749af65be8cb091310316b8a23025b3a0f512d,4372,false,Isaac,2,23,9,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Spark: Backport Add _row_id and _last_updated_sequence_number raeder in Orc to support lineage,- Convert float literals to wide decimal columns without InvalidOperation (#4372) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,f3e735ebe6fb5d6b1dce744a22ecce10a0f7afdf,f3e735e,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-21T20:09:32Z,GitHub,noreply@github.com,2026-11-21T20:09:32Z,Raise on case-insensitive duplicate names in StructType.field_by_name (#4424),"field_by_name(case_sensitive=False) returned the first field on a struct with ID and id, so
+union_by_name silently matched a new id column to ID. Raise ValueError on any case-insensitive
+lookup of such a struct, as Java's caseInsensitiveField does, so union_by_name fails instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f91ce53145fa6780961c23092fa75f090ae853f2,4424,false,Isaac,4,81,3,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,"Core, Hive: Detect if a view already exists when registering a table",- Raise on case-insensitive duplicate names in StructType.field_by_name (#4424) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,ba3ae084dcf6c7fd0897f924970d587fc33bd154,ba3ae08,i alarmed alien,ialarmedalien@users.noreply.github.com,2026-11-18T20:17:05Z,GitHub,noreply@github.com,2026-11-18T20:17:05Z,Two concurrent create_namespace requests should raise a NamespaceAlreadyExistsError (#4408),"* Two concurrent create_namespace requests raise a NamespaceAlreadyExistsError
+
+* Missing import",9955502c73758611d5ad69220b67aedb3d4a443e,4408,false,,2,47,12,pyiceberg; tests,17,9,26,base; multi-area change; has PR number; LanceDB similarity 0.29,"Core, Hive: Detect if a view already exists when registering a table",- Two concurrent create_namespace requests should raise a NamespaceAlreadyExistsError (#4408) (Thanks i alarmed alien!)
+apache/iceberg-python,2dd390bffd9f77c9bf1b035f7d086c70373a2867,2dd390b,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T10:34:24Z,GitHub,noreply@github.com,2026-11-18T10:34:24Z,Apply rename_field onto the name of a void partition field (#4391),"fix(table): apply rename_field onto a void partition field name
+
+rename_field recursed on the live field when the new name belonged to a
+void partition field, renaming the live field to ""<name>_<field id>"" and
+returning, so the requested rename was dropped. Rename the void field to
+""<new name>_<field id>"" and then record the requested rename, as Java's
+BaseUpdatePartitionSpec.renameField does.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b9398279265592537f8d178514f91772151229b0,4391,false,Isaac,2,73,1,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,"API, Core: Scan API for partition stats <gaborkaszab>",- Apply rename_field onto the name of a void partition field (#4391) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,08ec3e6272ba3204809a68b59d3d5b789f6d9d2a,08ec3e6,Harrison Crosse,harrison@crosse.dev,2026-11-18T08:32:23Z,GitHub,noreply@github.com,2026-11-18T08:32:23Z,Make `count()` agree with `to_arrow()` for NULL partitions (#4278),"* Read NULL partitions in count() when the row filter rejects NULL
+
+A residual of AlwaysTrue on a file whose partition value is NULL does not
+mean every row matches, because the row filter applied by to_arrow() drops
+NULL rows for predicates such as != or NotNaN. count() added record_count
+for those files and returned more rows than to_arrow().
+
+count() now reads such a file when a field of the file's partition spec has
+a source column that the row filter references outside IsNull/NotNull. With
+such a reference, a file whose spec the table metadata lacks is read too.
+Other files keep the existing behavior.
+
+Closes #4276
+
+* Read files whose partition values are missing in count()
+
+A server-planned file can arrive without partition values. The
+partition-position check raised IndexError for these files. Before,
+count() used their record-count metadata. When the partition values do not
+match the spec's field count, count() now reads the file, as it does for an
+unknown spec.
+
+* Decide only null checks on NULL partition values in residuals
+
+A NULL partition value now decides only `IsNull` and `NotNull` in `ResidualVisitor`. Other predicates on that field stay in the residual, so `count()` reads those files instead of using `record_count`, and returns the same number as `to_arrow()`. This replaces the partition value check in `count()`.
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",ce5a1953b228dafc8a31b13751485099eab1f6c6,4278,false,Fokko Driesprong,3,112,28,pyiceberg; tests,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.20,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- Make `count()` agree with `to_arrow()` for NULL partitions (#4278) (Thanks Harrison Crosse and Fokko Driesprong!)
+apache/iceberg-python,2f6ea847879217aac712cc6cf579d87e30e56b87,2f6ea84,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-30T18:30:47Z,GitHub,noreply@github.com,2026-11-30T18:30:47Z,Map add_files columns by the file's own field IDs (#4359),"* Map add_files columns by the file's own field IDs
+
+add_files matched each Parquet column path against the table's current
+names, so a renamed column or a list element named item failed with
+KeyError, and a reused name recorded statistics under the wrong field ID.
+The mapping now uses the file's own paths and field IDs, and a file column
+whose field ID the table lacks is rejected with the existing ""more columns""
+ValueError.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test add_files with field IDs swapped relative to the names
+
+A file whose ""a"" is field ID 2 and ""b"" is field ID 1 must record its
+bounds by field ID; on main both filters prune the file.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Explain the file path spelling in the parquet path mapping
+
+Column paths spell a list element item, while path_in_schema spells it element. The mapping is
+keyed by the file paths on purpose, so a later cleanup does not change the keys.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",a9f306338dcdfe5ba5207f5fa020a5d9cb5555a7,4359,false,Isaac,2,179,4,pyiceberg; tests,20,5,25,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.17,Bump to Parquet 1.17.0,- Map add_files columns by the file's own field IDs (#4359) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,a1a4f77b1a18c4dc9f3265377e1d1fbed644c77e,a1a4f77,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-18T20:18:39Z,GitHub,noreply@github.com,2026-11-18T20:18:39Z,Decode 4-byte bounds of date columns promoted to timestamp (#4409),"Bounds written before a date to timestamp or timestamp_ns promotion keep their 4-byte day
+count, but from_bytes used the 8-byte decoder for these types, so planning and inspect
+raised struct.error. Scale the day count to micros or nanos and return the exact int, so
+metrics comparisons stay exact (metadata tables can still raise OverflowError for bounds
+outside the Arrow range).
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ba3ae084dcf6c7fd0897f924970d587fc33bd154,4409,false,Isaac,3,82,2,pyiceberg; tests,20,5,25,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.16,Core: Detect and merge duplicate DVs for a data file and merge them before committing,- Decode 4-byte bounds of date columns promoted to timestamp (#4409) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,32f6330ccbd97b39fc6fb521cfec88e5943e71a7,32f6330,Anish Mehta,145196704+anishmehta24@users.noreply.github.com,2026-12-07T22:41:12Z,GitHub,noreply@github.com,2026-12-07T22:41:12Z,Accept the Z designator in timestamptz strings (#4015),"* Accept the Z designator in timestamptz strings
+
+* Accept lowercase z and timestamps without seconds",a4bb76caa06b7ba0b2361826f1f126584c0f1dde,4015,false,,2,27,6,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.21,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Accept the Z designator in timestamptz strings (#4015) (Thanks Anish Mehta!)
+apache/iceberg-python,ec307ff6df182b661241c64f9fdd61fb2a49d8cc,ec307ff,Azwan Zuharimi,55450377+azwanzuharimi@users.noreply.github.com,2026-12-03T12:18:03Z,GitHub,noreply@github.com,2026-12-03T12:18:03Z,Remove the IN predicate limit so large IN predicates prune files (#4032),"* Prune files on large IN predicates with a min and max check
+
+An IN predicate with more than 200 values returned ROWS_MIGHT_MATCH
+before the file bounds were checked. Above that limit, plan_files kept
+every data file, so a delete or an upsert scanned the whole table.
+
+Keep the exact check at 200 values or fewer. Above the limit, compare
+only the smallest and the largest value against the file bounds. The
+result is always a superset of the exact check.
+
+Closes #4003
+
+* Remove the IN predicate limit from both visitors
+
+The min and max branch gives the same answer as the exact check at the
+first bound. Both scan every value once. The exact check also prunes a
+file when all values sit outside both bounds. Run the exact check for
+all sizes in both visitors.",5d2b1237bd64a8eb3d003bd46fa7d3f5ea1cd3d2,4032,false,,3,103,7,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.21,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- Remove the IN predicate limit so large IN predicates prune files (#4032) (Thanks Azwan Zuharimi!)
+apache/iceberg-python,ad93f400744e546d25513d408b84bb548f90c7f9,ad93f40,Vibhu Mishra,128738942+vibhuthespeedst@users.noreply.github.com,2026-12-02T02:02:12Z,GitHub,noreply@github.com,2026-12-02T02:02:12Z,PyArrow: Keep the row count when a scan selects no columns (#4161),"* PyArrow: Keep the row count when a scan selects no columns
+
+Closes #4137
+
+Generated-by: AI assistant
+
+* Use self._arrow_schema after merging main",e0538f711c596c2fe2853f80631f4858113d3718,4161,false,,2,22,0,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.20,Spark: Initial support for 4.1.0 <manuzhang>,- PyArrow: Keep the row count when a scan selects no columns (#4161) (Thanks Vibhu Mishra!)
+apache/iceberg-python,bdebaf35ae5215b6679c418b926ca174bda8953b,bdebaf3,Sohail Shaikh,122166523+sohailshk@users.noreply.github.com,2026-11-25T22:13:05Z,GitHub,noreply@github.com,2026-11-25T22:13:05Z,Pick the latest timestamp in snapshot_as_of_timestamp instead of the last log entry (#4361),"The snapshot log is not guaranteed to be ordered by timestamp, so iterating it in reverse could return an older snapshot when entries were appended out of order.",4e604fe30d06ced1dc21853d7bbd7176aabf41d4,4361,false,,2,37,4,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.20,Hive: Update view query in HMS when replacing view <wuya>,- Pick the latest timestamp in snapshot_as_of_timestamp instead of the last log entry (#4361) (Thanks Sohail Shaikh!)
+apache/iceberg-python,4e604fe30d06ced1dc21853d7bbd7176aabf41d4,4e604fe,Sohail Shaikh,122166523+sohailshk@users.noreply.github.com,2026-11-25T20:45:05Z,GitHub,noreply@github.com,2026-11-25T20:45:05Z,Assign sequential partition field ids when reading v1 metadata without them (#4354),"In v1 the partition field ids were not tracked and were assigned sequentially from 1000 in each spec. A v1 partition spec whose fields have no field-id failed to parse, with a TypeError for two or more fields.",9fc6a0816c5038a0b65d0af925ea51ea721748be,4354,false,,2,60,0,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.19,Core: Fix compute_table_stats failures with concurrent writes,- Assign sequential partition field ids when reading v1 metadata without them (#4354) (Thanks Sohail Shaikh!)
+apache/iceberg-python,fda710e49eb092bf88e4037a0c59cdb10ad278b7,fda710e,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-21T06:53:51Z,GitHub,noreply@github.com,2026-11-21T06:53:51Z,Round float and double literals to decimal on the shortest repr (#4442),,07216edd0eca59c1d398e8f77f61ad2d9ae2ef2f,4442,false,,2,17,2,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.20,Core: Propagate Avro compression settings to manifest writers,- Round float and double literals to decimal on the shortest repr (#4442) (Thanks Ankit Raj!)
+apache/iceberg-python,f26689aaa29135a31fc14474dd363c7600d1e173,f26689a,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-11-18T21:29:44Z,GitHub,noreply@github.com,2026-11-18T21:29:44Z,Write decimal default values in plain notation (#4420),"Write decimal JSON single values in plain notation
+
+str() renders a Decimal with a small magnitude in scientific notation, so a
+decimal(20, 8) default of zero was written to table metadata as 0E-8. The spec
+uses the digits after the decimal point to carry the scale, and Java writes
+toPlainString() for a non-negative scale.",8f6ea309f5a0e6bfea8dcfe50e2f45702e0753a2,4420,false,,2,7,0,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Parquet: Allow for Writing Parquet/Avro Manifests in V4",- Write decimal default values in plain notation (#4420) (Thanks Gedalia Kliger!)
+apache/iceberg-python,ce5a1953b228dafc8a31b13751485099eab1f6c6,ce5a195,Ankit Raj,ankitraj.srivastava15@gmail.com,2026-11-18T04:52:42Z,GitHub,noreply@github.com,2026-11-18T04:52:42Z,Replace S3 remote signer headers instead of appending them (#4270),,c125c0bf0cfa94a096065c2b7f9864cfcf7b7c78,4270,false,,2,38,0,pyiceberg; tests,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.20,Spark 4.1: Refactor metadata column references to use asRef() method,- Replace S3 remote signer headers instead of appending them (#4270) (Thanks Ankit Raj!)
+apache/iceberg-python,f323f289581bfb3f29fd3b4b806f4748045cae5f,f323f28,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-11-21T06:54:36Z,GitHub,noreply@github.com,2026-11-21T06:54:36Z,Encode * and ~ in partition paths the way Java does (#4443),"partition_to_path uses quote_plus to match java.net.URLEncoder, but the
+two differ on ""*"" (Java keeps it) and ""~"" (Java escapes it), so the
+same partition got a different path from PyIceberg than from Java.",fda710e49eb092bf88e4037a0c59cdb10ad278b7,4443,false,,2,15,2,pyiceberg; tests,17,5,22,base; multi-area change; has PR number; LanceDB similarity 0.16,Core: Add V4 location relativization utilities,- Encode * and ~ in partition paths the way Java does (#4443) (Thanks Gedalia Kliger!)
+apache/iceberg-python,ee62f8ad24fc5e3c32696abec7e82d7c07b5256f,ee62f8a,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-02T05:24:23Z,GitHub,noreply@github.com,2026-12-02T05:24:23Z,CI: Report failing jobs in required checks (#4588),"* Report failing job names in required CI gate jobs
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Include workflow run URL in required check failure error
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Temp: trigger failure in cibw-dev-env-smoke-test to verify required check output
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Revert ""Temp: trigger failure in cibw-dev-env-smoke-test to verify required check output""
+
+This reverts commit 7194188772777bd278808b842adc0a40af4a7a52.
+
+---------
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",4f0de5439dbe1c9e5b1912299239572bb748f628,4588,false,Copilot App,2,48,10,.github,15,6,21,base; co-authored; has PR number; LanceDB similarity 0.19,Spark 4.1: Introduce modes in SparkWriteBuilder,- CI: Report failing jobs in required checks (#4588) (Thanks Kevin Liu and Copilot App!)
+apache/iceberg-python,87d414398fd7b1b91b488ab4a3d5c2951aab295c,87d4143,Fokko Driesprong,fokko@apache.org,2026-11-19T18:06:34Z,GitHub,noreply@github.com,2026-11-19T18:06:34Z,Point agents at the Iceberg spec and Java reference implementation (#4426),"* Point agents at the Iceberg spec and Java reference implementation
+
+Agents had no instruction to validate behavior against the spec, or to
+fall back to the Java implementation where the spec is ambiguous.
+
+* Address review: drop link-check disables, add REST spec, broaden Java guidance
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d6e660af265340b8b56e64d8ab9af273fb74a594,4426,false,Isaac,1,6,0,AGENTS.md,15,6,21,base; co-authored; has PR number; LanceDB similarity 0.20,REST Spec: Add unregister table endpoint,- Point agents at the Iceberg spec and Java reference implementation (#4426) (Thanks Fokko Driesprong and Isaac!)
+apache/iceberg-python,b56c043373c9ffb28aad63666725ffdae1d5c140,b56c043,dhairya05,83921853+Dhairya-007@users.noreply.github.com,2026-11-30T04:38:31Z,GitHub,noreply@github.com,2026-11-30T04:38:31Z,Infra: Stop syncing the environment when stamping the nightly version (#4510),"* Infra: Stop syncing the environment when stamping the nightly version
+
+The nightly PyPI build has failed every night since 2026-11-26, at the
+""Set version with RC"" step:
+
+    run: uv version ""$VERSION""
+
+`uv version <value>` re-locks the project and syncs the environment unless
+told otherwise -- `--frozen` is documented as ""Update the version without
+re-locking the project"". The sync resolves the dev group against the default
+interpreter, and #4395 added 3.15 to this workflow's `setup-python` list,
+which makes 3.15 the default. pyarrow has no CPython 3.15 wheels yet, so uv
+falls back to building it from source and the step dies in CMake looking for
+Arrow -- the same gap that commit already noted when it set
+`CIBW_TEST_SKIP: ""cp315-*""`.
+
+Nothing here needs a synced environment: the step only has to stamp the
+version into pyproject.toml, and cibuildwheel builds the wheels with its own
+interpreters afterwards.
+
+Reproduced against this commit with 3.15 as the interpreter:
+
+    $ UV_PYTHON=3.15 uv version ""0.12.0.dev20261128002500""
+    ... CMake Error at CMakeLists.txt:294 (find_package):
+          Could not find a package configuration file provided by ""Arrow""
+    hint: `pyarrow` (v25.0.1) was included because `pyiceberg:dev` depends on
+          `pyspark[connect]` which depends on `pyarrow`
+    exit 1
+
+    $ UV_PYTHON=3.15 uv version --frozen ""0.12.0.dev20261128002500""
+    pyiceberg 0.12.0 => 0.12.0.dev20261128002500
+    exit 0
+
+Then `uv build --sdist` produces
+`pyiceberg-0.12.0.dev20261128002500.tar.gz`, so the stamped version still
+reaches the artifact.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+
+* Switch to `--no-sync`
+
+---------
+
+Co-authored-by: Claude Opus 5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",31cda8edd9813ea9b862bed9060b5020df8286f8,4510,false,Claude Opus 5; Fokko Driesprong,1,5,1,.github,15,5,20,base; co-authored; has PR number; LanceDB similarity 0.17,OpenAPI: Promote the S3 signing endpoint to the main spec,"- Infra: Stop syncing the environment when stamping the nightly version (#4510) (Thanks dhairya05, Claude Opus 5, and Fokko Driesprong!)"
+apache/iceberg-python,108ce0f8a51292a3519b2a41f2ec5d4359b415a1,108ce0f,chenjian2664,chenjian2664@gmail.com,2026-11-18T10:03:22Z,GitHub,noreply@github.com,2026-11-18T10:03:22Z,Remove leftover name-mapping bookkeeping from _ConvertToIceberg (#4381),"Name mapping moved out of this visitor into apply_name_mapping in #1014,
+but the docstring still claims it applies name-mapping IDs, and list()
+and map() still push and pop field names around the _field_id calls,
+which no longer read them.",d064b320954b31163eef3ff3a34a6e8f20ab75ae,4381,false,,1,1,7,pyiceberg,12,7,19,base; has PR number; LanceDB similarity 0.22,Flink: Support UUID type in Avro and Parquet readers and writers,- Remove leftover name-mapping bookkeeping from _ConvertToIceberg (#4381) (Thanks chenjian2664!)
+apache/iceberg-python,f3d147b7f4c4a2d0fe9d436c02bf14eae41fc9c5,f3d147b,raul ferreira,raufer92@gmail.com,2026-11-25T22:49:22Z,GitHub,noreply@github.com,2026-11-25T22:49:22Z,Build: Use stdlib compression.zstd on Python 3.14+ and build CPython 3.15 wheels (#4395),"zstandard publishes no cp315 wheel; Python 3.14 ships compression.zstd (PEP 784).
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",7389e2d45590220f3e80ac048c6df70ab069dcad,4395,false,Claude Opus 5.5,5,58,30,.github; pyiceberg; pyproject.toml; uv.lock,9,3,12,base; medium file count; multi-area change; co-authored; downrank routine build/deps; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- Build: Use stdlib compression.zstd on Python 3.14+ and build CPython 3.15 wheels (#4395) (Thanks raul ferreira and Claude Opus 5.5!)
+apache/iceberg-python,c5a39b5d0cfb2145726bd39fe7d9e4198b4bc60f,c5a39b5,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-11-24T20:39:34Z,GitHub,noreply@github.com,2026-11-24T20:39:34Z,docs: Skip markdown link check on github.com links (#4474),"* docs: Skip markdown link check on github.com links
+
+github.com intermittently returns 503s to the link checker, failing CI
+on unrelated PRs.
+
+* docs: Ignore github.com links via .markdown-link-check.json
+
+Replace the per-line disable comments with a single ignorePattern, so
+new github.com links are covered without annotations and neighboring
+non-GitHub links on the same line are still checked.",dc0216ac799bee1ae93f309f369e619c08e4def9,4474,false,,3,10,0,.github; .markdown-link-check.json; dev,5,3,8,base; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,OpenAPI: Include storage credentials for PlanTableScanResponse/FetchPlanningResultResponse on plan completed given include-credentials flag is set,- docs: Skip markdown link check on github.com links (#4474) (Thanks Alex Stephen!)
+apache/iceberg-python,c3d653905147dd14d2c0c4796f83dc3a1d9efc94,c3d6539,Sparsh,77487266+iSparshP@users.noreply.github.com,2026-12-07T22:58:44Z,GitHub,noreply@github.com,2026-12-07T22:58:44Z,Docs: document the Transaction write API (#1008) (#3809),"* Docs: document the Transaction write API and add a Delete subsection (#1008)
+
+* Docs: soften Table API atomicity wording per review
+
+upsert may produce more than one snapshot while still committing
+atomically, so describe the Table API as committing atomically rather
+than as a single snapshot.
+
+* docs: reword transaction api paragraph for readability
+
+---------
+
+Co-authored-by: iSparshP <isparshprakash@gmail.com>",7c6f38dd8b51dfbc1a5208b7052e354bed726c54,3809,false,iSparshP,1,30,0,mkdocs,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Docs: Add blog post about File Format API,- Docs: document the Transaction write API (#1008) (#3809) (Thanks Sparsh and iSparshP!)
+apache/iceberg-python,9abf5b1919f5767b8bd70a8fc9135183a7026257,9abf5b1,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-04T09:39:23Z,GitHub,noreply@github.com,2026-12-04T09:39:23Z,Make the content cache expiry test pass on Windows with Python 3.12 (#4611),"time.monotonic() advances in 15.6 ms steps on Windows before Python 3.13,
+and the TTLCache from #4527 reads it, so a 10 ms sleep often leaves the
+1 ms entry unexpired and the windows-unit-test (3.12) job fails. Sleep
+50 ms instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",114a96730d5c46b4f0b3c6dc5e6cc612b4f77115,4611,false,Isaac,1,2,1,tests,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,"CI: Make CVE scan blocking on PRs, informational on main",- Make the content cache expiry test pass on Windows with Python 3.12 (#4611) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,366ecaa6443bacb9c0a84b1329d7c86388121040,366ecaa,Prateek Rai,165780365+prateek11rai@users.noreply.github.com,2026-11-29T16:14:54Z,GitHub,noreply@github.com,2026-11-29T16:14:54Z,docs: Document the doc field metadata key for PyArrow schemas (#4515),Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>,67447eb31be8b2ed7944e4cc5d418fd7db0d9fa5,4515,false,Claude Opus 5.5,1,3,1,mkdocs,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>",- docs: Document the doc field metadata key for PyArrow schemas (#4515) (Thanks Prateek Rai and Claude Opus 5.5!)
+apache/iceberg-python,36069b76e16b09d144d0b6450776d860975f25af,36069b7,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-11-25T19:52:41Z,GitHub,noreply@github.com,2026-11-25T19:52:41Z,Test add_files duplicate checks on branches (#4347),"* Check add_files duplicates against the target branch
+
+add_files(branch=...) checked duplicates only against the current
+snapshot, so adding a file to a branch twice committed it again and
+doubled the rows. The check now also covers the target branch's
+snapshot, reading shared snapshots and manifests once.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Keep only the add_files branch tests
+
+#4446 made the duplicate check use the target branch, so the code change is no
+longer needed. Keep the branch tests as coverage for it, and drop the test for
+a file referenced only by main, which #4446 allows.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",e69c6e7153a2c4a39ed669683e116766d7ea6cf4,4347,false,Isaac,1,58,0,tests,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Core: Propagate Avro compression settings to manifest writers,- Test add_files duplicate checks on branches (#4347) (Thanks Rahul Shivu Mahadev and Isaac!)
+apache/iceberg-python,a21229fab35691e42dd39937048c9e83e9630b50,a21229f,Shawn,118158941+kevinWangSheng@users.noreply.github.com,2026-12-07T22:23:09Z,GitHub,noreply@github.com,2026-12-07T22:23:09Z,docs: Drop pyarrow.use-large-types-on-read from the configuration docs (#4639),"docs: Remove the pyarrow.use-large-types-on-read property
+
+The property was deprecated in 0.10.0 and removed in 0.11.0 (#2983).
+Setting it no longer changes the types that table scans return.
+
+Generated-by: Claude Code (claude-opus-5-5)",7ebad1b540e2748bec935e485ba77bf38b3cbb35,4639,false,,1,0,10,mkdocs,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,docs: Add CREATE DATABASE step before CREATE TABLE in Spark quickstart,- docs: Drop pyarrow.use-large-types-on-read from the configuration docs (#4639) (Thanks Shawn!)
+apache/iceberg-python,4ed947850b9e15e84a753f884e0712fe6c747a55,4ed9478,prabhleen2317,119912717+prabhleen2317@users.noreply.github.com,2026-11-30T05:20:45Z,GitHub,noreply@github.com,2026-11-30T05:20:45Z,Test: Cover untested datetime micros/nanos converters (#4501),"Add unit tests for datetime helper functions that had no coverage:
+micros_to_time, micros_to_timestamptz, micros_to_hours, and the
+nanos_to_* family (timestamp, time, days, months, years). These power
+the partition transforms and were previously untested.",044af24b95079b7f3edebc50f2934aa0538fa048,4501,false,,1,62,0,tests,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,REST Spec: clarify uniqueness of ETags for table metadata responses,- Test: Cover untested datetime micros/nanos converters (#4501) (Thanks prabhleen2317!)
+apache/iceberg-python,070695f01a2bcc459a75d31c1321399c7f99614c,070695f,Gonzalo Peña-Castellanos,goanpeca@gmail.com,2026-11-30T04:44:05Z,GitHub,noreply@github.com,2026-11-30T04:44:05Z,docs: Document checksum env vars for S3-compatible stores (#4506),,b56c043373c9ffb28aad63666725ffdae1d5c140,4506,false,,1,7,0,mkdocs,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Docs: Add blog post about File Format API,- docs: Document checksum env vars for S3-compatible stores (#4506) (Thanks Gonzalo Peña-Castellanos!)
+apache/iceberg-python,67447eb31be8b2ed7944e4cc5d418fd7db0d9fa5,67447eb,Noritaka Sekiyama,noritaka.sekiyama@databricks.com,2026-11-29T16:07:59Z,GitHub,noreply@github.com,2026-11-29T16:07:59Z,Test manifest cache size without reloading pyiceberg.manifest (#4517),"The cache size tests reloaded pyiceberg.manifest to pick up a new
+configuration. A reload replaces the module's classes, so test modules
+that imported them earlier, such as tests/table/test_validate.py, fail
+when they run afterwards. Build a _ManifestCache directly and patch it
+in with monkeypatch instead; the size is read when the cache is created.
+
+Generated-by: Claude Code",7864d4c34e90711da363041bc5de4bdeff777823,4517,false,,1,37,58,tests,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Flink: Backport Add the possibility to use Coordinator Lock when using Flink SQL to 2.0 and 1.20,- Test manifest cache size without reloading pyiceberg.manifest (#4517) (Thanks Noritaka Sekiyama!)
+apache/iceberg-python,286397383e65dff3bef67f43b6fe32a9da30eea0,2863973,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-11-21T15:07:30Z,GitHub,noreply@github.com,2026-11-21T15:07:30Z,Tests: Enumerate Arrow and Iceberg primitive type conversions (#4448),"Add table-driven tests that cover every supported primitive Arrow type,
+every unsupported type, and the round trip for every primitive Iceberg
+type. This makes the conversion matrix explicit instead of relying on
+per-type tests that are easy to miss when a type is added.",535425d2d6abc1bcf3cf3e867f6e266eb108b34b,4448,false,,1,86,0,tests,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- Tests: Enumerate Arrow and Iceberg primitive type conversions (#4448) (Thanks Anurag-S1ngh!)
+apache/iceberg-python,a7e99dca22ee0e78fc6b992b15837eb98248849a,a7e99dc,Yuya Ebihara,ebyhry@gmail.com,2026-12-02T02:09:18Z,GitHub,noreply@github.com,2026-12-02T02:09:18Z,Build: Use ubuntu-24.04 for jobs hanging on ubuntu-slim (#4585),Cache tar/zstd steps stall on ubuntu-slim until job timeout.,ad93f400744e546d25513d408b84bb548f90c7f9,4585,false,,3,3,3,.github,-3,3,0,base; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,Fix BigQuery dependency leak into runtime JARs,- Build: Use ubuntu-24.04 for jobs hanging on ubuntu-slim (#4585) (Thanks Yuya Ebihara!)
+apache/iceberg-python,6aaaa8cca951e4285ff5e24c1e777f0e7ad0cbbb,6aaaa8c,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-02T05:08:27Z,GitHub,noreply@github.com,2026-12-02T05:08:27Z,CI: Install only required dependencies in integration test jobs (#4587),"* CI: Install only required dependencies in integration test jobs
+
+- Extract a minimal coverage dependency group and pass --only-group coverage
+  in make coverage-report (dropping uv sync and UV cache in
+  integration-coverage-report).
+- Pass --extra {s3fs,adlfs,gcsfs} --extra pyarrow and scope tests/io/ in
+  make test-{s3,adls,gcs}, and pass --all-extras --no-extra hive-kerberos
+  in make test-integration-{setup,exec}.
+- Drop unused libkrb5-dev and separate make install steps from all
+  python-integration.yml jobs, and disable partial UV cache saves on
+  s3/adls/gcs jobs.
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Drop save-cache: false from cloud storage integration jobs
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+* Keep enable-cache: true on integration-coverage-report
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",c6d4d7616e2d448571cd5a50d1550eb68a3ca5b0,4587,false,Copilot App,4,25,36,.github; Makefile; pyproject.toml; uv.lock,-42,3,-39,base; multi-area change; co-authored; downrank docs/tests/benchmarks; downrank low-signal sync item; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Control merge schema evolution via table property in Spark 4.1,- CI: Install only required dependencies in integration test jobs (#4587) (Thanks Kevin Liu and Copilot App!)
+apache/iceberg-python,4f0de5439dbe1c9e5b1912299239572bb748f628,4f0de54,Yuya Ebihara,ebyhry@gmail.com,2026-12-02T05:18:15Z,GitHub,noreply@github.com,2026-12-02T05:18:15Z,Build: Bump pytest from 9.1.1 to 9.2.0 (#4584),"Bumps [pytest](https://github.com/pytest-dev/pytest) from 9.1.1 to 9.2.0.
+- [Release notes](https://github.com/pytest-dev/pytest/releases)
+- [Changelog](https://github.com/pytest-dev/pytest/blob/main/CHANGELOG.rst)
+- [Commits](https://github.com/pytest-dev/pytest/compare/9.1.1...9.2.0)
+
+---
+updated-dependencies:
+- dependency-name: pytest
+  dependency-version: 9.2.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>",6aaaa8cca951e4285ff5e24c1e777f0e7ad0cbbb,4584,false,,2,7,5,pyproject.toml; uv.lock,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump pytest from 9.1.1 to 9.2.0 (#4584) (Thanks Yuya Ebihara!)
+apache/iceberg-python,d54414000f2ae3690ed69bed46f11432d8b159ff,d544140,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-01T21:19:18Z,GitHub,noreply@github.com,2026-12-01T21:19:18Z,Build: Bump virtualenv in uv.lock (#4541),"Resolves all 12 open Dependabot alerts on virtualenv (dev-only via pytest-checkdocs).
+
+Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>",1960c0d548ebdb356b6cdd7c4e193d8585c3bd11,4541,false,Copilot App,1,6,6,uv.lock,-45,3,-42,base; co-authored; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- Build: Bump virtualenv in uv.lock (#4541) (Thanks Kevin Liu and Copilot App!)
+apache/iceberg-python,2a034cc16e7d5ac8dd77bf265388861646b29b74,2a034cc,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:30Z,GitHub,noreply@github.com,2026-12-02T05:04:30Z,Build: Bump mkdocstrings-python from 2.0.9 to 2.0.11 (#4575),"Bumps [mkdocstrings-python](https://github.com/mkdocstrings/python) from 2.0.9 to 2.0.11.
+- [Release notes](https://github.com/mkdocstrings/python/releases)
+- [Changelog](https://github.com/mkdocstrings/python/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/mkdocstrings/python/compare/2.0.9...2.0.11)
+
+---
+updated-dependencies:
+- dependency-name: mkdocstrings-python
+  dependency-version: 2.0.11
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5f2a6f667b140afa6c21a67511ddaa0fcb37f642,4575,false,dependabot[bot],2,5,5,pyproject.toml; uv.lock,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.33; capped LanceDB boost for routine/low-signal commit,Licenses / Notices / Dependencies / Bundles <Thanks Blue and Kevin>,- Build: Bump mkdocstrings-python from 2.0.9 to 2.0.11 (#4575) (Thanks dependabot[bot]!)
+apache/iceberg-python,2d446f32020fb4ed9a7f8b5056b6247c46fa2314,2d446f3,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:57Z,GitHub,noreply@github.com,2026-12-02T05:03:57Z,Build: Bump mkdocs-material from 9.8.0 to 9.8.2 (#4564),"Bumps [mkdocs-material](https://github.com/squidfunk/mkdocs-material) from 9.8.0 to 9.8.2.
+- [Release notes](https://github.com/squidfunk/mkdocs-material/releases)
+- [Changelog](https://github.com/squidfunk/mkdocs-material/blob/master/CHANGELOG)
+- [Commits](https://github.com/squidfunk/mkdocs-material/compare/9.8.0...9.8.2)
+
+---
+updated-dependencies:
+- dependency-name: mkdocs-material
+  dependency-version: 9.8.2
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",f8284c8c2624482dae58b2bb95f9cdb384b44321,4564,false,dependabot[bot],2,5,5,pyproject.toml; uv.lock,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Rename expectedSchema to projection for clarity,- Build: Bump mkdocs-material from 9.8.0 to 9.8.2 (#4564) (Thanks dependabot[bot]!)
+apache/iceberg-python,89a1f5fc3e3f1c14e4f4afdb6a7c084a7fdad1a1,89a1f5f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:41Z,GitHub,noreply@github.com,2026-12-02T05:04:41Z,Build: Bump pydantic from 2.14.1 to 2.14.4 (#4579),"Bumps [pydantic](https://github.com/pydantic/pydantic) from 2.14.1 to 2.14.4.
+- [Release notes](https://github.com/pydantic/pydantic/releases)
+- [Changelog](https://github.com/pydantic/pydantic/blob/main/HISTORY.md)
+- [Commits](https://github.com/pydantic/pydantic/compare/v2.14.1...v2.14.4)
+
+---
+updated-dependencies:
+- dependency-name: pydantic
+  dependency-version: 2.14.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",960f06847241608f05c9e54d037349b83ca7fd31,4579,false,dependabot[bot],1,131,128,uv.lock,-66,3,-63,base; medium churn; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump pydantic from 2.14.1 to 2.14.4 (#4579) (Thanks dependabot[bot]!)
+apache/iceberg-python,e891956b844b8b51b6c8acb57c5948cb6f7c8861,e891956,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:33Z,GitHub,noreply@github.com,2026-12-02T05:03:33Z,Build: Bump actions/setup-python from 7.0.0 to 7.1.0 (#4553),"Bumps [actions/setup-python](https://github.com/actions/setup-python) from 7.0.0 to 7.1.0.
+- [Release notes](https://github.com/actions/setup-python/releases)
+- [Commits](https://github.com/actions/setup-python/compare/5fda3b95a4ea91299a34e894583c3862153e4b97...6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-python
+  dependency-version: 7.1.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",bcfa4fd63c76c59178d87c39abcd0343595ed3da,4553,false,dependabot[bot],8,14,14,.github,-66,3,-63,base; medium file count; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump actions/setup-python from 7.0.0 to 7.1.0 (#4553) (Thanks dependabot[bot]!)
+apache/iceberg-python,a4bb76caa06b7ba0b2361826f1f126584c0f1dde,a4bb76c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-07T22:25:18Z,GitHub,noreply@github.com,2026-12-07T22:25:18Z,Build: Bump filelock from 4.2.1 to 4.3.0 (#4633),"Bumps [filelock](https://github.com/tox-dev/filelock) from 4.2.1 to 4.3.0.
+- [Release notes](https://github.com/tox-dev/filelock/releases)
+- [Changelog](https://github.com/tox-dev/filelock/blob/main/docs/changelog.rst)
+- [Commits](https://github.com/tox-dev/filelock/compare/4.2.1...4.3.0)
+
+---
+updated-dependencies:
+- dependency-name: filelock
+  dependency-version: 4.3.0
+  dependency-type: indirect
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a21229fab35691e42dd39937048c9e83e9630b50,4633,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump filelock from 4.2.1 to 4.3.0 (#4633) (Thanks dependabot[bot]!)
+apache/iceberg-python,22d9ece3137d9dd4f5522dfa036554f6ddf4e8f7,22d9ece,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:26Z,GitHub,noreply@github.com,2026-12-02T12:02:26Z,Build: Bump pypa/cibuildwheel from 4.3.4 to 4.3.5 (#4554),"Bumps [pypa/cibuildwheel](https://github.com/pypa/cibuildwheel) from 4.3.4 to 4.3.5.
+- [Release notes](https://github.com/pypa/cibuildwheel/releases)
+- [Changelog](https://github.com/pypa/cibuildwheel/blob/main/docs/changelog.md)
+- [Commits](https://github.com/pypa/cibuildwheel/compare/b9e566a2b284570af229f6c2a33673410d0389a3...f9b966cfadf4109556cadc5bb39ddb72d0ce664e)
+
+---
+updated-dependencies:
+- dependency-name: pypa/cibuildwheel
+  dependency-version: 4.3.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",1fb656629cbd44768e46dd890e0b69df4a96d89e,4554,false,dependabot[bot],2,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Licenses / Notices / Dependencies / Bundles <Thanks Blue and Kevin>,- Build: Bump pypa/cibuildwheel from 4.3.4 to 4.3.5 (#4554) (Thanks dependabot[bot]!)
+apache/iceberg-python,1fb656629cbd44768e46dd890e0b69df4a96d89e,1fb6566,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:14Z,GitHub,noreply@github.com,2026-12-02T12:02:14Z,Build: Bump actions/upload-artifact/merge from 7.0.1 to 7.0.2 (#4555),"Bumps [actions/upload-artifact/merge](https://github.com/actions/upload-artifact) from 7.0.1 to 7.0.2.
+- [Release notes](https://github.com/actions/upload-artifact/releases)
+- [Commits](https://github.com/actions/upload-artifact/compare/043fb46d1a93c77aae656e7c1c64a875d1fc6a0a...cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+
+---
+updated-dependencies:
+- dependency-name: actions/upload-artifact/merge
+  dependency-version: 7.0.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",72b652d15cd9c578542d1acaf1c3e6bef685612b,4555,false,dependabot[bot],2,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump actions/upload-artifact/merge from 7.0.1 to 7.0.2 (#4555) (Thanks dependabot[bot]!)
+apache/iceberg-python,72b652d15cd9c578542d1acaf1c3e6bef685612b,72b652d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:02:02Z,GitHub,noreply@github.com,2026-12-02T12:02:02Z,Build: Bump pyyaml from 6.0.3 to 6.0.4 (#4557),"Bumps [pyyaml](https://github.com/yaml/pyyaml) from 6.0.3 to 6.0.4.
+- [Release notes](https://github.com/yaml/pyyaml/releases)
+- [Changelog](https://github.com/yaml/pyyaml/blob/6.0.4/CHANGES)
+- [Commits](https://github.com/yaml/pyyaml/compare/6.0.3...6.0.4)
+
+---
+updated-dependencies:
+- dependency-name: pyyaml
+  dependency-version: 6.0.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",383817f25593bc616be6aa4bdff7616df198dbdf,4557,false,dependabot[bot],1,69,51,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump pyyaml from 6.0.3 to 6.0.4 (#4557) (Thanks dependabot[bot]!)
+apache/iceberg-python,383817f25593bc616be6aa4bdff7616df198dbdf,383817f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:01:43Z,GitHub,noreply@github.com,2026-12-02T12:01:43Z,Build: Bump motoserver/moto from 5.0.3 to 5.2.6 in /dev (#4569),"Bumps motoserver/moto from 5.0.3 to 5.2.6.
+
+---
+updated-dependencies:
+- dependency-name: motoserver/moto
+  dependency-version: 5.2.6
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9b8bf2d927efd1186c8cf68988d876038f9202bb,4569,false,dependabot[bot],1,1,1,dev,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Rename expectedSchema to projection for clarity,- Build: Bump motoserver/moto from 5.0.3 to 5.2.6 in /dev (#4569) (Thanks dependabot[bot]!)
+apache/iceberg-python,9b8bf2d927efd1186c8cf68988d876038f9202bb,9b8bf2d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T12:01:30Z,GitHub,noreply@github.com,2026-12-02T12:01:30Z,Build: Bump ray from 2.59.0 to 2.60.1 (#4572),"Bumps [ray](https://github.com/ray-project/ray) from 2.59.0 to 2.60.1.
+- [Release notes](https://github.com/ray-project/ray/releases)
+- [Commits](https://github.com/ray-project/ray/compare/ray-2.59.0...ray-2.60.1)
+
+---
+updated-dependencies:
+- dependency-name: ray
+  dependency-version: 2.60.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",570e06cf9338ace4731525acf9c2ae07a970cef0,4572,false,dependabot[bot],1,19,19,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump ray from 2.59.0 to 2.60.1 (#4572) (Thanks dependabot[bot]!)
+apache/iceberg-python,c6d4d7616e2d448571cd5a50d1550eb68a3ca5b0,c6d4d76,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:57Z,GitHub,noreply@github.com,2026-12-02T05:04:57Z,Build: Bump geoarrow-types from 0.3.0 to 0.4.1 (#4583),"Bumps [geoarrow-types](https://github.com/geoarrow/geoarrow-python) from 0.3.0 to 0.4.1.
+- [Release notes](https://github.com/geoarrow/geoarrow-python/releases)
+- [Commits](https://github.com/geoarrow/geoarrow-python/compare/geoarrow-types-0.3.0...geoarrow-types-0.4.1)
+
+---
+updated-dependencies:
+- dependency-name: geoarrow-types
+  dependency-version: 0.4.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8d1c81425d581f90361644faf2db81aeedca9be8,4583,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump geoarrow-types from 0.3.0 to 0.4.1 (#4583) (Thanks dependabot[bot]!)
+apache/iceberg-python,8d1c81425d581f90361644faf2db81aeedca9be8,8d1c814,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:52Z,GitHub,noreply@github.com,2026-12-02T05:04:52Z,Build: Bump huggingface-hub from 2.3.0 to 2.4.0 (#4582),"Bumps [huggingface-hub](https://github.com/huggingface/huggingface_hub) from 2.3.0 to 2.4.0.
+- [Release notes](https://github.com/huggingface/huggingface_hub/releases)
+- [Commits](https://github.com/huggingface/huggingface_hub/compare/v2.3.0...v2.4.0)
+
+---
+updated-dependencies:
+- dependency-name: huggingface-hub
+  dependency-version: 2.4.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8d1560efa7061e311a0a629d49ca01267607554f,4582,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump huggingface-hub from 2.3.0 to 2.4.0 (#4582) (Thanks dependabot[bot]!)
+apache/iceberg-python,8d1560efa7061e311a0a629d49ca01267607554f,8d1560e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:48Z,GitHub,noreply@github.com,2026-12-02T05:04:48Z,Build: Bump click from 8.5.0 to 8.5.1 (#4581),"Bumps [click](https://github.com/pallets/click) from 8.5.0 to 8.5.1.
+- [Release notes](https://github.com/pallets/click/releases)
+- [Changelog](https://github.com/pallets/click/blob/main/CHANGES.md)
+- [Commits](https://github.com/pallets/click/compare/8.5.0...8.5.1)
+
+---
+updated-dependencies:
+- dependency-name: click
+  dependency-version: 8.5.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ebad06e11ceb7f21659520bc04df9746e03737da,4581,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Spec: Add v4 content stats representation,- Build: Bump click from 8.5.0 to 8.5.1 (#4581) (Thanks dependabot[bot]!)
+apache/iceberg-python,ebad06e11ceb7f21659520bc04df9746e03737da,ebad06e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:44Z,GitHub,noreply@github.com,2026-12-02T05:04:44Z,Build: Bump mypy-boto3-glue from 1.43.118 to 1.44.8 (#4580),"Bumps [mypy-boto3-glue](https://github.com/youtype/mypy_boto3_builder) from 1.43.118 to 1.44.8.
+- [Release notes](https://github.com/youtype/mypy_boto3_builder/releases)
+- [Commits](https://github.com/youtype/mypy_boto3_builder/commits)
+
+---
+updated-dependencies:
+- dependency-name: mypy-boto3-glue
+  dependency-version: 1.44.8
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",89a1f5fc3e3f1c14e4f4afdb6a7c084a7fdad1a1,4580,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump mypy-boto3-glue from 1.43.118 to 1.44.8 (#4580) (Thanks dependabot[bot]!)
+apache/iceberg-python,960f06847241608f05c9e54d037349b83ca7fd31,960f068,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:37Z,GitHub,noreply@github.com,2026-12-02T05:04:37Z,Build: Bump jupyterlab from 4.6.4 to 4.6.6 (#4577),"Bumps [jupyterlab](https://github.com/jupyterlab/jupyterlab) from 4.6.4 to 4.6.6.
+
+---
+updated-dependencies:
+- dependency-name: jupyterlab
+  dependency-version: 4.6.6
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",4f9ac687c4895383d28d6118785b12c8d7fa7cd1,4577,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump jupyterlab from 4.6.4 to 4.6.6 (#4577) (Thanks dependabot[bot]!)
+apache/iceberg-python,4f9ac687c4895383d28d6118785b12c8d7fa7cd1,4f9ac68,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:34Z,GitHub,noreply@github.com,2026-12-02T05:04:34Z,Build: Bump mypy-boto3-dynamodb from 1.43.116 to 1.44.0 (#4576),"Bumps [mypy-boto3-dynamodb](https://github.com/youtype/mypy_boto3_builder) from 1.43.116 to 1.44.0.
+- [Release notes](https://github.com/youtype/mypy_boto3_builder/releases)
+- [Commits](https://github.com/youtype/mypy_boto3_builder/commits)
+
+---
+updated-dependencies:
+- dependency-name: mypy-boto3-dynamodb
+  dependency-version: 1.44.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2a034cc16e7d5ac8dd77bf265388861646b29b74,4576,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump mypy-boto3-dynamodb from 1.43.116 to 1.44.0 (#4576) (Thanks dependabot[bot]!)
+apache/iceberg-python,5f2a6f667b140afa6c21a67511ddaa0fcb37f642,5f2a6f6,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:26Z,GitHub,noreply@github.com,2026-12-02T05:04:26Z,Build: Bump polars from 2.1.0 to 2.2.0 (#4574),"Bumps [polars](https://github.com/pola-rs/polars) from 2.1.0 to 2.2.0.
+- [Release notes](https://github.com/pola-rs/polars/releases)
+- [Commits](https://github.com/pola-rs/polars/compare/py-2.1.0...py-2.2.0)
+
+---
+updated-dependencies:
+- dependency-name: polars
+  dependency-version: 2.2.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",175700c630e4e8be097abfc2ea257ee1d9aed7b4,4574,false,dependabot[bot],1,13,13,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,"Core, Spark: Rename RequiresRemoteScanPlanning to SupportsDistributedScanPlanning",- Build: Bump polars from 2.1.0 to 2.2.0 (#4574) (Thanks dependabot[bot]!)
+apache/iceberg-python,175700c630e4e8be097abfc2ea257ee1d9aed7b4,175700c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:23Z,GitHub,noreply@github.com,2026-12-02T05:04:23Z,Build: Bump google-auth from 2.62.0 to 2.63.1 (#4573),"Bumps [google-auth](https://github.com/googleapis/google-cloud-python) from 2.62.0 to 2.63.1.
+- [Release notes](https://github.com/googleapis/google-cloud-python/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-documentai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-python/compare/google-auth-v2.62.0...google-auth-v2.63.1)
+
+---
+updated-dependencies:
+- dependency-name: google-auth
+  dependency-version: 2.63.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9cd334682c5424567297a1acbbf6db33f5bd8488,4573,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump google-auth from 2.62.0 to 2.63.1 (#4573) (Thanks dependabot[bot]!)
+apache/iceberg-python,ac387c8ec508a2742928ee3661e10adf2e864636,ac387c8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:13Z,GitHub,noreply@github.com,2026-12-02T05:04:13Z,Build: Bump prek from 0.5.7 to 0.5.11 (#4570),"Bumps [prek](https://github.com/j178/prek) from 0.5.7 to 0.5.11.
+- [Release notes](https://github.com/j178/prek/releases)
+- [Changelog](https://github.com/j178/prek/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/j178/prek/compare/v0.5.7...v0.5.11)
+
+---
+updated-dependencies:
+- dependency-name: prek
+  dependency-version: 0.5.11
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",6698190aa9d8b5849bf5961197e1ade836f32736,4570,false,dependabot[bot],1,13,13,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump prek from 0.5.7 to 0.5.11 (#4570) (Thanks dependabot[bot]!)
+apache/iceberg-python,6698190aa9d8b5849bf5961197e1ade836f32736,6698190,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:08Z,GitHub,noreply@github.com,2026-12-02T05:04:08Z,Build: Bump rustfs/rustfs from 1.0.4 to 1.0.6 in /dev (#4568),"Bumps rustfs/rustfs from 1.0.4 to 1.0.6.
+
+---
+updated-dependencies:
+- dependency-name: rustfs/rustfs
+  dependency-version: 1.0.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",cfa173bc153bff658001471097eea379f9065eae,4568,false,dependabot[bot],2,2,2,dev,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump rustfs/rustfs from 1.0.4 to 1.0.6 in /dev (#4568) (Thanks dependabot[bot]!)
+apache/iceberg-python,cfa173bc153bff658001471097eea379f9065eae,cfa173b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:04Z,GitHub,noreply@github.com,2026-12-02T05:04:04Z,Build: Bump pandas from 3.1.0 to 3.1.1 (#4567),"Bumps [pandas](https://github.com/pandas-dev/pandas) from 3.1.0 to 3.1.1.
+- [Release notes](https://github.com/pandas-dev/pandas/releases)
+- [Commits](https://github.com/pandas-dev/pandas/compare/v3.1.0...v3.1.1)
+
+---
+updated-dependencies:
+- dependency-name: pandas
+  dependency-version: 3.1.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a9caac53e5125b94269998f0fe8e939942c597c9,4567,false,dependabot[bot],1,60,60,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,https://github.com/apache/iceberg/milestone/59,- Build: Bump pandas from 3.1.0 to 3.1.1 (#4567) (Thanks dependabot[bot]!)
+apache/iceberg-python,a9caac53e5125b94269998f0fe8e939942c597c9,a9caac5,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:01Z,GitHub,noreply@github.com,2026-12-02T05:04:01Z,Build: Bump duckdb from 2.0.0 to 2.0.1 (#4565),"Bumps [duckdb](https://github.com/duckdb/duckdb-python) from 2.0.0 to 2.0.1.
+- [Release notes](https://github.com/duckdb/duckdb-python/releases)
+- [Commits](https://github.com/duckdb/duckdb-python/compare/v2.0.0...v2.0.1)
+
+---
+updated-dependencies:
+- dependency-name: duckdb
+  dependency-version: 2.0.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2d446f32020fb4ed9a7f8b5056b6247c46fa2314,4565,false,dependabot[bot],1,18,18,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump duckdb from 2.0.0 to 2.0.1 (#4565) (Thanks dependabot[bot]!)
+apache/iceberg-python,f8284c8c2624482dae58b2bb95f9cdb384b44321,f8284c8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:54Z,GitHub,noreply@github.com,2026-12-02T05:03:54Z,Build: Bump sqlalchemy from 2.1.6 to 2.1.9 (#4563),"Bumps [sqlalchemy](https://github.com/sqlalchemy/sqlalchemy) from 2.1.6 to 2.1.9.
+- [Release notes](https://github.com/sqlalchemy/sqlalchemy/releases)
+- [Changelog](https://github.com/sqlalchemy/sqlalchemy/blob/main/CHANGES.rst)
+- [Commits](https://github.com/sqlalchemy/sqlalchemy/commits)
+
+---
+updated-dependencies:
+- dependency-name: sqlalchemy
+  dependency-version: 2.1.9
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d0a571b19b4b7cd8a15352ce8833a7d487c89c51,4563,false,dependabot[bot],1,74,74,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Fix Internal to Generic conversion of TIMESTAMP_NANO,- Build: Bump sqlalchemy from 2.1.6 to 2.1.9 (#4563) (Thanks dependabot[bot]!)
+apache/iceberg-python,d0a571b19b4b7cd8a15352ce8833a7d487c89c51,d0a571b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:51Z,GitHub,noreply@github.com,2026-12-02T05:03:51Z,Build: Bump azure-identity from 1.26.0 to 1.27.0 (#4562),"Bumps [azure-identity](https://github.com/Azure/azure-sdk-for-python) from 1.26.0 to 1.27.0.
+- [Release notes](https://github.com/Azure/azure-sdk-for-python/releases)
+- [Commits](https://github.com/Azure/azure-sdk-for-python/compare/azure-identity_1.26.0...azure-identity_1.27.0)
+
+---
+updated-dependencies:
+- dependency-name: azure-identity
+  dependency-version: 1.27.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8c0b48f06e906c7033add3d89af3441232cefae8,4562,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump azure-identity from 1.26.0 to 1.27.0 (#4562) (Thanks dependabot[bot]!)
+apache/iceberg-python,8c0b48f06e906c7033add3d89af3441232cefae8,8c0b48f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:47Z,GitHub,noreply@github.com,2026-12-02T05:03:47Z,Build: Bump google-cloud-bigquery from 3.46.2 to 3.47.0 (#4560),"Bumps [google-cloud-bigquery](https://github.com/googleapis/google-cloud-python) from 3.46.2 to 3.47.0.
+- [Release notes](https://github.com/googleapis/google-cloud-python/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-python/blob/main/packages/google-cloud-documentai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-python/compare/google-cloud-bigquery-v3.46.2...google-cloud-bigquery-v3.47.0)
+
+---
+updated-dependencies:
+- dependency-name: google-cloud-bigquery
+  dependency-version: 3.47.0
+  dependency-type: direct:development
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",0547ddd65556be3550de3f04cd049a4fabf3f1d3,4560,false,dependabot[bot],1,3,3,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump google-cloud-bigquery from 3.46.2 to 3.47.0 (#4560) (Thanks dependabot[bot]!)
+apache/iceberg-python,0547ddd65556be3550de3f04cd049a4fabf3f1d3,0547ddd,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:43Z,GitHub,noreply@github.com,2026-12-02T05:03:43Z,Build: Bump cython from 3.3.0 to 3.3.1 (#4559),"Bumps [cython](https://github.com/cython/cython) from 3.3.0 to 3.3.1.
+- [Release notes](https://github.com/cython/cython/releases)
+- [Changelog](https://github.com/cython/cython/blob/master/CHANGES.rst)
+- [Commits](https://github.com/cython/cython/compare/3.3.0...3.3.1)
+
+---
+updated-dependencies:
+- dependency-name: cython
+  dependency-version: 3.3.1
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5fc03406f86e3de2327925c90b7f7dea9c6ea0f1,4559,false,dependabot[bot],1,34,34,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump cython from 3.3.0 to 3.3.1 (#4559) (Thanks dependabot[bot]!)
+apache/iceberg-python,5fc03406f86e3de2327925c90b7f7dea9c6ea0f1,5fc0340,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:40Z,GitHub,noreply@github.com,2026-12-02T05:03:40Z,Build: Bump cachetools from 7.2.5 to 8.0.2 (#4558),"Bumps [cachetools](https://github.com/tkem/cachetools) from 7.2.5 to 8.0.2.
+- [Changelog](https://github.com/tkem/cachetools/blob/master/CHANGELOG.rst)
+- [Commits](https://github.com/tkem/cachetools/compare/v7.2.5...v8.0.2)
+
+---
+updated-dependencies:
+- dependency-name: cachetools
+  dependency-version: 8.0.2
+  dependency-type: direct:production
+  update-type: version-update:semver-major
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",846607321d8046c24e5612ff235f0d33dc1d3f95,4558,false,dependabot[bot],1,7,7,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Core: Add properties to InMemoryFileIO,- Build: Bump cachetools from 7.2.5 to 8.0.2 (#4558) (Thanks dependabot[bot]!)
+apache/iceberg-python,846607321d8046c24e5612ff235f0d33dc1d3f95,8466073,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:37Z,GitHub,noreply@github.com,2026-12-02T05:03:37Z,Build: Bump actions/setup-java from 6.1.0 to 6.3.0 (#4556),"Bumps [actions/setup-java](https://github.com/actions/setup-java) from 6.1.0 to 6.3.0.
+- [Release notes](https://github.com/actions/setup-java/releases)
+- [Commits](https://github.com/actions/setup-java/compare/b843ebf9b913146b38da2eaa7aeddf76074ae1ad...d1374f8ac74474200d16ef8ecee22c7ae7a51880)
+
+---
+updated-dependencies:
+- dependency-name: actions/setup-java
+  dependency-version: 6.3.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",e891956b844b8b51b6c8acb57c5948cb6f7c8861,4556,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump actions/setup-java from 6.1.0 to 6.3.0 (#4556) (Thanks dependabot[bot]!)
+apache/iceberg-python,bcfa4fd63c76c59178d87c39abcd0343595ed3da,bcfa4fd,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:03:10Z,GitHub,noreply@github.com,2026-12-02T05:03:10Z,Build: Bump the codeql-action group across 1 directory with 2 updates (#4552),"Bumps the codeql-action group with 2 updates in the / directory: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.1 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...915412ff23e8b7659517e607487dbeae018f2934)
+
+Updates `github/codeql-action/analyze` from 4.39.1 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/9b3254085494b55a0f7c4c2b3d2d52cc712ce370...915412ff23e8b7659517e607487dbeae018f2934)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a7e99dca22ee0e78fc6b992b15837eb98248849a,4552,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- Build: Bump the codeql-action group across 1 directory with 2 updates (#4552) (Thanks dependabot[bot]!)
+apache/iceberg-python,2308f9939cc7a6ac7b4b528853113ce860a75aae,2308f99,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-26T08:06:27Z,GitHub,noreply@github.com,2026-11-26T08:06:27Z,Build: Bump zizmorcore/zizmor-action from 0.6.2 to 0.8.1 (#3920),"* Build: Bump zizmorcore/zizmor-action from 0.6.2 to 0.8.1
+
+Bumps [zizmorcore/zizmor-action](https://github.com/zizmorcore/zizmor-action) from 0.6.2 to 0.8.1.
+- [Release notes](https://github.com/zizmorcore/zizmor-action/releases)
+- [Commits](https://github.com/zizmorcore/zizmor-action/compare/3dc1ecc9bcb9e94e9b2c709687979e1298497054...45d7276c9ca790aabd705e31ca99c6185c3e76dd)
+
+---
+updated-dependencies:
+- dependency-name: zizmorcore/zizmor-action
+  dependency-version: 0.6.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Use self-repository syntax for reusable workflows
+
+Fixes the zizmor self-repository finding.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Bump allowlist-check to v1.0.4 for self-repository syntax support
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",926808efce03c5833d0b8b64cf7510aa0d6e3627,3920,false,Isaac; dependabot[bot]; Fokko Driesprong,4,5,5,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,"- Build: Bump zizmorcore/zizmor-action from 0.6.2 to 0.8.1 (#3920) (Thanks dependabot[bot], Isaac, and Fokko Driesprong!)"
+apache/iceberg-python,dc0216ac799bee1ae93f309f369e619c08e4def9,dc0216a,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-23T21:40:53Z,GitHub,noreply@github.com,2026-11-23T21:40:53Z,Build: Bump mistune from 3.3.3 to 3.3.4 (#4473),"Bumps [mistune](https://github.com/lepture/mistune) from 3.3.3 to 3.3.4.
+- [Release notes](https://github.com/lepture/mistune/releases)
+- [Changelog](https://github.com/lepture/mistune/blob/main/docs/changes.rst)
+- [Commits](https://github.com/lepture/mistune/compare/v3.3.3...v3.3.4)
+
+---
+updated-dependencies:
+- dependency-name: mistune
+  dependency-version: 3.3.4
+  dependency-type: indirect
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",736181485276e12b1ab1f04980ac7db29c933f94,4473,false,dependabot[bot],1,11,11,uv.lock,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.32; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump mistune from 3.3.3 to 3.3.4 (#4473) (Thanks dependabot[bot]!)
+apache/iceberg-python,9cd334682c5424567297a1acbbf6db33f5bd8488,9cd3346,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-02T05:04:16Z,GitHub,noreply@github.com,2026-12-02T05:04:16Z,Build: Bump amazon/aws-cli from 2.38.5 to 2.42.3 in /dev (#4571),"Bumps amazon/aws-cli from 2.38.5 to 2.42.3.
+
+---
+updated-dependencies:
+- dependency-name: amazon/aws-cli
+  dependency-version: 2.42.3
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ac387c8ec508a2742928ee3661e10adf2e864636,4571,false,dependabot[bot],2,2,2,dev,-78,3,-75,base; co-authored; downrank bot; downrank dependency bump; downrank narrow CLI change; downrank routine build/deps; has PR number; LanceDB similarity 0.32; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump amazon/aws-cli from 2.38.5 to 2.42.3 in /dev (#4571) (Thanks dependabot[bot]!)

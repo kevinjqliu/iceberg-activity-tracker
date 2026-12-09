@@ -1,0 +1,826 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-cpp,4002e3139d1eb7b750a3dc73cbef0e1fc50f7650,4002e31,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-11-22T08:21:51-08:00,GitHub,noreply@github.com,2026-11-23T00:21:51+08:00,feat(scan): Support split and parallel scans - Part-3: lazy split and group planning (#1113),"## What this PR does
+
+Adds task-group planning for parallel scans, on top of the byte ranges from #976 and the range-aware Parquet reads from #1002:
+
+- `DataTableScan::PlanTasksStream()` — lazy, fallible stream of `FileScanTaskGroup`
+- `DataTableScan::PlanTasks()` — the same, collected into a vector
+
+Eligible Parquet files are split into byte ranges, and the tasks are packed into groups of roughly `read.split.target-size` bytes.
+
+## How it works
+
+```
+          PlanFilesStream()
+                 |
+                 v
+          Whole Parquet file larger than target? -- no --> keep task as is
+                 |
+                yes
+                 v
+          Valid manifest split_offsets?
+             | yes                    | no
+             v                        v
+          merge intervals          fixed-size byte ranges
+          toward target            (shorter final range if needed)
+                 |                    |
+                 +---------+----------+
+                           v
+                 pack tasks into groups
+                           |
+                           v
+                  FileScanTaskGroup stream
+```
+
+**Packing** — follows Java Iceberg’s first-fit and eviction rules:
+
+- task weight = `max(range bytes + delete content bytes, (1 + delete files) * open-file-cost)`; a deletion vector counts its blob size, not its container file size
+- a task joins the first open group that still fits
+- at most `planning-lookback` groups stay open; when a new one opens, the largest open group is closed first
+- at most 1,024 tasks per group; a task heavier than the target becomes its own group
+
+**Files that stay whole:** files at or below the target size, non-Parquet files, and Parquet files whose valid manifest offsets yield only one range.
+
+## Settings
+
+| Property | Default | Resolves from |
+|---|---|---|
+| `read.split.target-size` | 128 MB | scan option > table property > default |
+| `read.split.planning-lookback` | 10 | same |
+| `read.split.open-file-cost` | 4 MB | same |
+
+Malformed or invalid values fail planning before any planning work starts.
+
+## Stream behavior
+
+Single pass, lazy, owns the underlying task stream and its metrics, and can outlive the scan. An executor set with `PlanWith()` is borrowed and must stay alive until the group stream is destroyed. Destroying the stream mid-consumption releases all planning resources. The stream retains the current file’s remaining splits across calls to `Next()`. Splitting requires no data-file I/O or Parquet bundle registration.
+
+## Tests
+
+- `table_test` (core-only, includes `ScanTaskPlanningTest`): split coverage and merging, delete files and residual filters carried into every split, mixed Parquet/Avro groups, the Java weight formula, group packing (first fit, lookback, 1,024 cap, oversized singleton), settings precedence and errors, incremental consumption, early destruction.
+- Bundled `scan_test`, across manifest format versions: split offsets used with no footer read (the file path does not exist), fixed-size ranges for missing or invalid offsets, files at or below target stay whole, every row read exactly once across splits, scan option beats table property, no-snapshot scans, delete files carried into every split.
+
+`pre-commit` is clean.
+
+## Related
+
+Part 1 #976 · Part 2a #1002 · Part 2b #1062 · Part 2c #1065. The bounded parallel reader and end-to-end validation follow in later parts.",cc20e0ec60798a5a3ecb3cd10ab0bb037d0dce7e,1113,false,,10,1249,0,src,101,6,107,"base; feature/api verb; strategic: deletion vector, manifest; summary signal: deletion vector; deletion vector signal; medium file count; large churn; has PR number; LanceDB similarity 0.20",Spark 3.4 | 3.5: Enable remote scan planning <Prashant Singh>,- feat(scan): Support split and parallel scans - Part-3: lazy split and group planning (#1113) (Thanks kamcheungting-db!)
+apache/iceberg-cpp,f4bf5b32e0f4c565a96e4934798332566d743483,f4bf5b3,lishuxu,lishuxu@gmail.com,2026-12-02T09:30:39+08:00,GitHub,noreply@github.com,2026-12-02T09:30:39+08:00,feat(rest): support OAuth2 token exchange refresh and recovery (#1132),"Honor `token-exchange-enabled` for credential-based catalog and contextual
+session refreshes. Add Basic-authenticated recovery for expired tokens and
+one final recovery attempt after retries, while preserving session identity
+and public API compatibility.",7bb9f48f9ed037c0fb49840cb7de5fbd1e99958b,1132,false,,12,1328,84,src,84,7,91,base; feature/api verb; important area: rest; strategic: catalog; medium file count; large churn; has PR number; LanceDB similarity 0.23,Flink: Support UUID type in Avro and Parquet readers and writers,- feat(rest): support OAuth2 token exchange refresh and recovery (#1132) (Thanks lishuxu!)
+apache/iceberg-cpp,60447e78c3bcb738efb85f09b734b9aaea0cd72c,60447e7,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-12-01T01:59:08-08:00,GitHub,noreply@github.com,2026-12-01T17:59:08+08:00,feat(data): Support split and parallel scans - Part-4: bounded parallel Arrow reader (#1167),"## What this PR does
+
+Adds `ParallelScanReader` (`iceberg/data/parallel_scan_reader.h`), which reads the groups of a `FileScanTaskGroupStream` (from #1113) with a fixed set of workers on a caller-provided executor and returns one Arrow C stream.
+
+```cpp
+auto groups = scan->PlanTasksStream();
+auto stream = ParallelScanReader::Open(
+    std::move(*groups), {.reader_options = reader_options,
+                         .executor = &executor,
+                         .worker_count = 8,
+                         .max_queued_batches = 16,
+                         .max_queued_bytes = 64 << 20});
+```
+
+## How it works
+
+```
+                          ParallelScanReader::Open(groups, options)
+                                       │ validate options, build the projected Arrow schema,
+                                       │ make one FileScanTaskReader + ArrowBatchSizer per worker
+                                       v
+  ┌──────────────────────────────── workers 1..N ────────────────────────────────┐
+  │                                                                              │
+  │  ClaimGroup()                                                                │
+  │    yield if busy; otherwise call groups->Next() outside all locks            │
+  │    (one worker at a time)          │                                         │
+  │                                    ├─ group ──> release token, read it       │
+  │                                    ├─ end   ──> destroy group stream, done   │
+  │                                    └─ error ──> Stop(error)                  │
+  │                                                                              │
+  │  for each task in the group, in order:                                       │
+  │    reader.Open(task) ──> check task schema == projected schema               │
+  │      for each batch:                                                         │
+  │        sizer.Measure(batch)   preflight overflow checks, then sum buffer     │
+  │                               spans (children, dictionaries, variadic)       │
+  │        TryEnqueue(worker)      admit the head ticket if it fits;             │
+  │                                otherwise keep the batch and yield            │
+  └───────────────────────────────────────┬──────────────────────────────────────┘
+                                          v
+                ┌──────────── output queue ─────────────┐
+                │ admit when:                           │
+                │   count < max_queued_batches  AND     │
+                │   charge <= max_queued_bytes:         │
+                │     queued + charge <= budget         │
+                │   charge >  max_queued_bytes:         │
+                │     queue is empty (sole batch)       │
+                └───────────────────┬───────────────────┘
+                                    v
+                    get_next ──> pop front, subtract charge, wake producers
+                                 (caller owns the array from here)
+                    end of stream when all workers finished and the queue is empty
+
+  Stop(error)  (first error wins)        release() between callbacks
+    stop new work                           stop new work
+    release queued batches                  release queued batches
+    get_next returns EIO;                   wait for running callbacks and submissions
+    get_last_error() gives the message      destroy the group stream
+                                            returned arrays stay valid
+```
+
+- **Planning.** Workers claim groups through a planning token: only one calls the single-pass group stream at a time, and never under a lock. The stream is destroyed as soon as it is exhausted, so planning metrics are reported at EOF.
+- **Reading.** Each worker owns a `FileScanTaskReader`. Residual filters are always enforced (`apply_residuals` is forced on). The projected schema must contain every field referenced by the task residual. Each task stream's schema is compared with the projected schema before its batches are read.
+- **Queue.** Batches enter a queue bounded by count (`max_queued_batches`) and by charged bytes (`max_queued_bytes`). Producers are admitted in FIFO order. A batch larger than the byte budget enters only an empty queue, as its sole batch. Zero-byte batches still count toward the batch limit. A worker holds at most one completed batch while it waits and yields its executor thread.
+- **Charging.** `ArrowBatchSizer` currently estimates a batch's charge as the checked sum of the spans of all present buffers, including children, dictionaries, and variadic buffers. Before nanoarrow sizes anything, it checks offsets, lengths, buffer, child, and dictionary counts, and every layout-dependent size product for overflow. List views and run-end encoded arrays are rejected.
+- **Errors and release.** The first planning, read, schema, or sizing error stops new work, releases queued batches, and is returned from the next `get_next` as `EIO`. For task read errors, `get_last_error()` includes the file path and, for splits, the byte range. Releasing the stream between callbacks stops the workers, releases batches that were not returned, and waits for running callbacks; batches already returned stay valid. Queued executor callbacks that run later see the stop flag and return.
+
+`iceberg_data` now links `Threads::Threads` unconditionally, including with `ICEBERG_SPDLOG=OFF`.
+
+The queue limits bound admission, not process memory: format reader buffers, delete indexes, and arrays already returned to the caller are outside the budget. The header documents this, the per-worker memory estimate, and the preconditions (registered format factories, a `FileIO` that supports concurrent reads, immutable task metadata, a read executor that outlives the stream and its accepted callbacks, a planning executor that outlives the stream, and matching `case_sensitive`).
+
+## Tests
+
+The parallel reader and batch sizer tests are part of `scan_test` (`ICEBERG_BUILD_BUNDLE=ON`). The parallel reader unit tests use hand-built groups and a scoped fake reader registered for Parquet and Avro:
+
+- zero, one, and many groups; 1 versus N workers return the same rows; mixed formats in a group; residuals enforced
+- task-local order across interleaved groups
+- executor submission failures, planning handoff, and workers yielding under queue backpressure
+- schema mismatch, open failure, read failure (with the file range in the message), reader exceptions, and planning failures and exceptions; errors are sticky
+- bytes binding before count, count binding before bytes, zero-byte batches, oversized singletons, and mixed small and oversized batches
+- releasing between callbacks while producers wait, releasing without reading, and callers keeping a returned array after release; every fake array is released exactly once
+- the group stream is destroyed at the end of planning, and its destructor can query metrics
+- `ArrowBatchSizer`: fixed width, sliced, variable width, nested, dictionary, string view, zero-column structs, unsupported list views, and overflow and malformed-count rejections
+
+A planned historical scan also checks that a missing residual field is reported rather than silently dropping rows. The bundle-enabled `scan_test` passes locally. Real Parquet and Avro tables are covered in Part-5. `pre-commit` is clean.",11be7bd0c796f9ab544d922f6b565691d8e6f8de,1167,false,,18,3359,76,cmake_modules; src,84,6,90,base; feature/api verb; community signal: fileio; medium file count; large churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.19,"Core, Spark: Rename RequiresRemoteScanPlanning to SupportsDistributedScanPlanning",- feat(data): Support split and parallel scans - Part-4: bounded parallel Arrow reader (#1167) (Thanks kamcheungting-db!)
+apache/iceberg-cpp,abb946bd4f50616ef7fd3c659b8175bcd78f4d6c,abb946b,Xinli Shang,shangx@uber.com,2026-12-01T23:41:28-08:00,GitHub,noreply@github.com,2026-12-02T15:41:28+08:00,feat(encryption): add EncryptionManager with plaintext and standard implementations (#1071),"Part of the envelope encryption stack for #988.
+
+Adds `EncryptionManager`/`EncryptionManagerRegistry` (the pluggable manager interface
+and factory) and `StandardEncryptionManager`, the envelope encryption manager compatible
+with Java's `StandardEncryptionManager`:
+
+- Table master key in the KMS, key encryption keys (KEKs) wrapped by the KMS and rotated
+  on demand after 730 days (NIST SP 800-57), manifest-list key metadata AES-GCM encrypted
+  by a KEK with the KEK timestamp as AAD.
+- Unwrapped KEKs are reused for up to one hour.
+- The standard manager guards its mutable key state with a single mutex.
+- File wrappers expose raw files and key metadata for format-native encryption and
+  provide an AGS1 stream path. AGS1 reads use the encrypted length from key metadata.
+
+The manager interface, registry, and plaintext implementation live in core. The standard
+implementation is gated behind `ICEBERG_ENCRYPTION` in the bundle. `EncryptionUtil::MakeEncryptionManager`
+selects plaintext for tables without a key ID and uses the registered factory for encrypted tables.
+
+Extends `encryption_test` and `crypto_test` to cover manager selection, manifest-list
+decryption against a Java-produced fixture, key registration/decryption round trips,
+KEK rotation, and unwrapped-key cache expiry.",f4bf5b32e0f4c565a96e4934798332566d743483,1071,false,,36,2452,141,dev; src,78,6,84,"base; feature/api verb; strategic: encryption, manifest; large file count; large churn; multi-area change; has PR number; LanceDB similarity 0.22",Add idempotency adapter and E2E coverage,- feat(encryption): add EncryptionManager with plaintext and standard implementations (#1071) (Thanks Xinli Shang!)
+apache/iceberg-cpp,6e732c9fb60bc2226079be175536daa34c76033b,6e732c9,Xiening Dai,xndai@users.noreply.github.com,2026-12-08T00:01:31-08:00,GitHub,noreply@github.com,2026-12-08T16:01:31+08:00,feat(stats): derive content_stats types and stats field IDs (#1128),"Closes #1127. Part of #1107.
+
+Adds `ContentStatsUtil` (`src/iceberg/stats/content_stats_util.{h,cc}`) for the v4 `content_stats` struct, following the spec's [Content Stats](https://iceberg.apache.org/spec/#content-stats) section (apache/iceberg#14234; `total_bytes` from apache/iceberg#18308). `BaseId`, `FieldId` and `StatOffset` map between table field IDs and stats IDs (`10_000 + 200 * field-id`, and 9000/9200 for `_last_updated_sequence_number`/`_row_id`). `StatsWriteType(schema, MetricsConfig)` builds the struct a writer puts in manifests: bounds for `truncate`/`full` (`geo_lower`/`geo_upper` structs for geo types), the counts, `nan_value_count` for float/double, `total_bytes` for variable-length types, and no stats for fields in lists or maps. `StatsReadType(schema, field_ids)` builds the projection a reader asks for.
+
+This ports Java's `StatsUtil` with one difference. The spec includes `null_value_count` for optional fields only, but Java writes it for every field since apache/iceberg#17413, and a required field inside an optional struct can still be null. The write type follows the spec, and the read type also projects the count for required fields, so stats written by Java are read.
+
+## Testing
+
+New `content_stats_util_test.cc` (13 tests, in `schema_test`):
+
+- **ID math**: `BaseId`, `FieldId` and `StatOffset` round-trip every offset for several field IDs, including the last storable ID (999_949), plus the reserved `_last_updated_sequence_number`/`_row_id` ranges, the unassigned 9_400-9_999 (NotSupported) and out-of-range IDs (InvalidArgument).
+- **Spec examples**: the `id`/`data` and geometry `location` examples from the spec, compared field by field (IDs, names, types, docs), with `geo_lower`/`geo_upper` for geometry and geography.
+- **Types and modes**: every primitive type plus variant, required and optional (which stats are present and the bound types); `none`/`counts`/`truncate`/`full` and per-column overrides through `MetricsConfig`.
+- **Schema shapes**: nested structs (`_`-joined names), fields in lists and maps skipped, field IDs too large to store.
+- **Read type**: mode `full`, deduplicated and sorted, unknown IDs ignored, covers the write type; projected with `Project()` against Java-shaped stats (required `null_value_count` read) and spec-shaped stats (read as null).
+
+`cmake --build`, the full ctest suite, `pre-commit` and clang-tidy 22.1.8 pass locally.",ffbc22421890970a1c24fe8938f5e59766886e0c,1128,false,,7,1173,0,src,74,6,80,"base; strategic: manifest, round-trip, v4, variant; summary signal: round-trip; community signal: geography, geometry; medium file count; large churn; has PR number; LanceDB similarity 0.19","API, Core: Only include required stats fields",- feat(stats): derive content_stats types and stats field IDs (#1128) (Thanks Xiening Dai!)
+apache/iceberg-cpp,6f00fd9e1e3c45628291f330fc1880cd75df4089,6f00fd9,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-11-22T15:40:31-08:00,GitHub,noreply@github.com,2026-11-23T07:40:31+08:00,feat(expression): implement StartsWith in StrictMetricsEvaluator (#1154),"### **Problem**
+
+Support for StartsWith metadata-based pruning
+
+StrictMetricsEvaluator is called from DeleteFiles or OverwriteFiles for metadata-based evaluation / pruning. It checks whether every row in a data file is guaranteed to match the predicate. It is important to make sure we don't have false positives here, otherwise we will have correctness issues.
+
+Per the spec, string lower_bounds and upper_bounds are stored in manifest entries as UTF-8 bytes. The bounds are drawn only from non-null values in a column. If the column contains null, startsWith doesn't match all rows, so return false.
+
+**_Edge case:_** Writers can truncate the bounds (for example truncate(16)). Even with truncation, lower_bound <= min and max <= upper_bound still hold, so checking both bounds would still be safe. Note: If a bound was truncated shorter than the prefix, StartsWith should return false.
+
+### **Fix**
+
+Java Reference Implementation: [StrictEvalVisitor.java](https://github.com/apache/iceberg/blob/282ff355692a71e6e974fa96c5ecd8bd9e3d5fe2/api/src/main/java/org/apache/iceberg/expressions/StrictEvalVisitor.java#L386)
+
+For StartsWith to return true, these are the conditions:
+- Top-level column reference (not a transform or nested column, where null counts may be missing).
+- No nulls (CanContainNulls needs to be false).
+- Both lower_bounds and upper_bounds should be present.
+- Both bounds start with the prefix.
+
+NotStartsWith will be handled in a separate follow-up PR to keep changes small, however Not(NotStartsWith) gets rewritten as StartsWith, so included a test case for this.
+
+### **Tests**
+Mostly ported the StartsWith tests from Java, plus some cases:
+* missing bound
+* optional columns with and without null counts
+* nested string columns with stats
+* transform terms
+* non-string/null bind rejection,
+* Not(NotStartsWith(...)) rewrite
+* multibyte UTF-8 strings.
+
+To verify my understanding, also wrote an e2e test in delete_files_test.cc (not included in this PR to keep the diff small) using Parquet files with truncated bounds, Avro manifests, DeleteFiles::DeleteFromRowFilter, and TableScan to verify the full flow, I considered including this test in the current PR, but felt like an overkill.",4002e3139d1eb7b750a3dc73cbef0e1fc50f7650,1154,false,,2,218,3,src,73,5,78,base; feature/api verb; strategic: manifest; medium churn; correctness signal; has PR number; LanceDB similarity 0.16,GCP: Add service account impersonation support for BigQueryMetastoreCatalog <Joy Haldar>,- feat(expression): implement StartsWith in StrictMetricsEvaluator (#1154) (Thanks Deepak N!)
+apache/iceberg-cpp,ecb8c0e3989e3bfd06c84cfc113b3ade84e0fe34,ecb8c0e,Xiening Dai,xndai@users.noreply.github.com,2026-11-27T18:54:18-08:00,GitHub,noreply@github.com,2026-11-28T10:54:18+08:00,feat(util): add Mumbling bitmap reader (#1126),"Adds an internal reader for the [Mumbling bitmap format](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md) (a draft spec, apache/iceberg#16518), which v4 manifest deletion vectors use (`manifest_info.dv`, `tracking.deleted_positions` and `tracking.replaced_positions`). Because the spec is a draft, the header is `util/mumbling_bitmap_internal.h` and isn't installed.
+
+`MumblingBitmapView::Make()` wraps the serialized bytes without copying them. In scan planning those bytes belong to the root manifest entry, which outlives the planning of its leaf manifest. `Make()` checks the header, the PFOR-encoded descriptor array ([Appendix A](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md#appendix-a-pfor-encoding-for-unsigned-bytes)), the descriptor types, and the container sizes against the buffer, so `Contains()` never reads out of bounds. Like the Java reader, it doesn't validate container contents. Sparse-container lookups use SSE2 on x86-64 and a portable SWAR search elsewhere; no compiler flags are added.
+
+Tests cover the spec examples, malformed input (including the vectors from Java's `TestMumblingBitmap`), and the Java-generated fixtures from apache/iceberg-go#1750. `mumbling_bitmap_benchmark` (built with `-DICEBERG_BUILD_BENCHMARKS=ON`) measures decoding and lookups.
+
+Benchmark against the Java reader on the same input bytes (Release; gcc-14 with Google Benchmark, JDK 17 with JMH; Xeon Platinum 8175M):
+
+| Operation | C++ | Java |
+|---|---:|---:|
+| Decode 8,192 PFOR-encoded descriptors | 0.35–3.1 µs | 1.3–12.4 µs |
+| `Make`, 100,000 random positions | 13.3 µs | 29.2 µs |
+| `Make`, all 2,097,152 positions | 9.4 µs | 14.2 µs |
+| `Contains`, 4,096 probes, 100,000 random positions | 23.7 µs | 83.5 µs |
+| `Contains`, 4,096 probes, all positions | 14.6 µs | 24.1 µs |
+
+ Test:
+  - New unit tests in util_test (mumbling_bitmap_internal_test.cc) cover
+    the spec examples, Java-generated fixtures and malformed input.
+  - The full test suite passes on both the SSE2 and the portable lookup
+    path, and the new tests pass under ASan and UBSan.
+  - New microbenchmarks in src/iceberg/benchmark
+    (mumbling_bitmap_benchmark, built with -DICEBERG_BUILD_BENCHMARKS=ON).",f926712c880da36c9e952c15334f8514d4d2c97c,1126,false,,10,1691,0,src,69,8,77,"base; feature/api verb; strategic: deletion vector, manifest, v4; medium file count; large churn; has PR number; LanceDB similarity 0.28",https://github.com/apache/iceberg/milestone/59,- feat(util): add Mumbling bitmap reader (#1126) (Thanks Xiening Dai!)
+apache/iceberg-cpp,687e3562f13891bce4abe8cd5a6c97656ef580cf,687e356,Xiening Dai,xndai@users.noreply.github.com,2026-11-20T06:51:51-08:00,GitHub,noreply@github.com,2026-11-20T22:51:51+08:00,feat(util): add location resolve and relativize helpers (#1124),"Add LocationUtil::HasScheme, ResolveLocation and RelativizeLocation for
+v4 relative paths, as defined in the spec's ""Paths in Metadata""
+section.
+
+- HasScheme is strict RFC 3986 scheme detection on every platform.
+- ResolveLocation returns absolute paths unchanged and joins relative
+  paths to the table location with ""/"", with no normalization or URI
+  parsing. If the table location already ends in ""/"", no second
+  separator is added, since object stores such as S3 treat ""//"" as
+  part of the key.
+- RelativizeLocation strips the table location and one separator when
+  a path is under it, and otherwise returns the path unchanged.
+
+Tests cover every example in the spec's path resolution table, plus
+trailing slashes, sibling prefixes, schemes, escaped characters and
+round trips.
+
+Closes #1123",021f7a1e1b8216af87d51dfa7bc3b1af830320da,1124,false,,3,243,0,src,69,7,76,base; feature/api verb; fix; strategic: v4; medium churn; has PR number; LanceDB similarity 0.23,[SPEC] Add relative paths to v4 spec,- feat(util): add location resolve and relativize helpers (#1124) (Thanks Xiening Dai!)
+apache/iceberg-cpp,11be7bd0c796f9ab544d922f6b565691d8e6f8de,11be7bd,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-11-30T17:42:25-08:00,GitHub,noreply@github.com,2026-12-01T09:42:25+08:00,feat(view): add view metadata types and validation (#1069),"Deliver the view format v1 metadata model beside its table equivalent:
+
+- ViewVersion carries version-id, schema-id, timestamp-ms, summary,
+  representations, optional default catalog, and required default namespace.
+- Representations are SQL (sql, dialect) or opaque unknown types preserved
+  for round trips, modeled as a variant with GetSql and RepresentationType
+  helpers.
+- ViewMetadata carries view-uuid, format-version, location, schemas,
+  current-version-id, versions, version-log, and properties, with
+  CurrentVersion/VersionById/CurrentSchema/SchemaById accessors returning
+  NotFound for missing entries.
+- Validate() checks view-v1 invariants without applying table-format schema
+  restrictions: supported format version, non-empty UUID/location, listed
+  schemas/versions with unique IDs, current-version and schema references,
+  non-empty default namespaces, non-empty SQL representations with at most
+  one per dialect under ASCII case folding, and non-empty unknown
+  representation types.
+- Add StringUtils::EqualsIgnoreCaseAscii for the ASCII-only dialect folding;
+  existing Unicode-aware EqualsIgnoreCase is unchanged.
+- view_metadata_test validates synthetic metadata: every invariant violated
+  one at a time with asserted error kinds, accepted shapes including unknown
+  representations, accessor NotFound behavior, and equality.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f3f569f5fe84a876db6bc57abdf19aa6086f3115,1069,false,Isaac,11,978,1,src,68,7,75,"base; feature/api verb; strategic: catalog, variant; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.22",Core: v4 table metadata location should be optional,- feat(view): add view metadata types and validation (#1069) (Thanks kamcheungting-db and Isaac!)
+apache/iceberg-cpp,5740b95c4467247cd76b28277d5f49abb439ecda,5740b95,Manu Zhang,OwenZhang1990@gmail.com,2026-11-25T13:06:42+08:00,GitHub,noreply@github.com,2026-11-25T13:06:42+08:00,feat(inspect): add manifests metadata table (#1121),,31dfc3d385facbdb4fcb6bda995da702c98fa1fe,1121,false,,12,839,13,src,65,7,72,base; feature/api verb; strategic: manifest; medium file count; medium churn; has PR number; LanceDB similarity 0.25,Core: Fix metadata table scans with useRef by preserving metadata schema,- feat(inspect): add manifests metadata table (#1121) (Thanks Manu Zhang!)
+apache/iceberg-cpp,64042a5a6893f875e8180611e52c02eee08b54e1,64042a5,Junwang Zhao,zhjwpku@gmail.com,2026-11-30T09:46:38+08:00,GitHub,noreply@github.com,2026-11-30T09:46:38+08:00,feat(manifest): preserve file sequence numbers on data files (#1190),"Expose the resolved manifest entry file sequence number on DataFile, including when reading a manifest by path. Use the stored number by default when writing existing and deleted files.",74ca5eeb36123192c5225bacd9d102d9a2d1c300,1190,false,,9,96,26,src,63,6,69,base; important area: manifest; strategic: manifest; medium file count; correctness signal; has PR number; LanceDB similarity 0.21,Core: Skip unnecessary metadata refresh when producing snapshot event after merge append,- feat(manifest): preserve file sequence numbers on data files (#1190) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,e0f15236ffe530dc1c7ba530b6e146cf534647cf,e0f1523,Manu Zhang,OwenZhang1990@gmail.com,2026-11-20T15:18:36+08:00,GitHub,noreply@github.com,2026-11-20T15:18:36+08:00,feat(inspect): capture scan inputs and open snapshot tasks (#1120),"## Purpose
+
+Regular data-table scans already support snapshot selection through `UseSnapshot()`, `UseRef()`, and `AsOfTime()`. `MetadataScanBuilder` also already exposes these selectors, but its implemented metadata tables (`snapshots`, `history`, and `refs`) use in-memory static tasks and reject time-travel selection.
+
+This PR adds a generic snapshot-task execution path for the upcoming FilesTable (#876), ManifestsTable (#1121), and PartitionsTable (#1122) implementations. Those tables need to read metadata rows for a selected snapshot. The table implementations follow in their own PRs.
+
+A source-table refresh after `NewScan()` must not change a builder's captured inputs. Built scans, tasks, and row streams retain their inputs for their own lifetimes. This PR supplies that ownership contract and builds directly on main.
+
+## Changes and rationale
+
+- **Capture consistent inputs.** The builder captures metadata and FileIO, then derives the schema through `SchemaForScan(captured_metadata)`. FileIO is held separately from `MetadataScanContext` and passed to the table's `MakeScan()` hook, so snapshot tasks retain the captured IO even after a source refresh.
+- **Share snapshot-task execution.** Define `SnapshotMetadataTask` alongside `StaticMetadataTask` in `metadata_scan_task.h/.cc`. Its factory validates the context, FileIO, and row-reader callback. `MetadataScanTaskReader` opens it through that callback, allowing table-specific readers without a dispatch branch for every table.
+- **Validate before reading.** Centralize required metadata/schema checks in `MetadataScanContext::Validate()`, check whole-column projections, and resolve snapshot IDs, references, or timestamps against captured metadata. Reference lookup reuses `SnapshotUtil::LatestSnapshot()` after strict reference validation. Empty main selections return `nullptr`; dangling snapshot IDs remain errors. Main-branch detection is shared through `SnapshotUtil::IsMainBranch()`.
+- **Retain execution inputs.** Tasks can be reopened with independent streams and configurable batch sizes. The builder, task, and active stream each retain the FileIO they need; static in-memory scans do not require FileIO.
+
+## Public API and ABI changes
+
+The public virtual getter changes its return type:
+
+```diff
+- virtual const std::shared_ptr<Schema>& schema() const = 0;
++ virtual std::shared_ptr<Schema> schema() const = 0;
+```
+
+The member function remains `const`. Returning the pointer by value lets implementations copy it under their schema-cache lock, giving callers ownership that remains valid when the cache is replaced. This copies the `shared_ptr`, not the `Schema`.
+
+Derived metadata tables must also update their protected `MakeScan()` override to accept the builder-captured `std::shared_ptr<FileIO>` as its second argument. The PR adds the protected `SchemaForScan()` hook, `SnapshotMetadataTask`, and `TaskKind::kSnapshot`. Existing binary consumers must be rebuilt.
+
+## Execution scope
+
+The initial snapshot scan plans one task using an in-process row-reader callback. Splitting work into multiple tasks and providing serializable task descriptions are follow-up work for parallel and distributed execution.
+
+## Validation
+
+- All 62 metadata tests passed, including missing-input checks, repeated task opening, static scanning without FileIO, and the new FileIO-capture regression across source refresh and builder/scan/task destruction.
+- C++20 public-header compatibility passed.
+- Required pre-commit and changed-code clang-tidy 22.1.8 passed.
+
+Local validation covers the standalone static Debug scan implementation and tests, rebuilt against this revision with unchanged cached static dependencies. Dependent table PRs must pass captured FileIO separately when adapting their `MakeScan()` overrides.",847b70c956518d5db15b8f46aae67e50b5d97b62,1120,false,,21,544,44,src,62,7,69,base; strategic: manifest; community signal: fileio; large file count; medium churn; has PR number; LanceDB similarity 0.22,Kafka Connect: fix table UUID check,- feat(inspect): capture scan inputs and open snapshot tasks (#1120) (Thanks Manu Zhang!)
+apache/iceberg-cpp,9180634f12af42d1b8bd42f2fc4858cd39bfa2d7,9180634,Junwang Zhao,zhjwpku@gmail.com,2026-11-30T14:44:39+08:00,GitHub,noreply@github.com,2026-11-30T14:44:39+08:00,feat(parquet): add dictionary row-group pruning (#1112),"Use column dictionaries to prune row groups after footer-statistics filtering. Support comparison, set, prefix and NaN predicates, and cache decoded dictionaries within each row group.
+
+Keep row groups when encoding metadata cannot rule out plain fallback or field IDs and types cannot be resolved safely. Preserve file-relative row positions and row IDs after pruning.
+
+Share physical-value conversion with Parquet metrics and add tests for predicate handling, type promotion, mixed encoding, splits and invalid dictionary pages.",64042a5a6893f875e8180611e52c02eee08b54e1,1112,false,,10,1558,112,src,61,7,68,base; feature/api verb; medium file count; large churn; correctness signal; has PR number; LanceDB similarity 0.23,Flink: Support UUID type in Avro and Parquet readers and writers,- feat(parquet): add dictionary row-group pruning (#1112) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,f3f569f5fe84a876db6bc57abdf19aa6086f3115,f3f569f,Junwang Zhao,zhjwpku@gmail.com,2026-11-30T20:27:39+08:00,GitHub,noreply@github.com,2026-11-30T20:27:39+08:00,feat(parquet): add Bloom row-group pruning (#1114),"Evaluate EQ and IN predicates with Arrow's Bloom reader after footer
+statistics, following Java Iceberg's inclusive filtering rules. Keep
+other predicates, missing columns and files without usable field IDs or
+Bloom metadata inclusive.
+
+Hash literals using the file's physical representation, including numeric
+promotions, temporal types, decimal precision and width, binary/fixed and
+UUID values. Cache each column's Bloom filter per row group and load only
+Bloom payloads during planning. Preserve split selection, file-relative
+row positions and inherited row IDs after pruning.",9180634f12af42d1b8bd42f2fc4858cd39bfa2d7,1114,false,,8,1447,1,src,61,6,67,base; feature/api verb; medium file count; large churn; correctness signal; has PR number; LanceDB similarity 0.21,REST Spec: Add unregister table endpoint,- feat(parquet): add Bloom row-group pruning (#1114) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,1e90d9890d7be9f73a2351d75017b007f3e9d2c7,1e90d98,Gang Wu,ustcwg@gmail.com,2026-11-19T10:55:52+08:00,GitHub,noreply@github.com,2026-11-19T10:55:52+08:00,fix: return null row lineage when first_row_id is unassigned (#1137),"Parquet and Avro readers currently inherit sequence numbers or preserve physical lineage values when a data file has no assigned first_row_id. The v3 specification requires both _row_id and _last_updated_sequence_number to be null in this case. We should apply this rule to Parquet and both Avro decoding paths, and update existing tests to cover missing and physically stored lineage columns.",f14ac87ea2c3abd47fdafbad266440662fae7781,1137,false,,8,54,23,src,56,10,66,"base; fix; strategic: row lineage, v3; medium file count; correctness signal; has PR number; LanceDB similarity 0.32",Flink: Support UUID type in Avro and Parquet readers and writers,- fix: return null row lineage when first_row_id is unassigned (#1137) (Thanks Gang Wu!)
+apache/iceberg-cpp,847b70c956518d5db15b8f46aae67e50b5d97b62,847b70c,Junwang Zhao,zhjwpku@gmail.com,2026-11-20T11:19:25+08:00,GitHub,noreply@github.com,2026-11-20T11:19:25+08:00,fix(catalog): honor format-version when creating tables (#1080),"SqlCatalog::CreateTable previously always created V2 tables and rejected
+an explicit format-version table property as a reserved key, preventing
+callers from selecting the table format version during creation.
+
+Resolve the requested version in the shared TableMetadata::Make entry
+point, validate it before narrowing, and remove the control property
+before persisting table properties. Keep V2 as the default and preserve
+the explicit-version overload's reserved-property checks.
+
+Preserve the initial version through staged create transactions. Initialize
+SQL and in-memory catalog create builders from the first version update
+and replay subsequent upgrades in order, allowing staged tables to upgrade
+before their create transaction commits.
+
+Add parameterized coverage for supported and invalid versions, reserved
+properties, ordinary and staged creates, and staged V1/V2-to-V3 upgrades.
+Verify the version and properties after reload and in SQL metadata JSON.",82ee439591bbcdb30501a7a967728ad26bd19188,1080,false,,8,391,4,src,60,3,63,"base; fix; important area: catalog; strategic: catalog, v3; medium file count; medium churn; correctness signal; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit","Core, Spark: add the comment table property key",- fix(catalog): honor format-version when creating tables (#1080) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,62ea2e21ad8b1bc345871e9ceeefb44d93de17a0,62ea2e2,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-23T06:09:42Z,GitHub,noreply@github.com,2026-11-23T14:09:42+08:00,fix(rest): make RestCatalog safe to share across threads  (#1092),,ce9b4f6ae055299ae1050f96a4aa60a5a1e4e33e,1092,false,,4,89,5,src,55,5,60,base; fix; important area: rest; strategic: catalog; has PR number; LanceDB similarity 0.18,Fix Internal to Generic conversion of TIMESTAMP_NANO,- fix(rest): make RestCatalog safe to share across threads  (#1092) (Thanks Sreesh Maheshwar!)
+apache/iceberg-cpp,0764a5d8f2b401889e39d70f91fc3263767bed78,0764a5d,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-20T16:30:31Z,GitHub,noreply@github.com,2026-11-21T00:30:31+08:00,fix(rest): make HttpClient safe for concurrent requests (#1090),"* fix(rest): make HttpClient safe for concurrent requests
+
+HttpClient sent every request through one cpr::ConnectionPool, and
+libcurl does not support sharing a connection cache between threads.
+Overlapping requests, for example from token refresh or the metrics
+executor, could crash. Give each in-flight request its own pool and
+reuse idle pools.
+
+HttpResponse now copies the status, body and headers out of
+cpr::Response, whose curl handle must be freed before its pool is
+reused.
+
+Closes #1089
+
+Co-authored-by: Claude Opus 5.5 (1M context) <noreply@anthropic.com>",687e3562f13891bce4abe8cd5a6c97656ef580cf,1090,false,Claude Opus 5.5 (1M context),5,186,66,src,46,11,57,base; fix; important area: rest; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.35,"Core, REST: Add support for overwrite in RegisterTableRequest",- fix(rest): make HttpClient safe for concurrent requests (#1090) (Thanks Sreesh Maheshwar and Claude Opus 5.5 (1M context)!)
+apache/iceberg-cpp,f926712c880da36c9e952c15334f8514d4d2c97c,f926712,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-11-26T19:19:55-08:00,GitHub,noreply@github.com,2026-11-27T11:19:55+08:00,perf(expression): Support split and parallel scans - Part-3.5: compile Evaluator expressions and compare raw values (#1166),"Evaluator::Evaluate() visited the bound expression for every row, copying
+shared_ptrs while dispatching on each predicate, and built a Literal for
+every compared value. Building a Literal copies the type's shared_ptr
+singleton and, for strings and bytes, the value itself. With several
+threads evaluating residual filters, the atomic reference count of the
+shared type object became the bottleneck: a parallel scan with a per-row
+residual ran slower than a serial one.
+
+Evaluator::Make() now compiles the bound expression once into evaluation
+nodes. Literal and unary predicates on a field reference of a primitive
+type read the field's raw scalar and compare it with the bound literal,
+matching Literal ordering: null and out-of-range literals are unordered,
+floating-point values use the total order, decimals compare across
+scales, and strings and bytes compare as unsigned bytes. Set predicates,
+transforms, and any value without a raw representation still go through
+the literal-based visitor, so results and errors are unchanged. And/Or
+still evaluate both sides, so a failing row still reports its error.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",598a0cc969c5d389f00846e2c14ae2c92d55f823,1166,false,Isaac,3,677,6,src,44,7,51,base; feature/api verb; medium churn; co-authored; has PR number; LanceDB similarity 0.22,Core: Detect and merge duplicate DVs for a data file and merge them before committing,- perf(expression): Support split and parallel scans - Part-3.5: compile Evaluator expressions and compare raw values (#1166) (Thanks kamcheungting-db and Isaac!)
+apache/iceberg-cpp,037190e0637c71d1466c830d5b2a8f34c5f13d42,037190e,Gang Wu,ustcwg@gmail.com,2026-11-26T23:03:38+08:00,GitHub,noreply@github.com,2026-11-26T23:03:38+08:00,refactor: add bin packing utility (#1170),,372e4212a1d22ade516d4cdc5d41be9b85bd4417,1170,false,,6,418,115,src,45,6,51,base; feature/api verb; medium file count; medium churn; has PR number; LanceDB similarity 0.19,Core: Do not cleanup when CREATE transactions fail with 503,- refactor: add bin packing utility (#1170) (Thanks Gang Wu!)
+apache/iceberg-cpp,598a0cc969c5d389f00846e2c14ae2c92d55f823,598a0cc,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-11-26T18:15:20-08:00,GitHub,noreply@github.com,2026-11-27T10:15:20+08:00,feat(expression): implement NotStartsWith in StrictMetricsEvaluator (#1177),"---------
+
+Co-authored-by: wzhuo <wngzhuo@gmail.com>",037190e0637c71d1466c830d5b2a8f34c5f13d42,1177,false,wzhuo,2,225,3,src,44,5,49,base; feature/api verb; medium churn; co-authored; has PR number; LanceDB similarity 0.16,JDBC: JDBC Catalog should handle Postgres exception for duplicate keys,- feat(expression): implement NotStartsWith in StrictMetricsEvaluator (#1177) (Thanks Deepak N and wzhuo!)
+apache/iceberg-cpp,ffbc22421890970a1c24fe8938f5e59766886e0c,ffbc224,Manu Zhang,OwenZhang1990@gmail.com,2026-12-08T09:52:23+08:00,GitHub,noreply@github.com,2026-12-08T09:52:23+08:00,fix(metadata): validate snapshot bounds at catalog and build boundaries (#1206),"## Why
+
+If a retained snapshot has a sequence number above the table's `last-sequence-number`, a subsequent commit can reuse an already assigned sequence number. Iceberg Java rejects that inconsistency when it constructs table metadata; C++ should also reject it before using or persisting the metadata.
+
+## What
+
+- Check the retained-snapshot sequence bound and the v1 zero-sequence rule at metadata file, REST, and builder boundaries, outside JSON serde.
+- Preserve Java's existing add-time exemption for parentless snapshots and leave row-lineage rules unchanged.
+- If a successful REST commit returns inconsistent metadata, log the validation failure and return `CommitStateUnknown` so the client preserves staged files and does not replay the POST.",73ea6ee6a09dd5cdbbe9856a8723f21d77197c8f,1206,false,,8,205,6,src,45,3,48,base; fix; strategic: catalog; medium file count; medium churn; correctness signal; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- fix(metadata): validate snapshot bounds at catalog and build boundaries (#1206) (Thanks Manu Zhang!)
+apache/iceberg-cpp,82ee439591bbcdb30501a7a967728ad26bd19188,82ee439,Gang Wu,ustcwg@gmail.com,2026-11-19T20:19:39+08:00,GitHub,noreply@github.com,2026-11-19T20:19:39+08:00,fix: preserve staged manifest dependencies during transaction replay (#1104),"Transaction replay currently calls `CleanupUpdates()` before reapplying
+pending updates. This deletes staged files that later updates in the same
+transaction may still reference.
+
+For example:
+
+1. A staged append creates manifest M0.
+2. A later `RewriteManifests` replaces M0 with a caller-provided manifest.
+3. An unrelated property update forces the transaction to replay.
+4. Cleanup deletes M0, and the append generates a different manifest path.
+5. The rewrite fails because its declared source manifest no longer exists.
+
+Simply retaining all cached state is also unsafe. A manifest can keep the
+same path while inheriting different sequence numbers or row IDs on replay.
+Derived caches and explicit replacements must not silently carry values
+from an earlier attempt into the committed snapshot.
+
+Separate replay preparation from terminal file cleanup:
+
+- Add `PrepareForReplay()` to reset attempt-dependent state without deleting
+  staged files. FastAppend and MergingSnapshotUpdate reuse their immutable
+  append outputs. MergingSnapshotUpdate clears derived filter/merge caches,
+  and RewriteManifests rebuilds its rewrite outputs.
+- Validate the sequence number, minimum sequence number, and first row ID of
+  explicitly replaced source manifests. Changed inheritance metadata causes
+  a validation failure.
+- Preserve copied-manifest summaries across attempts. Resume incomplete
+  copy batches from the first uncopied input, and merge each copy's summary
+  only after that copy succeeds.
+- Centralize generated-file cleanup in SnapshotUpdate's staging registry,
+  including owned merged-DV files. After success, protect files referenced
+  by every retained snapshot added by the transaction, including intermediate
+  and staged-only snapshots.
+- Derive expected snapshot IDs from the final `AddSnapshot` changes. Skip
+  snapshot-file cleanup if committed metadata omits any expected snapshot
+  or file discovery fails, so a partial keep-set cannot delete live files.
+  Known failures and aborts clean staged files; unknown outcomes preserve them.
+- Reset per-attempt reporting snapshots and expiration cleanup plans.
+  A cherry-pick that becomes a fast-forward must not report an abandoned
+  draft, and a no-op expiration must not execute an earlier cleanup plan.
+
+Redundant cleanup helpers and file tracking are removed, and the cleanup
+contract now explicitly leaves physical deletion to the staging registry.
+
+Regression coverage includes repeated append-to-rewrite replay, inherited
+metadata changes across branches, stale replacement rejection, copied
+manifest reuse and copy resumption, intermediate snapshot retention, and
+cherry-pick transitions to fast-forward.",e5b0639038b3b42efc825d267dc5be9e7855c188,1104,false,,15,652,223,src,45,3,48,base; fix; strategic: manifest; medium file count; medium churn; correctness signal; downrank routine build/deps; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Introduce modes in SparkWriteBuilder,- fix: preserve staged manifest dependencies during transaction replay (#1104) (Thanks Gang Wu!)
+apache/iceberg-cpp,cc20e0ec60798a5a3ecb3cd10ab0bb037d0dce7e,cc20e0e,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-11-21T19:01:01-08:00,GitHub,noreply@github.com,2026-11-22T11:01:01+08:00,fix(expression): handle missing lower bound in StrictMetricsEvaluator… (#1153),"**Problem:**
+In StrictMetricsVisitor::NotIn, if lower_bounds is not set for a column and upper_bounds is present, literals_view is always empty and NotIn always returns kRowsMustMatch (true).
+
+For example, let's say there's a file with a single row id = 50, upper_bound = 50, and no lower_bound is set.
+For a statement like `DELETE FROM t WHERE id NOT IN (40, 50)` (which should keep row 50), StrictMetricsEvaluator returns true instead of false, so ManifestFilterManager::ShouldDelete is incorrectly marking the file for deletion and drops row 50.
+
+**Fix:**
+Treat a missing lower_bound or upper_bound as unbounded on that side in StrictMetricsVisitor::NotIn. This seems to match Java's StrictEvalVisitor.notIn implementation.
+
+**Tests:**
+Added tests in strict_metrics_evaluator_test.cc for missing lower_bound, missing upper_bound, and both bounds missing. Verified the missing lower_bound test fails before the fix and passes after the fix. Also ran expression_test and pre-commit.",3bec501eb9f422154cacb1308a751eab6adfebe1,1153,false,,2,100,18,src,40,7,47,base; fix; strategic: manifest; has PR number; LanceDB similarity 0.23,Add 404 response for REST catalog config endpoint when warehouse is missing,- fix(expression): handle missing lower bound in StrictMetricsEvaluator… (#1153) (Thanks Deepak N!)
+apache/iceberg-cpp,74ca5eeb36123192c5225bacd9d102d9a2d1c300,74ca5ee,Hyeonho Kim,jwalag87@gmail.com,2026-11-30T10:44:53+09:00,GitHub,noreply@github.com,2026-11-30T09:44:53+08:00,fix: equality deletes v1 (#1193),"According to [scan planning spec](https://iceberg.apache.org/spec/#scan-planning) and [partition evolution spec](https://iceberg.apache.org/spec/#scan-planning), When partition field is removed in v1, then void transform happens. So for the equality deletes, we should check partition fields are void.
+
+This is cover v2, v3 also. Because empty partition fields also return true.",8e9dfa1f0ba79cc53079c99208689ca8b8faa5ba,1193,false,,2,30,2,src,40,6,46,base; fix; strategic: v3; has PR number; LanceDB similarity 0.19,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix: equality deletes v1 (#1193) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,e93b327e4cc2db15c7ff2aa40e02358f6dafdf49,e93b327,Xiening Dai,xndai@users.noreply.github.com,2026-11-20T20:35:31-08:00,GitHub,noreply@github.com,2026-11-21T12:35:31+08:00,fix(update): keep snapshot timestamps strictly increasing (#1152),"The v4 spec requires a snapshot's timestamp-ms to be strictly greater
+than its parent's. SnapshotUpdate stamped new snapshots with the
+current time, so two commits in the same millisecond, or a commit on
+top of a parent from a clock running ahead, broke that rule.
+
+New snapshots now get max(now, parent.timestamp_ms + 1), where the
+parent is the head of the target branch. This matches Java's
+SnapshotProducer.snapshotTimestampMillis (apache/iceberg#16293) and,
+like Java, applies to every format version.
+
+Tests cover a first snapshot, back-to-back commits, a parent in the
+future, and a branch whose parent differs from main's head.",7640fe5a606d3d02f43621bf593ee13bb4c6816e,1152,false,,2,124,4,src,40,5,45,base; fix; strategic: v4; has PR number; LanceDB similarity 0.16,Core: Simplify handling of the current planId in client side of remote planning <Eduard Tudenhoefner>,- fix(update): keep snapshot timestamps strictly increasing (#1152) (Thanks Xiening Dai!)
+apache/iceberg-cpp,7bb9f48f9ed037c0fb49840cb7de5fbd1e99958b,7bb9f48,YinZheng-Sun,57469177+YinZheng-Sun@users.noreply.github.com,2026-12-01T23:51:58+08:00,GitHub,noreply@github.com,2026-12-01T23:51:58+08:00,feat(read): read identity partition columns from file scan tasks (#1068),"Data files imported from Hive may omit identity-partitioned source columns whose values are stored in the partition tuple. This PR carries each file’s writing spec through scan planning, JSON/REST tasks and splits, and supplies identity source constants to Parquet and Avro readers.
+
+### Reading behavior
+
+- Build a per-file `id_to_constant` map keyed by source field ID, using the task’s own historical `PartitionSpec`. Tasks constructed without a spec can still read physical columns. A supplied spec must match the file’s spec ID when present.
+- Pass constants through the existing Avro and Parquet `Project` entry points and select them during recursive field projection, including primitive leaves of existing structs. Both formats use the projected Arrow type for nulls and for promotions such as decimal precision widening.
+- Read the physical column, including stored nulls, when its field ID is present in the file. For a missing ID, use the identity partition value (including null) before name mapping or the initial default, following the [column projection rules](https://iceberg.apache.org/spec/#column-projection). Materialize constants before equality-delete evaluation, including columns needed by deletes but omitted from the output.
+- Preserve upstream row-group filtering, filter binding and case sensitivity. Keep the original two-argument metrics filter interface unchanged; partition constants participate only in projection.
+
+### Scope
+
+Identity source columns only: bucket and other transforms do not reconstruct source values. `_partition`, `_spec_id` and `_file` are not added to this constant map. Nested/struct constant values and reconstruction of an entirely absent parent struct are outside this change. JSON tasks must retain the historical source-type information needed to decode partition values.
+
+The reader flow follows Java’s `PartitionUtil.constantsMap`, `GenericReader` and recursive Parquet reader construction.",a00d75eb68ceb03ca64e0709d91dff81f9994a48,1068,false,,28,507,167,src,36,6,42,base; large file count; medium churn; correctness signal; has PR number; LanceDB similarity 0.19,"API, Core, Orc: Implement project() for partition statistics scan API",- feat(read): read identity partition columns from file scan tasks (#1068) (Thanks YinZheng-Sun!)
+apache/iceberg-cpp,7640fe5a606d3d02f43621bf593ee13bb4c6816e,7640fe5,wzhuo,wngzhuo@gmail.com,2026-11-21T12:23:13+08:00,GitHub,noreply@github.com,2026-11-21T12:23:13+08:00,test: add conformance tests over apache/iceberg-verification fixtures (#1144),"Pin apache/iceberg-verification as a submodule at
+testing/iceberg-verification. Add verification_test to exercise table-spec
+schema and types fixtures through SchemaFromJson and TypeFromJson.
+
+Gate the suite behind ICEBERG_BUILD_VERIFICATION_TESTS, off by default,
+and fail configuration when fixtures are missing. Fail fixture
+divergences and skip advisory ""should"" cases. Keep CI integration deferred.
+
+Four cases currently fail on existing gaps: required unknown types,
+decimal formatting in two cases, and decimal precision error handling.
+
+Extract fixture opening, parsing, and validation into ParseFixture.
+Report non-object cases and cases without string IDs as unique
+cases-<index> load errors instead of aborting GTest registration.
+Preserve empty cases arrays and chain DiffJson branches with else-if.",0764a5d8f2b401889e39d70f91fc3263767bed78,1144,false,,13,644,0,.github; .gitmodules; CMakeLists.txt; README.md; dev; mkdocs; src; testing,38,3,41,base; feature/api verb; medium file count; medium churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,REST Spec: Add unregister table endpoint,- test: add conformance tests over apache/iceberg-verification fixtures (#1144) (Thanks wzhuo!)
+apache/iceberg-cpp,ce9b4f6ae055299ae1050f96a4aa60a5a1e4e33e,ce9b4f6,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-11-22T18:15:02-08:00,GitHub,noreply@github.com,2026-11-23T10:15:02+08:00,fix(expression): handle missing nan_value_counts in InclusiveMetricsEvaluator for float/double (#1155),"### **Problem**
+
+This is a corner-case correctness issue in InclusiveMetricsEvaluator::UniqueValue for float and double columns when nan_value_counts is unset by a writer.
+
+Per the Iceberg spec (https://iceberg.apache.org/spec/#field-level-metrics-and-statistics), lower_bounds and upper_bounds don't consider NaNs, and nan_value_counts is optional (a missing entry means unknown, not 0).
+
+**As an example**: Let's assume a file has only two float values {5.0, NaN} with null_value_counts = 0 and nan_value_counts is **not set**.
+
+In this case, both lower and upper bounds are 5.0. The existing implementation for UniqueValue is matching it when it should not, and both NotEq(col, 5.0) and NotIn(col, {5.0}) incorrectly prune the file.
+
+### **Fix**
+
+Mostly ported from Java's InclusiveEvalVisitor.uniqueValue / InclusiveMetricsEvaluator.mayContainNaN.
+
+Added a MayContainNaN() helper.
+
+References:
+* Java [uniqueValue]( https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/InclusiveEvalVisitor.java#L437-L459)
+* Java [mayContainNaNs](https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/InclusiveMetricsEvaluator.java#L113-L116)
+* C++ [CanContainNaNs](https://github.com/apache/iceberg-cpp/blob/main/src/iceberg/expression/strict_metrics_evaluator.cc#L472-L491)
+
+### **Tests**
+
+Added a new unit test covering both float and double columns across zero, empty, missing field ID, and non-zero nan_value_counts and null_value_counts.
+
+Java TestInclusiveMetricsEvaluator also seems to be missing a test for missing nan_value_counts on float/double (but the implementation looks correct). We can open a separate test PR in apache/iceberg for the test.",6f00fd9e1e3c45628291f330fc1880cd75df4089,1155,false,,2,97,6,src,32,8,40,base; fix; correctness signal; has PR number; LanceDB similarity 0.26,Add TCK tests for Schema Evolution in BaseFormatModelTests,- fix(expression): handle missing nan_value_counts in InclusiveMetricsEvaluator for float/double (#1155) (Thanks Deepak N!)
+apache/iceberg-cpp,a00d75eb68ceb03ca64e0709d91dff81f9994a48,a00d75e,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-12-01T07:51:26-08:00,GitHub,noreply@github.com,2026-12-01T23:51:26+08:00,fix(expression): handle -NaN upper bounds in inclusive and strict metrics evaluator (#1186),"### Problem
+
+Writers like ORC can record NaN for both lower and upper bounds when the first value in a float/double column is NaN, even if finite values are present later in the file. When that value is -NaN (for example, 0.0 / 0.0 on x86-64), pruning is incorrect.
+
+I added unit tests setting upper_bounds to -NaN to confirm my suspicion and saw them fail.
+
+Java implementation checks isNaN(lower) only because Float.compare / Double.compare collapses -NaN to +NaN at the time of comparison, so it doesn't need to handle this case.
+
+I saw the PyIceberg implementation, and it is also doing an explicit check on upper_bounds with a comment to that effect ([visitors.py#L1415-L1417](https://github.com/apache/iceberg-python/blob/fb317b2ad7cf3e144d38a972f4e3c2ab31039598/pyiceberg/expressions/visitors.py#L1415-L1417)).
+
+In existing implementation, -NaN upper bound causes both upper < lit and upper <= lit evaluate true, so without an explicit check for -NaN,
+- InclusiveMetricsEvaluator: Gt, GtEq, Eq, and In return **false**, skipping files that may match.
+- StrictMetricsEvaluator: Lt, LtEq, NotEq, and NotIn return **true**, and could be dropping files.
+
+References:
+* [Java StrictEval](https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/StrictEvalVisitor.java#L155-L202)
+* [Java InclusiveEval](https://github.com/apache/iceberg/blob/main/api/src/main/java/org/apache/iceberg/expressions/InclusiveEvalVisitor.java#L211-L279)
+
+### Fix
+- Check `upper->IsNaN()` in InclusiveMetricsEvaluator (Gt, GtEq, Eq, In) and return `kRowsMightMatch`.
+- Check `upper.IsNaN()` in StrictMetricsEvaluator (Lt, LtEq, NotEq, NotIn) and return `kRowsMightNotMatch`.
+
+### Tests
+- Added basic unit tests.",c2a97c9e8fda2d736800aa9e2fb0299c56ab4292,1186,false,,4,111,5,src,32,7,39,base; fix; correctness signal; has PR number; LanceDB similarity 0.22,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- fix(expression): handle -NaN upper bounds in inclusive and strict metrics evaluator (#1186) (Thanks Deepak N!)
+apache/iceberg-cpp,ac433ebe7bdabebbff7582aa066768432360e4ae,ac433eb,Junwang Zhao,zhjwpku@gmail.com,2026-12-02T23:25:34+08:00,GitHub,noreply@github.com,2026-12-02T23:25:34+08:00,build: enable -Wall for Iceberg C++ libraries (#1189),"Enable common warnings on Iceberg library targets built with GCC or Clang. The existing warnings-as-errors policy then catches unused helpers in architecture-specific builds. Fix the diagnostics in existing library sources, including destruction through the ResidualEvaluator base class.",badc3184b39988664feb374910f874f25fbc2314,1189,false,,25,46,45,cmake_modules; src,35,3,38,base; feature/api verb; large file count; multi-area change; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Spark 4.1: New Async Spark Micro Batch Planner,- build: enable -Wall for Iceberg C++ libraries (#1189) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,de0acc962483c71407b5e383fde94361fdb149f2,de0acc9,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-12-02T18:44:11-08:00,GitHub,noreply@github.com,2026-12-03T10:44:11+08:00,test(scan): Support split and parallel scans - Part-5: end-to-end validation and benchmark (#1168),,f99eb9d61eea800b39d37035bb828f7fd930594a,1168,false,,4,1463,0,src,33,3,36,base; feature/api verb; large churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- test(scan): Support split and parallel scans - Part-5: end-to-end validation and benchmark (#1168) (Thanks kamcheungting-db!)
+apache/iceberg-cpp,e5b0639038b3b42efc825d267dc5be9e7855c188,e5b0639,Junwang Zhao,zhjwpku@gmail.com,2026-11-19T19:50:18+08:00,GitHub,noreply@github.com,2026-11-19T19:50:18+08:00,fix(ci): pin CMake and fix Windows shared builds (#1149),"Pin CMake to 4.4.5 across C++ build workflows to avoid the
+Boost.Locale configuration failure with CMake 4.5.
+
+Move Avro and Parquet reader/writer constructors out of line so
+Impl is complete when unique_ptr cleanup is instantiated.",dc57c8fcc828e18a8d5b4dd434ad79ec9d02665a,1149,false,,12,81,12,.github; src,29,7,36,base; fix; medium file count; multi-area change; has PR number; LanceDB similarity 0.24,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- fix(ci): pin CMake and fix Windows shared builds (#1149) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,6c7b2a5e69d0499284f7c27f0d8013c7f4315b35,6c7b2a5,Gang Wu,ustcwg@gmail.com,2026-11-19T10:49:52+08:00,GitHub,noreply@github.com,2026-11-19T10:49:52+08:00,fix: retain transaction base metadata across table refresh (#1140),"* fix: retain transaction base metadata across table refresh
+
+Keep the metadata builder base alive independently of the shared Table and replace both during rebase. Add a deterministic lifetime regression for caller-triggered refresh.
+
+* refactor: reset transaction base and metadata builder together
+
+Centralize the ownership update for initialization and rebase, and keep the regression focused on base metadata surviving table refresh.
+
+* ci: pin CMake to 4.4.5 for sanitizer tests
+
+Avoid the Boost.Locale source_group configuration failure with CMake 4.5.0 and verify that the pinned version is used.
+
+---------
+
+Co-authored-by: Codex <codex@openai.com>",77fbd76e50dc8d5fb296bd8214a6fd7fe20627f7,1140,false,Codex,4,34,6,.github; src,28,8,36,base; fix; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Core: v4 table metadata location should be optional,- fix: retain transaction base metadata across table refresh (#1140) (Thanks Gang Wu!)
+apache/iceberg-cpp,f14ac87ea2c3abd47fdafbad266440662fae7781,f14ac87,Saurabh,saurabhofficial@hotmail.com,2026-11-19T08:21:34+05:30,GitHub,noreply@github.com,2026-11-19T10:51:34+08:00,feat(benchmark): add metrics evaluator benchmarks (#1116),"* feat(benchmark): add metrics evaluator benchmarks
+
+Add Google Benchmark coverage for InclusiveMetricsEvaluator and
+StrictMetricsEvaluator. Each benchmark evaluates one data file per
+iteration with a prebuilt evaluator, as in scan planning, and is
+parameterized by the number of predicates in the filter.
+
+Also add an add_iceberg_benchmark() CMake helper.
+
+Part of #690.
+
+* feat(benchmark): run metrics evaluator benchmarks with and without nulls
+
+Nulls let several predicates skip reading the bounds, so measure both cases.
+
+---------
+
+Co-authored-by: Saurabh Kumar <skumar1415@bloomberg.net>",6c7b2a5e69d0499284f7c27f0d8013c7f4315b35,1116,false,Saurabh Kumar,2,218,5,src,32,3,35,base; feature/api verb; medium churn; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- feat(benchmark): add metrics evaluator benchmarks (#1116) (Thanks Saurabh and Saurabh Kumar!)
+apache/iceberg-cpp,73ea6ee6a09dd5cdbbe9856a8723f21d77197c8f,73ea6ee,Haoxiang Meng,52441206+fairytale0828@users.noreply.github.com,2026-12-07T11:23:08+08:00,GitHub,noreply@github.com,2026-12-07T11:23:08+08:00,fix(parquet): accept large_string and large_binary from stored Arrow schema (#1204),Co-authored-by: kiwimeng <kiwimeng@tencent.com>,8ba59f317a89dcf6f3d93c2b459a0fd13c072e8b,1204,false,kiwimeng,2,34,2,src,23,8,31,base; fix; co-authored; has PR number; LanceDB similarity 0.26,OpenAPI: Add CatalogObjectIdentifier schema,- fix(parquet): accept large_string and large_binary from stored Arrow schema (#1204) (Thanks Haoxiang Meng and kiwimeng!)
+apache/iceberg-cpp,ae79aa6ac8dc185554ec496dfccdb7ecaa888db7,ae79aa6,Manu Zhang,OwenZhang1990@gmail.com,2026-12-05T12:02:19+08:00,GitHub,noreply@github.com,2026-12-05T12:02:19+08:00,fix(metadata): decode snapshot and table JSON integers exactly (#1169),"## Why
+
+Generic JSON number conversion can truncate or wrap integer-valued snapshot and table metadata fields. A stricter decoder can also reject a REST commit response after the server has already accepted the update.
+
+## What
+
+- Decode snapshot integers and table metadata integer fields with type and range checks. A missing or null `current-snapshot-id` still represents a table without a current snapshot.
+- Log a decode error after a successful REST commit POST and return `CommitStateUnknown`, avoiding a replay or staged-file cleanup.
+
+## Validation
+
+Pre-commit and `git diff --check` passed. Added coverage for non-integers, overflow, valid signed values, and two unreadable HTTP 200 commit responses. Runtime checks pending.",e8591ae0f012e3ddbf86ac79498e65a24c4ead30,1169,false,,5,144,16,src,24,7,31,base; fix; medium file count; has PR number; LanceDB similarity 0.23,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- fix(metadata): decode snapshot and table JSON integers exactly (#1169) (Thanks Manu Zhang!)
+apache/iceberg-cpp,7c05bb3af55210fb7237c17668fe0bcb9494f8a1,7c05bb3,wzhuo,wngzhuo@gmail.com,2026-11-25T17:57:15+08:00,GitHub,noreply@github.com,2026-11-25T17:57:15+08:00,"fix: write decimal types in the spec's canonical ""decimal(P, S)"" form (#1146)","Appendix C of the spec serializes a decimal type as ""decimal(<P>, <S>)"",
+with ""decimal(9, 2)"" as its example, since apache/iceberg#18145. ToJson
+wrote ""decimal(9,2)"". DecimalType::ToString and Java already write the
+spaced form.
+
+TypeFromJson accepts both spellings, so existing metadata still reads.
+
+Closes #1142.",83a613510b90a993369337eb987bd95114317bd0,1146,false,,2,10,2,src,20,9,29,base; fix; has PR number; LanceDB similarity 0.29,Fix NPE in `ParquetAvroWriter` when schema contains variant type,"- fix: write decimal types in the spec's canonical ""decimal(P, S)"" form (#1146) (Thanks wzhuo!)"
+apache/iceberg-cpp,2bf4a30585897c935d0a234001f415fd2f01df68,2bf4a30,wzhuo,wngzhuo@gmail.com,2026-11-25T22:25:39+08:00,GitHub,noreply@github.com,2026-11-25T22:25:39+08:00,fix: return an error for decimal precision above 38 in TypeFromJson (#1147),"TypeFromJson passed the parsed precision straight to the DecimalType
+constructor, whose ICEBERG_CHECK_OR_DIE throws IcebergError when the
+precision exceeds 38. A type string such as ""decimal(39,0)"", or a schema
+or table metadata containing one, threw instead of returning an error.
+
+Check the precision against DecimalType::kMaxPrecision before
+constructing the type and return a JsonParseError.
+
+Closes #1143.",7c05bb3af55210fb7237c17668fe0bcb9494f8a1,1147,false,,2,35,0,src,20,8,28,base; fix; has PR number; LanceDB similarity 0.26,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix: return an error for decimal precision above 38 in TypeFromJson (#1147) (Thanks wzhuo!)
+apache/iceberg-cpp,3bec501eb9f422154cacb1308a751eab6adfebe1,3bec501,Guotao Yu,guotao.yugt@gmail.com,2026-11-21T23:29:30+08:00,GitHub,noreply@github.com,2026-11-21T23:29:30+08:00,fix(release): verify archives before signing (#1096),,1492e50bfddd7b192bd061086ceb88eb143a25c8,1096,false,,1,40,1,dev,20,8,28,base; fix; has PR number; LanceDB similarity 0.25,Website: remove duplicated entries from search,- fix(release): verify archives before signing (#1096) (Thanks Guotao Yu!)
+apache/iceberg-cpp,ac788ce95761043b6af375c4e15ced48aa397f60,ac788ce,advancedxy,807537+advancedxy@users.noreply.github.com,2026-12-08T16:02:16+08:00,GitHub,noreply@github.com,2026-12-08T16:02:16+08:00,fix: exclude void transforms from redundancy check for v1 partition evolution (#1218),,6e732c9fb60bc2226079be175536daa34c76033b,1218,false,,3,59,14,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.25,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- fix: exclude void transforms from redundancy check for v1 partition evolution (#1218) (Thanks advancedxy!)
+apache/iceberg-cpp,f99eb9d61eea800b39d37035bb828f7fd930594a,f99eb9d,Hyeonho Kim,lani@daangn.com,2026-12-03T11:07:17+09:00,GitHub,noreply@github.com,2026-12-03T10:07:17+08:00,fix: reserve underflow (#1201),,da5b2d4ef53b9485010527b9c0387f027cf61f70,1201,false,,2,24,1,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.23,Core: Include query params into ETag calculation in reference IRC,- fix: reserve underflow (#1201) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,da5b2d4ef53b9485010527b9c0387f027cf61f70,da5b2d4,Gang Wu,ustcwg@gmail.com,2026-12-03T09:54:20+08:00,GitHub,noreply@github.com,2026-12-03T09:54:20+08:00,fix(view): remove unused variable in RepresentationType (#1205),,ac433ebe7bdabebbff7582aa066768432360e4ae,1205,false,,1,1,1,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.24,Core: Fix data loss in partial variant shredding,- fix(view): remove unused variable in RepresentationType (#1205) (Thanks Gang Wu!)
+apache/iceberg-cpp,c2a97c9e8fda2d736800aa9e2fb0299c56ab4292,c2a97c9,wzhuo,wngzhuo@gmail.com,2026-12-01T22:03:38+08:00,GitHub,noreply@github.com,2026-12-01T22:03:38+08:00,fix(schema): reject moves involving missing fields (#1178),,60447e78c3bcb738efb85f09b734b9aaea0cd72c,1178,false,,2,71,39,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.22,"Docker, Docs, Site: Add Flink quickstart",- fix(schema): reject moves involving missing fields (#1178) (Thanks wzhuo!)
+apache/iceberg-cpp,83a613510b90a993369337eb987bd95114317bd0,83a6135,Hyeonho Kim,jwalag87@gmail.com,2026-11-25T16:29:35+09:00,GitHub,noreply@github.com,2026-11-25T15:29:35+08:00,fix: wrong serialization for partition spec legacy v1 (#1171),,5740b95c4467247cd76b28277d5f49abb439ecda,1171,false,,2,15,1,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.22,GCS: Throw NotFoundException for nonexisting input GCS file,- fix: wrong serialization for partition spec legacy v1 (#1171) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,55a2894b6342357c0b5f04a72f310b34c6a31b7f,55a2894,Gang Wu,ustcwg@gmail.com,2026-11-24T07:44:11+08:00,GitHub,noreply@github.com,2026-11-24T07:44:11+08:00,fix: fail scans when position deletes/DVs don't match data file partition (#1159),,ce5b37a7ba7e91ed984a474d859aba75b08adb8f,1159,false,,3,137,1,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.23,Add runtime dependency guard for all bundled shadow JAR artifacts,- fix: fail scans when position deletes/DVs don't match data file partition (#1159) (Thanks Gang Wu!)
+apache/iceberg-cpp,1492e50bfddd7b192bd061086ceb88eb143a25c8,1492e50,FenjuFu,92919259+FenjuFu@users.noreply.github.com,2026-11-21T16:29:15+08:00,GitHub,noreply@github.com,2026-11-21T16:29:15+08:00,fix(ci): isolate example builds by C++ standard (#1106),"The Windows C++20 and C++23 example steps reuse example/build. Give each standard a separate directory (build/cxx20 and build/cxx23) so the second build does not remove binaries from the first. Validate that the standard is numeric before using it in a directory name.
+
+Refs #1101; dependency downloads and sccache finalization are outside this change.
+
+Signed-off-by: FenjuFu <92919259+FenjuFu@users.noreply.github.com>",71c1faae64c15ba216da97770ea70449af48763b,1106,false,,1,10,1,ci,20,7,27,base; fix; has PR number; LanceDB similarity 0.23,Flink: DynamicSink: Report writer records/bytes send metrics <aiborodin>,- fix(ci): isolate example builds by C++ standard (#1106) (Thanks FenjuFu!)
+apache/iceberg-cpp,6c464298741973d6f6398b34752bd7bc70e21ec8,6c46429,wzhuo,wngzhuo@gmail.com,2026-12-08T16:04:05+08:00,GitHub,noreply@github.com,2026-12-08T16:04:05+08:00,fix: accept any JSON number for float and double in LiteralFromJson (#1212),"The spec defines float and double single values as JSON numbers, but
+LiteralFromJson only accepted floating-point literals, so whole-number
+literals such as 0 were rejected. Accept any JSON number, and reject
+values that overflow to infinity.",ac788ce95761043b6af375c4e15ced48aa397f60,1212,false,,2,87,6,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.20,Bump to Parquet 1.17.0,- fix: accept any JSON number for float and double in LiteralFromJson (#1212) (Thanks wzhuo!)
+apache/iceberg-cpp,8e9dfa1f0ba79cc53079c99208689ca8b8faa5ba,8e9dfa1,Junwang Zhao,zhjwpku@gmail.com,2026-11-29T23:11:35+08:00,GitHub,noreply@github.com,2026-11-29T23:11:35+08:00,fix(util): avoid an unused Mumbling lookup function on SSE2 builds (#1188),,f0bc4780bb3ce10878ec40360708a11e1b91d26d,1188,false,,1,2,1,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.19,"CI: Make CVE scan blocking on PRs, informational on main",- fix(util): avoid an unused Mumbling lookup function on SSE2 builds (#1188) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,2f8d2f531b38e69879cf064d6813a154ab896aa0,2f8d2f5,Deepak N,54300705+deepaknettem@users.noreply.github.com,2026-11-28T07:52:26-08:00,GitHub,noreply@github.com,2026-11-28T23:52:26+08:00,fix(expression): use upper bound for InclusiveMetricsEvaluator StartsWith when lower bound is missing (#1187),"### Problem
+
+Follow-up to #1156 and #1177.
+
+In InclusiveMetricsEvaluator::StartsWith, if lower_bounds is missing, the evaluator returns kRowsMightMatch immediately and skips the upper_bounds check. For example, a file with no lower bound and upper_bounds = ""dC"" is still read for `StartsWith(""required"", ""e"")` or `StartsWith(""required"", ""dCa"")`, even though no value in the file can match.
+
+### Fix
+
+- Only run the lower-bound check when `lower_bounds` is present and non-null, and still fall through to prune against upper_bounds
+- Use `std::string_view::compare(0, prefix.size(), prefix) > 0` for the lower bound and upper_str < prefix for the upper bound. This matches the StrictMetricsEvaluator::NotStartsWith implementation from #1177.
+
+### Tests
+
+Add basic unit tests.",f367f753e6d81864e76f2b684249d99f48239c6f,1187,false,,2,31,21,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.19,Add 404 response for REST catalog config endpoint when warehouse is missing,- fix(expression): use upper bound for InclusiveMetricsEvaluator StartsWith when lower bound is missing (#1187) (Thanks Deepak N!)
+apache/iceberg-cpp,372e4212a1d22ade516d4cdc5d41be9b85bd4417,372e421,Junwang Zhao,zhjwpku@gmail.com,2026-11-26T22:52:50+08:00,GitHub,noreply@github.com,2026-11-26T22:52:50+08:00,fix(expression): skip file pruning when timestamp hours can wrap (#1176),"The hour transform returns an int32. A large microsecond timestamp can
+wrap to a negative hour, causing hour(ts) >= 0 to skip a file that
+contains the epoch.
+
+Use hour bounds for pruning only when both ends of the microsecond
+timestamp range fit in int32 hours. Nanosecond timestamps always fit,
+so they can still use a single bound.",63dd48a58ba65135627d453d5aecdd2f828175a2,1176,false,,2,99,22,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.20,"Core, Hive: Detect if a view already exists when registering a table",- fix(expression): skip file pruning when timestamp hours can wrap (#1176) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,3219693a74d7041b24d8648088643d8493acb301,3219693,Junwang Zhao,zhjwpku@gmail.com,2026-11-23T17:54:52+08:00,GitHub,noreply@github.com,2026-11-23T17:54:52+08:00,fix(transform): compute year and month across the full date range (#1158),"Iceberg's year transform counts years since 1970. For 32768-01-01,
+the expected result is 32768 - 1970 = 30798. Converting the date to
+std::chrono::year can wrap 32768 to -32768, producing -34738 after
+subtracting 1970. With only this upper bound, year(d) IN (0, 1) can
+then skip a file containing rows from 1970. The month transform has
+the same calendar range limit.
+
+Split epoch days into 400-year Gregorian cycles using floor division.
+Convert the day within a cycle to a calendar date in 1970 through
+2369, then add the cycle offset using 64-bit arithmetic. Both
+transforms now handle dates and timestamps on either side of the epoch.
+
+Test the change from 32767 to 32768, both ends of the date and
+microsecond timestamp ranges, and nanosecond timestamps just before
+the epoch. The regression fails with the previous implementation.
+All 431 utility tests and 578 schema tests pass.",62ea2e21ad8b1bc345871e9ceeefb44d93de17a0,1158,false,,2,59,125,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.19,Core: Fix BinPackRewriteFilePlanner producing incorrect output file count with max-files-to-rewrite,- fix(transform): compute year and month across the full date range (#1158) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,021f7a1e1b8216af87d51dfa7bc3b1af830320da,021f7a1,Guotao Yu,guotao.yugt@gmail.com,2026-11-20T17:59:37+08:00,GitHub,noreply@github.com,2026-11-20T17:59:37+08:00,fix(util): guard against OOB read on unvalidated decimal scale deltas (#1084),"Decimal::Rescale and Decimal::Compare index the decimal powers-of-ten
+table by a scale delta guarded only by an ICEBERG_DCHECK, a no-op in
+release builds. DecimalType does not bound scale at construction, so an
+out-of-range scale (e.g. from a metadata type string like
+decimal(9,2000000000)) can drive an out-of-bounds read.
+
+Compute the delta in 64 bits to avoid signed overflow, and replace the
+DCHECK with a real range check: Rescale returns its existing data-loss
+error, and Compare returns the correct sign-based ordering, since
+aligning a nonzero operand past the table's range always overflows.",e0f15236ffe530dc1c7ba530b6e146cf534647cf,1084,false,,2,58,6,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.18,Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- fix(util): guard against OOB read on unvalidated decimal scale deltas (#1084) (Thanks Guotao Yu!)
+apache/iceberg-cpp,f367f753e6d81864e76f2b684249d99f48239c6f,f367f75,Saurabh,saurabhofficial@hotmail.com,2026-11-28T08:30:06+05:30,GitHub,noreply@github.com,2026-11-28T11:00:06+08:00,perf(expression): short-circuit And/Or in boolean evaluators (#1181),"Skip the right child of And/Or when the left child decides the result,
+like Java's visitEvaluator. Errors from a skipped child are no longer
+reported.
+
+Closes #1118.
+
+Co-authored-by: Saurabh Kumar <skumar1415@bloomberg.net>",ecb8c0e3989e3bfd06c84cfc113b3ade84e0fe34,1181,false,Saurabh Kumar,8,165,20,src,19,6,25,base; medium file count; co-authored; has PR number; LanceDB similarity 0.21,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- perf(expression): short-circuit And/Or in boolean evaluators (#1181) (Thanks Saurabh and Saurabh Kumar!)
+apache/iceberg-cpp,77fbd76e50dc8d5fb296bd8214a6fd7fe20627f7,77fbd76,Manu Zhang,OwenZhang1990@gmail.com,2026-11-18T11:12:54+08:00,GitHub,noreply@github.com,2026-11-18T11:12:54+08:00,refactor(inspect)!: hide concrete metadata scan classes (#1139),"Keep the snapshots, history, and refs scan implementations in their respective source files. Callers create scans through metadata tables and use the MetadataScan interface.
+
+BREAKING CHANGE: remove the exported SnapshotsScan, HistoryScan, and RefsScan classes and their direct Make factories.
+
+Co-authored-by: Codex <codex@openai.com>",a9dace15624a2eba49ba410753c1da952a6415c0,1139,false,Codex,6,63,51,src,19,6,25,base; medium file count; co-authored; has PR number; LanceDB similarity 0.21,Add idempotency adapter and E2E coverage,- refactor(inspect)!: hide concrete metadata scan classes (#1139) (Thanks Manu Zhang!)
+apache/iceberg-cpp,63dd48a58ba65135627d453d5aecdd2f828175a2,63dd48a,Hyeonho Kim,jwalag87@gmail.com,2026-11-26T23:06:08+09:00,GitHub,noreply@github.com,2026-11-26T22:06:08+08:00,fix: inconsistency after remove partition specs (#1179),,c47f2a49034f545f63de83637cf45802d7658509,1179,false,,2,31,0,src,20,4,24,base; fix; has PR number; LanceDB similarity 0.14,Core: Load snapshot after it has been committed to prevent accidental cleanup of files,- fix: inconsistency after remove partition specs (#1179) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,e8591ae0f012e3ddbf86ac79498e65a24c4ead30,e8591ae,Junwang Zhao,zhjwpku@gmail.com,2026-12-04T09:56:08+08:00,GitHub,noreply@github.com,2026-12-04T09:56:08+08:00,ci: set a per-user limit on open pull requests (#1210),,3778be15185de542d4de835a50f3a277b3b8aa30,1210,false,,2,12,0,.asf.yaml; mkdocs,17,6,23,base; multi-area change; has PR number; LanceDB similarity 0.19,Spark: Initial support for 4.1.0 <manuzhang>,- ci: set a per-user limit on open pull requests (#1210) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,ce5b37a7ba7e91ed984a474d859aba75b08adb8f,ce5b37a,Junwang Zhao,zhjwpku@gmail.com,2026-11-24T00:01:13+08:00,GitHub,noreply@github.com,2026-11-24T00:01:13+08:00,refactor(expression): make Bound::reference() const (#1161),Return a read-only field reference so callers can inspect a const bound expression. Update the four overrides and exercise the accessor through a const Bound reference.,3219693a74d7041b24d8648088643d8493acb301,1161,false,,6,13,7,src,16,6,22,base; medium file count; has PR number; LanceDB similarity 0.19,Licenses / Notices / Dependencies / Bundles <Thanks Blue and Kevin>,- refactor(expression): make Bound::reference() const (#1161) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,71c1faae64c15ba216da97770ea70449af48763b,71c1faa,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-11-21T07:54:30Z,GitHub,noreply@github.com,2026-11-21T15:54:30+08:00,refactor: remove [[nodiscard]] from functions not returning Status/Result (#1087),"Removes `[[nodiscard]]` from functions that don't return `Status`/`Result`: the `Equals` overrides, `SchemaField::optional()`, and the `ErrorCollector` getters. `Status`/`Result` returns keep it.
+
+Unused results from these functions aren't bugs worth warning about.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)",e93b327e4cc2db15c7ff2aa40e02358f6dafdf49,1087,false,,6,10,10,src,16,5,21,base; medium file count; has PR number; LanceDB similarity 0.18,Core: Add properties to InMemoryFileIO,- refactor: remove [[nodiscard]] from functions not returning Status/Result (#1087) (Thanks Sreesh Maheshwar!)
+apache/iceberg-cpp,badc3184b39988664feb374910f874f25fbc2314,badc318,Gang Wu,ustcwg@gmail.com,2026-12-02T16:17:29+08:00,GitHub,noreply@github.com,2026-12-02T16:17:29+08:00,ci: run module tests on relevant changes or PR commands (#1202),,abb946bd4f50616ef7fd3c659b8175bcd78f4d6c,1202,false,,6,269,81,.github; mkdocs,13,3,16,base; medium file count; medium churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,"CI: Make CVE scan blocking on PRs, informational on main",- ci: run module tests on relevant changes or PR commands (#1202) (Thanks Gang Wu!)
+apache/iceberg-cpp,ef33e74310109a077e23eab167801d27eac83b62,ef33e74,Hyeonho Kim,jwalag87@gmail.com,2026-11-26T18:10:01+09:00,GitHub,noreply@github.com,2026-11-26T17:10:01+08:00,fix: manifest file metadata content typo (#1175),,2bf4a30585897c935d0a234001f415fd2f01df68,1175,false,,3,35,8,src,5,10,15,base; fix; strategic: manifest; downrank low-signal sync item; has PR number; LanceDB similarity 0.33,Core: v4 table metadata location should be optional,- fix: manifest file metadata content typo (#1175) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,31dfc3d385facbdb4fcb6bda995da702c98fa1fe,31dfc3d,Manu Zhang,OwenZhang1990@gmail.com,2026-11-24T23:37:59+08:00,GitHub,noreply@github.com,2026-11-24T23:37:59+08:00,"fix(metadata): validate format versions in JSON, builders, and properties (#1162)","Require format-version in table metadata and upgrade actions to be
+an exact JSON integer in the int8_t range. Validate the supported
+version when loading metadata and when building or upgrading tables.
+
+Share the int8_t supported-range predicate across metadata parsing,
+creation, builders, and property updates. Check wider property values
+before narrowing so out-of-range inputs cannot alias supported versions.
+
+Cover JSON type and range errors, invalid builder versions, and
+nonpositive version properties. Update the REST parse-error assertion.
+
+Co-authored-by: Codex <codex@openai.com>",55a2894b6342357c0b5f04a72f310b34c6a31b7f,1162,false,Codex,9,155,21,src,12,3,15,base; fix; medium file count; co-authored; downrank routine build/deps; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Core: v4 table metadata location should be optional,"- fix(metadata): validate format versions in JSON, builders, and properties (#1162) (Thanks Manu Zhang!)"
+apache/iceberg-cpp,2f392e72263b026b7a2ee8470260c6016d067d5e,2f392e7,wzhuo,wngzhuo@gmail.com,2026-12-08T16:05:28+08:00,GitHub,noreply@github.com,2026-12-08T16:05:28+08:00,test: run the partition-transforms surface of iceberg-verification (#1173),"Add the partition-transforms surface to verification_test, covering all
+eight subdirectories: identity, bucket, truncate, year, month, day, hour
+and void.
+
+Each case binds `input.transform` to `input.source_type` through
+TransformFromString and Transform::Bind, checks that the result type is
+one of `decoded.result_types`, and applies the bound transform to each
+input value. Values are decoded from the surface's language-neutral form
+through LiteralFromJson, except that long values are decimal strings in
+this surface. Expected values are decoded under the result type and
+compared as literals, so offset-equivalent timestamptz strings and
+scale-preserving decimals compare by value. Failures are labeled
+`result_type` or `values[<index>]` as the surface README requires.",6c464298741973d6f6398b34752bd7bc70e21ec8,1173,false,,6,231,20,src,8,3,11,base; medium file count; medium churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,"Core, Spark: add the comment table property key",- test: run the partition-transforms surface of iceberg-verification (#1173) (Thanks wzhuo!)
+apache/iceberg-cpp,dc57c8fcc828e18a8d5b4dd434ad79ec9d02665a,dc57c8f,Manu Zhang,OwenZhang1990@gmail.com,2026-11-19T13:52:05+08:00,GitHub,noreply@github.com,2026-11-19T13:52:05+08:00,fix(ci): pin CMake for AWS and Windows SQL tests (#1148),,1e90d9890d7be9f73a2351d75017b007f3e9d2c7,1148,false,,2,23,0,.github,8,3,11,base; fix; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.38; capped LanceDB boost for routine/low-signal commit,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- fix(ci): pin CMake for AWS and Windows SQL tests (#1148) (Thanks Manu Zhang!)
+apache/iceberg-cpp,c47f2a49034f545f63de83637cf45802d7658509,c47f2a4,Manu Zhang,OwenZhang1990@gmail.com,2026-11-26T20:46:14+08:00,GitHub,noreply@github.com,2026-11-26T20:46:14+08:00,build: enforce minimum Arrow and Parquet versions (#1119),,ef33e74310109a077e23eab167801d27eac83b62,1119,false,,3,13,4,cmake_modules; mkdocs; src,2,3,5,base; multi-area change; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- build: enforce minimum Arrow and Parquet versions (#1119) (Thanks Manu Zhang!)
+apache/iceberg-cpp,3778be15185de542d4de835a50f3a277b3b8aa30,3778be1,Manu Zhang,OwenZhang1990@gmail.com,2026-12-03T18:15:58+08:00,GitHub,noreply@github.com,2026-12-03T18:15:58+08:00,docs: clarify pull request guidance for agents (#1209),"The current agent guide covers commit messages and pre-commit, but leaves agents to infer how to prepare a PR for review. Adapt the short checklist from [Iceberg Java](https://github.com/apache/iceberg/blob/main/AGENTS.md#pr--commit-conventions) to cover scope, human approval, concise rationale, verification, and AI disclosure while keeping the existing C++ conventions.
+
+`pre-commit run --files AGENTS.md` and `git diff --check` passed. No build needed for this docs-only change.
+
+AI disclosure: OpenAI Codex drafted the checklist and PR description and ran the checks above.",de0acc962483c71407b5e383fde94361fdb149f2,1209,false,,1,8,0,AGENTS.md,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,REST Spec: Add unregister table endpoint,- docs: clarify pull request guidance for agents (#1209) (Thanks Manu Zhang!)
+apache/iceberg-cpp,8ba59f317a89dcf6f3d93c2b459a0fd13c072e8b,8ba59f3,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-06T17:36:15+08:00,GitHub,noreply@github.com,2026-12-06T17:36:15+08:00,chore(deps): bump zizmorcore/zizmor-action from 0.8.1 to 0.9.2 (#1216),"Bumps [zizmorcore/zizmor-action](https://github.com/zizmorcore/zizmor-action) from 0.8.1 to 0.9.2.
+- [Release notes](https://github.com/zizmorcore/zizmor-action/releases)
+- [Commits](https://github.com/zizmorcore/zizmor-action/compare/45d7276c9ca790aabd705e31ca99c6185c3e76dd...1b4550e929643b8b26a62303c6bd64814271a4f1)
+
+---
+updated-dependencies:
+- dependency-name: zizmorcore/zizmor-action
+  dependency-version: 0.9.2
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",3569059a4b5723edd249e2566bc7b8cc30ce0674,1216,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- chore(deps): bump zizmorcore/zizmor-action from 0.8.1 to 0.9.2 (#1216) (Thanks dependabot[bot]!)
+apache/iceberg-cpp,3569059a4b5723edd249e2566bc7b8cc30ce0674,3569059,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-06T17:35:45+08:00,GitHub,noreply@github.com,2026-12-06T17:35:45+08:00,chore(deps): bump the codeql-action group with 2 updates (#1215),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.4 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)
+
+Updates `github/codeql-action/analyze` from 4.39.4 to 4.39.5
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/1bd86f2fdb4b86187fa4059f16f31a3202acc9ea...915412ff23e8b7659517e607487dbeae018f2934)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.5
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ae79aa6ac8dc185554ec496dfccdb7ecaa888db7,1215,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- chore(deps): bump the codeql-action group with 2 updates (#1215) (Thanks dependabot[bot]!)
+apache/iceberg-cpp,f0bc4780bb3ce10878ec40360708a11e1b91d26d,f0bc478,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-11-29T17:20:23+08:00,GitHub,noreply@github.com,2026-11-29T17:20:23+08:00,chore(deps): bump the codeql-action group with 2 updates (#1191),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.3 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/33d7b85da1a04171e211befe2c739303b9a4c066...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+Updates `github/codeql-action/analyze` from 4.39.3 to 4.39.4
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/33d7b85da1a04171e211befe2c739303b9a4c066...1bd86f2fdb4b86187fa4059f16f31a3202acc9ea)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2f8d2f531b38e69879cf064d6813a154ab896aa0,1191,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- chore(deps): bump the codeql-action group with 2 updates (#1191) (Thanks dependabot[bot]!)
