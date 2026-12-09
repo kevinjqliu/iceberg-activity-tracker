@@ -11119,3 +11119,185 @@ parent/startingSnapshotId naming.
 Keep the existing validate parameter names and Args order, and only pass the starting snapshot as an id. Reorder CommitWindow fields and require base_id so a missing argument fails.
 
 Add a retry test where the starting snapshot is hidden and a concurrent delete of the same rows must still raise.",c3d653905147dd14d2c0c4796f83dc3a1d9efc94,4333,false,,4,251,96,pyiceberg; tests
+apache/iceberg-python,eed75205bf5daad273580b72616171be25a4f2f8,eed7520,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-08T12:58:16Z,GitHub,noreply@github.com,2026-12-08T12:58:16Z,Accept INT32 and INT64 decimals for wider decimal columns in add_files (#4615),"StatsAggregator compared a decimal column's Parquet physical type with the one PyIceberg writes for the
+table's precision, so add_files rejected a decimal(18, 2) file stored as INT64 for a decimal(38, 2) column.
+Allow INT32, INT64 and FIXED_LEN_BYTE_ARRAY for any decimal, as the comment above the check says; the
+statistics of all three are already decoded with the column's scale.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b7d89e23b03fa104603b923aae86c382609121ef,4615,false,Isaac,2,39,2,pyiceberg; tests
+apache/iceberg-python,75d9194d366ba870b5b24647a1ed07e2759ae087,75d9194,Zubair Tahir,78269855+Zu67@users.noreply.github.com,2026-12-08T13:04:14Z,GitHub,noreply@github.com,2026-12-08T13:04:14Z,Don't warn when an old metadata file is already deleted (#4617),"With write.metadata.delete-after-commit.enabled, a REST catalog server can
+remove old metadata files during the commit. The client then tries to delete
+them again in delete_files and logs 'Failed to delete metadata file' on
+every commit, even though the file is gone.
+
+Treat FileNotFoundError as already deleted and log it at debug level.
+Other OSErrors, such as permission errors, still produce the warning.
+
+Closes #4612",eed75205bf5daad273580b72616171be25a4f2f8,4617,false,,2,56,1,pyiceberg; tests
+apache/iceberg-python,adb55207a01f947f74635b41435300a4a13de7d1,adb5520,Anurag-S1ngh,anuragsingh2313@gmail.com,2026-12-08T13:10:34Z,GitHub,noreply@github.com,2026-12-08T13:10:34Z,Core: Filter scan rows in the table's types after a type promotion (#4655),"* Core: Filter scan rows in the table's types after a type promotion
+
+A scan rebound the row filter to each data file's schema, so a literal
+narrowed to the file's type after a column was promoted. Float32 0.1 equals
+the narrowed literal, so `f > 0.1` and `f != 0.1` dropped the row even though
+the scan returns it as 0.10000000149011612, and a widened decimal literal
+failed the same way.
+
+Keep the predicates bound to the table schema and only replace the predicates
+on columns missing from the file with constants. Arrow compares the file's
+types with the wider literals.
+
+* Core: Only widen the literal for float and decimal promotions
+
+Keeping every predicate bound to the table schema made a uuid table compare a
+fixed(16) file column with a uuid scalar, which Arrow has no kernel for. Keep
+the table binding only when the file type would narrow the literal, and bind
+the other predicates to the file type as before.
+
+* Core: Compare promoted columns in the table's type
+
+A predicate that stays bound to the table schema compared a narrow file column
+with a table-typed literal. Scalar comparisons promote, but `IN` narrows the
+set to the file's type, so a promoted float matched 0.1 again. Cast the column
+to the table's type for those predicates, which only happens for the float and
+decimal promotions that the resolver keeps bound.",75d9194d366ba870b5b24647a1ed07e2759ae087,4655,false,,4,189,15,pyiceberg; tests
+apache/iceberg-python,fc7886185485e752e17b22e76670597ec2949d02,fc78861,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-08T13:10:44Z,GitHub,noreply@github.com,2026-12-08T13:10:44Z,Do not send Bearer None when a REST catalog has no token (#4648),"LegacyOAuth2AuthManager.auth_header() formatted its token also when it had none, so a
+RestCatalog without token, credential or auth sent ""Authorization: Bearer None"" on every
+catalog request and replaced a configured header.Authorization. Return None without a
+token, as the AuthManager contract says, so no header is added.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",adb55207a01f947f74635b41435300a4a13de7d1,4648,false,Isaac,3,63,1,pyiceberg; tests
+apache/iceberg-python,32d89043f121c2824c85f87aefc116a886923a0a,32d8904,watermelon,162115380+hieuvu0611@users.noreply.github.com,2026-12-08T14:52:30Z,GitHub,noreply@github.com,2026-12-08T14:52:30Z,Reject v3-only snapshot fields on pre-v3 tables (#4634),,fc7886185485e752e17b22e76670597ec2949d02,4634,false,,2,83,0,pyiceberg; tests
+apache/iceberg-python,d7e9d1905382def95e7d6422484c9a06aa6d414d,d7e9d19,dawit,35230675+dawit0905@users.noreply.github.com,2026-12-08T17:34:02Z,GitHub,noreply@github.com,2026-12-08T17:34:02Z,Serialize time and timestamptz literals per the spec in expression JSON (#4649),"* Serialize time and timestamptz literals per the spec in expression JSON
+
+Expression JSON uses the spec's single-value serialization, which
+requires an ISO-8601 string for time and the +00:00 offset for
+timestamptz. TimeLiteral was written as integer microseconds and
+tz-aware timestamps were written without an offset, so schema-aware
+parsers, and PyIceberg's own round trip for timestamptz, rejected them.
+Add TimestamptzLiteral so the zone is known when serializing.
+
+Closes apache/iceberg-python#4647.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Test datetime JSON round trip on a timestamp column
+
+A tz-aware datetime's JSON now carries the +00:00 offset, which a
+timestamp value must not include, so binding the deserialized predicate
+raises. Binding it directly still drops the zone, and a naive datetime
+still round-trips.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",32d89043f121c2824c85f87aefc116a886923a0a,4649,false,Claude Opus 5.5,3,127,5,pyiceberg; tests
+apache/iceberg-python,19afc55680a95099cf5c4a9ee4626672447ede76,19afc55,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-08T21:38:27Z,GitHub,noreply@github.com,2026-12-08T21:38:27Z,Return null operation for snapshots without a summary (#4477),"* Return null operation for snapshots without a summary
+
+A format v1 snapshot can have no summary, so it has no operation.
+inspect.snapshots() stored str(operation), which put the text ""None"" in
+the nullable operation column. Store the operation as is, so the cell
+is null, as Java's SnapshotsTable does.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Use Path in the inspect snapshots test so it runs on Windows
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Shorten the inspect snapshots test
+
+Replace the summary on the in-memory metadata instead of rewriting the
+metadata file, as suggested in review.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d7e9d1905382def95e7d6422484c9a06aa6d414d,4477,false,Isaac,2,16,1,pyiceberg; tests
+apache/iceberg-python,7cf33bcf85e62afd63e7d453fa1b55104cae6dde,7cf33bc,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-12-08T21:41:33Z,GitHub,noreply@github.com,2026-12-08T21:41:33Z,Core: Split oversized record batches when streaming writes (#4505),"* Core: Split oversized record batches when streaming writes
+
+bin_pack_record_batches never split an incoming batch, so a streamed
+input that exports a single large batch (for example a Polars
+DataFrame through the PyCapsule interface) was written as one data
+file regardless of write.target-file-size-bytes. Slice a batch that
+would push the buffer past the target size so streamed writes honor
+the target file size like Table input does.
+
+* Core: Size streamed bins by average row size
+
+Sizing slices by slice(...).nbytes counts a batch's dictionary in every
+slice, so a dictionary-encoded batch whose dictionary exceeds the target
+degenerated to one row per bin. Slice by the batch's average row size
+instead, like bin_pack_arrow_table, and account bins in estimated bytes.
+
+Bins are now kept at or below the target for every batch shape; the
+previous num_rows == 1 exception let single-row batches push a bin over
+the target. A single row larger than the target is still kept whole.
+
+* Core: Collapse bin_pack_record_batches into a single loop path
+
+Cache RecordBatch.nbytes once per batch instead of walking the buffers
+on every pass, and fold the four branches into one path. Two guards keep
+the previous behaviour for degenerate inputs: the remaining space is
+clamped at zero so a non-positive target still flushes and keeps single
+rows whole, and a zero-byte batch still flushes a full buffer. Bin
+boundaries are unchanged for every input.
+
+* Core: Skip empty batches in bin_pack_record_batches
+
+An empty batch buffered at the head of a bin could be flushed as its own bin when the next batch held a single row larger than the target, and a trailing empty batch could be flushed at the end of the stream. Each bin is written as one data file, so either case committed an empty data file. Skip empty batches instead, like the read path in the same file. A bin can then only hold batches with rows.
+
+Also strengthen the dictionary-column test to assert the batch is actually split, and add a regression test for empty batches.
+
+---------
+
+Co-authored-by: TEJA P C <pcteja@users.noreply.github.com>",19afc55680a95099cf5c4a9ee4626672447ede76,4505,false,TEJA P C,3,107,13,mkdocs; pyiceberg; tests
+apache/iceberg-python,a608c61647bdd855353b21d6552bc7c21976fc9b,a608c61,i alarmed alien,ialarmedalien@users.noreply.github.com,2026-12-08T21:46:42Z,GitHub,noreply@github.com,2026-12-08T21:46:42Z,Use StaticPool for InMemoryCatalog so it can be shared across threads (#4464),"* Use StaticPool for InMemoryCatalog to allow cross-thread closure.
+
+* Update pyiceberg/catalog/memory.py
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+
+* Add missing imports to InMemoryCatalog
+
+The applied review suggestion referenced DEFAULT_ECHO_VALUE, DEFAULT_POOL_PRE_PING_VALUE and strtobool without importing them, so constructing an InMemoryCatalog raised a NameError.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",7cf33bcf85e62afd63e7d453fa1b55104cae6dde,4464,false,Fokko Driesprong; Isaac,2,53,5,pyiceberg; tests
+apache/iceberg-python,09436fe1dd345b8166fb8d18d457dd06c0550956,09436fe,Gedalia Kliger,117381134+gedaliakliger@users.noreply.github.com,2026-12-08T21:47:54Z,GitHub,noreply@github.com,2026-12-08T21:47:54Z,Treat the exists namespace property as reserved in SqlCatalog (#4531),"Always store the exists marker in create_namespace, hide it from
+load_namespace_properties and reject it in update_namespace_properties,
+as Java's JdbcCatalog does.",a608c61647bdd855353b21d6552bc7c21976fc9b,4531,false,,3,66,9,pyiceberg; tests
+apache/iceberg-python,a251e0a69a6f4a92d55ab4638576e7f3b051d945,a251e0a,dawit,35230675+dawit0905@users.noreply.github.com,2026-12-09T10:48:44Z,GitHub,noreply@github.com,2026-12-09T10:48:44Z,Keep the literal subclass in TimestampLiteral increment and decrement (#4666),"TimestampLiteral.increment and decrement now build type(self), so
+TimestamptzLiteral inherits them and its own overrides are removed.
+No behavior change. Suggested in the review of #4649.
+
+Generated-by: Claude Code (Claude Opus 5.5)",09436fe1dd345b8166fb8d18d457dd06c0550956,4666,false,,1,2,8,pyiceberg
+apache/iceberg-python,337cb33239370027e387efc36b02d7098ca5f824,337cb33,Anurag Singh,anuragsingh2313@gmail.com,2026-12-09T11:25:14Z,GitHub,noreply@github.com,2026-12-09T11:25:14Z,Core: Extract REST SigV4 signing into a dedicated module (#4493),"* Core: Extract REST SigV4 signing into a dedicated module
+
+Move SigV4Adapter, its constants, and the initialization helper out of RestCatalog._init_sigv4. Re-export the existing public names from catalog.rest for compatibility. Part of #3410; signing and retry fixes remain separate.
+
+* Keep SigV4 helpers private and retain the constants re-exports
+
+SigV4Adapter and init_sigv4 were private before the move, so expose them as
+_SigV4Adapter and _init_sigv4.
+
+Keep SIGV4_REGION, SIGV4_SERVICE, SIGV4_MAX_RETRIES,
+SIGV4_MAX_RETRIES_DEFAULT and EMPTY_BODY_SHA256 importable from
+pyiceberg.catalog.rest, as they were before the extraction.
+
+Carry over the request-body content hash and the blank query parameter
+handling from main so the module keeps the behavior it had before the move.
+
+* Remove stray blank line in REST catalog constants
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",a251e0a69a6f4a92d55ab4638576e7f3b051d945,4493,false,Isaac; Fokko Driesprong,2,125,75,pyiceberg

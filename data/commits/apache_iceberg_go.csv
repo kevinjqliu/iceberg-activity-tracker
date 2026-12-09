@@ -38685,3 +38685,156 @@ Signed-off-by: TT1nKer <hostsjimi@gmail.com>
 
 Signed-off-by: TT1nKer <hostsjimi@gmail.com>
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",38c81b6b5c6ce3ee2f8c6da1d37890cefb52aecb,2848,false,Claude Opus 5.5,3,502,23,table
+apache/iceberg-go,21c7dd1d439ac8f17b9516f8db60340328c339a2,21c7dd1,小哥不太逍遥,115146404+xgbtxy@users.noreply.github.com,2026-12-08T18:03:43Z,GitHub,noreply@github.com,2026-12-08T18:03:43Z,fix(table): enforce required-column check and support variant in UpdateSchema.AddColumn (#2803),"* fix(table): enforce required-column check and support variant in UpdateSchema.AddColumn
+
+In `UpdateSchema.addColumn`, two spec-conformance checks were missed in the
+column-type switch:
+
+1. The compatibility check (`required && defaultValue == nil &&
+   !u.allowIncompatibleChanges`) lived inside `case iceberg.PrimitiveType`,
+   so adding a required `list`, `map`, or `struct` column without
+   `allowIncompatibleChanges` silently succeeded in both `Apply` and
+   `Commit`. Under the Iceberg schema evolution rules (matching Java's
+   `SchemaUpdate.internalAddColumn`), adding any required column without a
+   default value is an incompatible change because existing data files lack
+   the column.
+2. `iceberg.VariantType` (Iceberg v3 semi-structured type, neither
+   primitive nor nested) was omitted from the switch and fell through to
+   `invalid field type: iceberg.VariantType`, even though `applyChanges`,
+   `AssignFreshSchemaIDs`, `UpdateNameMapping`, and schema compatibility
+   checks already handle `VariantType`. Per the v3 specification, variant
+   columns must also default to null (non-null defaults are rejected).
+
+Accept `iceberg.VariantType` alongside the nested types (rejecting non-null
+defaults), hoist the required-without-default compatibility check so it
+applies to all column types, and add table-driven regression tests covering
+required non-primitive columns, optional structs with required children,
+and v2/v3 variant column evolution.
+
+Signed-off-by: Yan Chen <yan8925298@gmail.com>
+
+* docs(releases): add UpdateSchema.AddColumn compatibility note and consolidate tests
+
+Address review feedback on #2803:
+
+- Add Unreleased compatibility note in website/src/releases.md documenting that required list/map/struct columns now require allowIncompatibleChanges=true (or required=false).
+
+- Move TestUpdateSchemaAddColumnRequiredNonPrimitive and TestUpdateSchemaAddColumnVariant into table/update_schema_test.go.
+
+Signed-off-by: Yan Chen <yan8925298@gmail.com>
+
+---------
+
+Signed-off-by: Yan Chen <yan8925298@gmail.com>",2306fcb79a1d280c52d3e71735af3e94b36730eb,2803,false,,3,233,4,table; website
+apache/iceberg-go,fe746ccd7b651f5cd23d38c289c55a6b423b4220,fe746cc,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-08T18:07:42Z,GitHub,noreply@github.com,2026-12-08T18:07:42Z,fix(table): read INT96 timestamps into microsecond columns (#2841),"* fix(table): read INT96 timestamps into microsecond columns on v1 and v2
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): compare floored INT96 timestamps in filters and read them on v3
+
+Row filters ran on the file's nanoseconds before the floor, so Delete(ts > v) removed a row the scan shows as v. Rewrite such predicates to the floored nanosecond range, and floor on every format version as Java and iceberg-rust read INT96.
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): include the floor of the smallest nanosecond in INT96 timestamp filters
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",21c7dd1d439ac8f17b9516f8db60340328c339a2,2841,false,,6,590,8,table; visitors.go; visitors_test.go; website
+apache/iceberg-go,7d3a402a9c2c0f2a2ff9bdb8dda1a8d9d1a2d2c3,7d3a402,TT1nKer,hostsjimi@gmail.com,2026-12-08T18:09:48Z,GitHub,noreply@github.com,2026-12-08T18:09:48Z,test(table): cover equality deletes in row-limited planning (#2851),"#2848 was squashed without its second commit's changes, so the
+equality delete case for row-limited planning never reached main. Add
+it: an older equality delete manifest is skipped, and one committed
+with its data, as an upsert writer does, keeps the full plan and is
+attached only to the older data file. taskDeleteCounts now counts all
+three kinds of delete files.
+
+Signed-off-by: TT1nKer <hostsjimi@gmail.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",fe746ccd7b651f5cd23d38c289c55a6b423b4220,2851,false,Claude Opus 5.5,1,52,5,table
+apache/iceberg-go,80baf2768ee5f21a214136879370bfc3f23b40f7,80baf27,iceberg-capybara,vuhoangminh97@proton.me,2026-12-08T18:13:32Z,GitHub,noreply@github.com,2026-12-08T18:13:32Z,fix(io): normalize registered URI scheme casing (#2859),"Signed-off-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>
+Co-authored-by: Iceberg Capybara <359376012+iceberg-capybara@users.noreply.github.com>",7d3a402a9c2c0f2a2ff9bdb8dda1a8d9d1a2d2c3,2859,false,Iceberg Capybara,2,40,3,io
+apache/iceberg-go,e544dba07f48f46873e3245bc09f4fe8aec95143,e544dba,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-08T18:22:21Z,GitHub,noreply@github.com,2026-12-08T18:22:21Z,feat(catalog/dynamodb): add WithIORegistry option to NewCatalog (#2843),"* feat(catalog/dynamodb): add WithIORegistry option to NewCatalog
+
+## Rationale for this change
+
+Closes issue 2718
+
+PR 2800 added scoped FileIO registry support for DynamoDB through `catalog.Load` and `(*catalog.Registry).Load`, leaving direct `dynamodb.NewCatalog` callers unable to pass a scoped registry as Glue, Hadoop, Hive, REST, and SQL callers already can. Because PR 2731 already moved `dynamodb.NewCatalog` to `...Option`, `WithIORegistry` fits cleanly without changing the constructor signature. Scoped `io.Registry` is a Go-specific mechanism (Java and PyIceberg configure FileIO per catalog through `io-impl` and `py-io-impl`), so this change aligns `dynamodb.NewCatalog` with the other five built-in Go catalogs.
+
+## What changes are included in this PR?
+
+- Add `dynamodb.WithIORegistry(registry *io.Registry) Option` so direct `NewCatalog` callers can bind a catalog-scoped FileIO registry; the registry pointer is shared rather than copied, so later `Register` and `Unregister` calls affect subsequent FileIO lookups.
+- Ignore `nil` options in `dynamodb.NewCatalog` and route the package's `catalog.IORegistryRegistrarFunc` through `NewCatalog(..., WithIORegistry(registry))` instead of assigning `ioRegistry` after construction.
+- Update `website/src/configuration.md` and `catalog/dynamodb/README.md` to document `WithIORegistry` and `WithClientOptions` on `dynamodb.NewCatalog`.
+
+## Are these changes tested?
+
+- Unit tests cover constructing `NewCatalog` with `WithIORegistry`, `WithClientOptions`, and `nil` options. They verify table loading uses only the supplied registry, the global registry stays untouched, and later `Unregister` and `Register` calls take effect immediately.
+- Unit tests cover default fallback and registry isolation. Omitting `WithIORegistry`, passing `WithIORegistry(nil)`, or overriding an earlier registry with `nil` retains the global default. An empty non-nil registry rejects the global `file` scheme, and two catalogs sharing a URI scheme stay isolated.
+- A unit test verifies `catalog.Load` binds `catalog.WithIORegistry` on the DynamoDB catalog.
+- Integration tests against DynamoDB Local cover creating, committing, loading, and registering tables through `NewCatalog` using a private scheme registered only on the supplied registry. They also verify an empty non-nil registry rejects `CreateTable` without publishing a DynamoDB entry, and `WithIORegistry(nil)` uses the global default.
+
+## Are there any user-facing changes?
+
+Adds the optional `dynamodb.WithIORegistry(registry *io.Registry) Option` constructor option. Existing `dynamodb.NewCatalog` call sites compile and behave unchanged, and omitting `WithIORegistry` or passing `nil` retains the process-wide default FileIO registry.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+* refactor(catalog/dynamodb): drop nil option skip and tidy tests
+
+## Rationale for this change
+
+Closes issue 2718
+
+PR 2800 added scoped FileIO registry support for DynamoDB through `catalog.Load` and `(*catalog.Registry).Load`, leaving direct `dynamodb.NewCatalog` callers without a way to pass a scoped registry like Glue, Hadoop, Hive, REST, and SQL already allow. Because PR 2731 already changed `dynamodb.NewCatalog` to take `...Option`, `WithIORegistry` fits cleanly without changing the constructor signature. Scoped `io.Registry` is a Go-only feature (Java and PyIceberg configure FileIO per catalog with `io-impl` and `py-io-impl`), so this change simply brings DynamoDB in line with the other five built-in Go catalogs.
+
+## What changes are included in this PR?
+
+- Add `WithIORegistry` to `dynamodb.NewCatalog` and hold the registry pointer directly instead of copying it, so later `Register` and `Unregister` calls apply to subsequent FileIO lookups.
+- Route the `dynamodb` registrar in `init()` through `NewCatalog(..., WithIORegistry(registry))` instead of setting `ioRegistry` after construction.
+- Update `catalog/dynamodb/README.md` and `website/src/configuration.md` to document `WithIORegistry` and `WithClientOptions` on `dynamodb.NewCatalog`.
+
+## Are these changes tested?
+
+- Scoped registry binding (unit): verifies `NewCatalog` combines `WithIORegistry` with `WithClientOptions` and resolves table FileIO only from the supplied registry. Also confirms the global registry stays untouched and later `Unregister` and `Register` calls take effect on the shared registry.
+- Default fallback and isolation (unit): verifies omitting `WithIORegistry`, passing `WithIORegistry(nil)`, or overriding an earlier registry with `nil` keeps using the global default. Also confirms an empty non-nil registry rejects the global `file` scheme.
+- Multi-catalog and loader isolation (unit): verifies two catalogs registering the same URI scheme keep their own FileIO factories. Also confirms `catalog.Load` forwards `catalog.WithIORegistry` into the DynamoDB catalog.
+- DynamoDB Local end-to-end (integration): covers table create, commit, load, and register flows through `NewCatalog` with a private scheme. Also verifies an empty registry fails `CreateTable` without writing a catalog entry, while `WithIORegistry(nil)` uses the global default.
+
+## Are there any user-facing changes?
+
+Adds the optional `dynamodb.WithIORegistry(registry *io.Registry) Option` constructor option. Existing `dynamodb.NewCatalog` call sites compile and behave unchanged, and omitting the option or passing a `nil` registry keeps using the process-wide default FileIO registry.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+* fix(catalog/dynamodb): return nil catalog interface on load error
+
+## Rationale for this change
+
+Closes issue 2718
+
+PR 2800 added scoped FileIO registry support for DynamoDB through `catalog.Load` and `(*catalog.Registry).Load`, leaving direct `dynamodb.NewCatalog` callers without a way to pass a scoped registry like Glue, Hadoop, Hive, REST, and SQL already allow. Because PR 2731 already changed `dynamodb.NewCatalog` to take `...Option`, `WithIORegistry` fits cleanly without changing the constructor signature. Scoped `io.Registry` is a Go-only feature (Java and PyIceberg configure FileIO per catalog with `io-impl` and `py-io-impl`), so this change brings DynamoDB in line with the other five built-in Go catalogs.
+
+## What changes are included in this PR?
+
+- Add `WithIORegistry` to `dynamodb.NewCatalog` and hold the registry pointer directly instead of copying it, so later `Register` and `Unregister` calls apply to subsequent FileIO lookups.
+- Route the `dynamodb` registrar in `init()` through `NewCatalog(..., WithIORegistry(registry))` instead of assigning `ioRegistry` after construction, keeping the explicit `err != nil` return so load errors return an untyped `nil` `catalog.Catalog` rather than a typed-nil `*Catalog`.
+- Update `catalog/dynamodb/README.md` and `website/src/configuration.md` to document `WithIORegistry` and `WithClientOptions` on `dynamodb.NewCatalog`.
+
+## Are these changes tested?
+
+- Scoped registry binding (unit): verifies `NewCatalog` combines `WithIORegistry` with `WithClientOptions` and resolves table FileIO only from the supplied registry. Also confirms the global registry stays untouched and later `Unregister` and `Register` calls take effect on the shared registry.
+- Default fallback and isolation (unit): verifies omitting `WithIORegistry`, passing `WithIORegistry(nil)`, or overriding an earlier registry with `nil` keeps using the global default. Also confirms an empty non-nil registry rejects the global `file` scheme.
+- Multi-catalog isolation and loader behavior (unit): verifies two catalogs registering the same URI scheme keep their own FileIO factories, `catalog.Load` forwards `catalog.WithIORegistry` into the DynamoDB catalog, and failed default or scoped loads return an untyped `nil` `catalog.Catalog` interface.
+- DynamoDB Local end-to-end (integration): covers table create, commit, load, and register flows through `NewCatalog` with a private scheme. Also verifies an empty registry fails `CreateTable` without writing a catalog entry, while `WithIORegistry(nil)` uses the global default.
+
+## Are there any user-facing changes?
+
+Adds the optional `dynamodb.WithIORegistry(registry *io.Registry) Option` constructor option. Existing `dynamodb.NewCatalog` call sites compile and behave unchanged, and omitting the option or passing a `nil` registry keeps using the process-wide default FileIO registry.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+---------
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>",80baf2768ee5f21a214136879370bfc3f23b40f7,2843,false,,5,392,9,catalog; website
