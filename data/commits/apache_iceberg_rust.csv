@@ -36571,3 +36571,246 @@ apache/iceberg-rust,ee96164171c04d203fa489eccf1bcdc09d7f4dfb,ee96164,JeonDaehong
 
 * docs(writer): say position delete files always keep full statistics",752dfc1b10780100a0cc9263fa4e48d5d7ded5df,3590,false,,2,112,7,crates
 apache/iceberg-rust,461e67c8c02ef7b16566f5192be79a231e710bff,461e67c,Fokko Driesprong,fokko@apache.org,2026-12-09T01:01:09Z,GitHub,noreply@github.com,2026-12-09T01:01:09Z,docs: Point open PR limit to the Iceberg website and raise it to 5 (#3866),Co-authored-by: Isaac <no-reply@databricks.com>,ee96164171c04d203fa489eccf1bcdc09d7f4dfb,3866,false,Isaac,2,4,5,.asf.yaml; CONTRIBUTING.md
+apache/iceberg-rust,9f622bd000cede928c80c59f4617950563279a3f,9f622bd,Marco Kroll,marco.kroll@databricks.com,2026-12-09T19:22:59Z,GitHub,noreply@github.com,2026-12-09T19:22:59Z,feat(catalog): implement unregister table in catalogs (#3309),"* First version of unregister
+
+* Fix wrong API
+
+* Add tests
+
+* Read metadata before removing the catalog entry on unregister
+
+The SQL and memory catalogs removed the catalog entry before reading the
+metadata file. A failed read then left the table unregistered and returned
+an error without the metadata location, so the caller could not register
+it again.
+
+Read the metadata first. The memory catalog holds the state lock across the
+read and the removal. The SQL catalog relies on the conditional delete in
+remove_table_at_location, which fails with a retryable commit conflict if
+the location changed in between.
+
+* Assert the metadata file survives unregister
+
+The roundtrip test checked that the data file is kept after unregister,
+but not the metadata file. Re-registering reads it, so a deleted file
+would only have shown up indirectly. Assert it exists directly, for both
+the SQL and memory catalogs.
+
+* Use no_such_table_err in SQL unregister_table
+
+The not-found error in unregister_table built its message by hand with
+Display formatting, while every other TableNotFound in the SQL catalog
+goes through no_such_table_err. Use the helper so the same error has the
+same message everywhere.
+
+* Make UnregisterTableResult crate-private
+
+UnregisterTableResult only parses the REST unregister response.
+unregister_table returns a Table, so callers never construct or inspect
+it. Keep it out of the public API so the crate does not commit to an
+internal response type.
+
+* Reject unregister_table on SQL catalog schema V0
+
+register_table is unsupported on a V0 catalog table, so a table
+unregistered there could never be registered again, turning unregister
+into a one-way drop. Refuse it up front with FeatureUnsupported, the
+same as create_table and register_table, and list it in the V0 docs.
+
+* Implement unregister_table for the Glue catalog
+
+Glue already had both halves of the operation: load_table reads the
+metadata, and drop_table removes only the Glue entry and leaves the files
+in place. Load the table, build the read-only result, then drop the entry,
+so every step that can fail runs before the one that cannot be undone.
+
+Like purge_table, this is not atomic, since Glue's DeleteTable has no
+version condition. Move Glue from the unsupported cases of the loader
+unregister suite to the roundtrip cases.
+
+* Add CHANGELOG entry for unregister_table
+
+Catalog and SessionCatalog gain a new required method, which breaks
+custom implementations, so list it under Breaking Changes.
+
+* Add more tests
+
+* Cleanup tests
+
+* Format
+
+Code written by the author. An AI assistant was used for review and commit-message wording.
+
+---------
+
+Co-authored-by: Marco Kroll <marco.h.kroll+iceberg@gmail.com>",461e67c8c02ef7b16566f5192be79a231e710bff,3309,false,Marco Kroll,18,738,3,CHANGELOG.md; crates
+apache/iceberg-rust,ffd7d4006a5d8e159816aa96c4e203711864468b,ffd7d40,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-09T23:47:24Z,GitHub,noreply@github.com,2026-12-09T23:47:24Z,fix(rest): leave response bodies out of parse errors (#3863),"* fix(rest): redact secrets from response bodies in errors
+
+A REST response that fails to parse, or that arrives with an unexpected
+status, is attached to the error as its `json` context, which the error's
+`Display` and `Debug` print in full. A `loadTable` response carries
+storage credentials in `config` and `storage-credentials`, and a token
+response carries the access token.
+
+Replace the values under property maps (`config`, `defaults`,
+`overrides`, `properties`) and under keys naming a token, secret,
+password or credential with `[REDACTED]`, keeping the keys and the rest
+of the body so the error still shows what failed to parse. A 200 body
+that is not JSON is left out; an error body that is not JSON, such as an
+HTML error page, is kept as before.
+
+* test(rest): use rstest for unexpected error body cases
+
+* fix(rest): leave response bodies out of parse errors
+
+Redacting secrets from a response body by key name can't be made
+complete: a secret under a key that matches no pattern, such as a
+remote signing config's `Authorization` header, is still shown. Leave
+the body out of the error when a successful response fails to parse,
+and say why in the message.
+
+Error-status responses keep their body as before. It holds the server's
+diagnostics, such as an OAuth error description or a proxy's error
+page.",9f622bd000cede928c80c59f4617950563279a3f,3863,false,,3,97,19,crates
+apache/iceberg-rust,af15f97c434ae2ab9d6143abb88495eed6163e91,af15f97,Xuanwo,github@xuanwo.io,2026-12-09T23:54:04Z,GitHub,noreply@github.com,2026-12-09T23:54:04Z,Migrate the HMS catalog to the native hive_metastore 0.4 client (#3812),"* Migrate HMS catalog to hive_metastore 0.4
+
+* fix(hms): apply namespace updates from the full property set
+
+Replace the managed parameter map from the caller's full property set and
+preserve qualified namespace locations byte-for-byte. Keep the typed HMS
+error as the Iceberg error source instead of stringifying it.
+
+* fix(hms): let HMS choose namespace locations
+
+Re-pin hive_metastore to the commit with an optional Database.location_uri.
+An omitted namespace location now sends no location field, so HMS selects the
+database root; explicit locations are still passed through and read-back
+locations round-trip unchanged.
+
+* deps(hms): pin the final hive_metastore 0.4 API
+
+Re-pin hive_metastore to the final 0.4 API candidate. Use the typed
+DropDatabaseOptions, the ClientBuilder framing shortcut, the uncertain
+outcome's typed error accessor, and SerDeInfo::with_serialization_lib.
+
+* deps(hms): pin the corrected 0.4 candidate
+
+Pin hive_metastore to the documentation-corrected 0.4 candidate. The
+API is unchanged; only rustdoc, examples, and release notes moved.
+
+* deps(hms): pin the merged 0.4 candidate
+
+Pin hive_metastore to the merged 0.4 main commit. The delta over the
+documentation candidate is the test-only tracing repair in #103.
+
+* deps(hms): use hive_metastore 0.4.0 from crates.io
+
+Replace the Git revision pin with the published 0.4.0 release.
+
+* fix(hms): address native client review feedback
+
+* test(hms): assert definite create failure source
+
+* fix(hms): keep metadata unless HMS confirms duplicate rejection
+
+* fix(hms): reject an occupied metadata path before writing
+
+* fix(hms): clean metadata after confirmed create rejection
+
+Delete the metadata written for a create attempt when HMS rejects
+create_table with a typed InvalidObjectException. Hive raises it before
+the create can commit, including during request validation and database
+resolution. Generic server exceptions, timeouts, and transport failures
+keep their metadata because the create may have applied.
+
+Remove the preflight metadata-path existence check now that every create
+uses a fresh UUID path, along with the unit tests for that guard and for
+UUID path uniqueness. Limit the uncertain-outcome test to the catalog's
+typed-error and metadata-retention contract instead of the HMS client's
+internal payload shape.
+
+* refactor(hms): move error mapping into the error module
+
+Keep from_hms_error, duplicate and not-found mapping, and the confirmed
+create rejection classification together in error.rs, next to the HMS
+error type they interpret. The catalog keeps the metadata cleanup I/O
+and calls the classifier to decide it.
+
+Move the related unit tests with the helpers. Error kinds, messages,
+and sources remain unchanged.",ffd7d4006a5d8e159816aa96c4e203711864468b,3812,false,,12,1354,822,Cargo.lock; Cargo.toml; crates
+apache/iceberg-rust,2d37c827d376e64993ce34cf8913ff34e62bbb22,2d37c82,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-10T00:27:50Z,GitHub,noreply@github.com,2026-12-10T00:27:50Z,fix(scan): apply equality deletes from an all-void partition spec globally (#3449),"* fix(scan): apply equality deletes from an all-void partition spec globally
+
+A spec whose fields are all void transforms is unpartitioned, as PartitionSpec::is_unpartitioned and Java PartitionSpec.isUnpartitioned say. The delete file index only checked whether the partition tuple was empty, so equality deletes written under such a spec were indexed by a null partition and never matched data files from an earlier, partitioned spec.
+
+* Reject an equality delete whose partition spec is missing",af15f97c434ae2ab9d6143abb88495eed6163e91,3449,false,,3,128,3,crates
+apache/iceberg-rust,42a7980d831a8828f99418d581d84db0f28ab7de,42a7980,Yuya Ebihara,ebyhry@gmail.com,2026-12-10T01:24:56Z,GitHub,noreply@github.com,2026-12-10T01:24:56Z,ci: Run labeler via workflow_run instead of pull_request_target (#3862),,2d37c827d376e64993ce34cf8913ff34e62bbb22,3862,false,,2,74,7,.github
+apache/iceberg-rust,70d169cda827747b2aacc2c9104b6f1f07ec70e5,70d169c,Jaideep Pyne,jaideeppyne1997@gmail.com,2026-12-10T03:43:00Z,GitHub,noreply@github.com,2026-12-10T03:43:00Z,fix(transform): compute year and month in UTC (#3237),"* fix(transform): compute year and month in UTC
+
+Year and Month used Arrow date_part, which converts into the array's
+timezone tag before reading the calendar field. Iceberg computes those
+transforms in UTC, and transform_literal already did.
+
+Retag timestamp arrays as +00:00 before date_part so array and literal
+paths agree for non-UTC tags.
+
+Closes #3142
+
+* fix(transform): normalize all timestamp units to UTC
+
+* style: format UTC timestamp regression coverage
+
+* fix(transform): propagate UTC timestamp cast errors
+
+Return the Arrow cast error from timestamp_array_in_utc instead of
+panicking, and propagate it with ? in the year and month transforms.",42a7980d831a8828f99418d581d84db0f28ab7de,3237,false,,1,56,3,crates
+apache/iceberg-rust,8640d9c1912f7ed3be5892c65a9b7083f2b9ab70,8640d9c,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-10T09:09:35Z,GitHub,noreply@github.com,2026-12-10T09:09:35Z,refactor(cache)!: make manifest readers use the object cache (#3870),"* refactor(cache)!: make manifest readers use the object cache
+
+Table::manifest_reader and Table::manifest_list_reader bypassed the
+table's object cache. Only crate-internal code calling ObjectCache
+directly got cached reads, and the cache built the readers itself, so it
+had to carry the FileIO, runtime and encryption manager they need.
+
+Reverse the dependency: ObjectCache only stores parsed manifests and
+manifest lists, and the readers consult it before fetching and parsing.
+Scan planning and transactions use the public readers, and the cache no
+longer needs rebinding when the table's runtime or metadata changes.
+
+ManifestReader::read and ManifestListReader::load now return the Arc
+shared with the cache, and read takes &self so one reader can serve
+many reads. read_owned and load_owned return owned copies.
+
+* test: move cached read tests to the readers
+
+The object cache tests now call get_or_load_manifest and
+get_or_load_manifest_list directly. Tests that read through a cache move
+to ManifestReader and ManifestListReader, using the shared
+TableTestFixture instead of a local copy.
+
+* fix(cache): keep ObjectCache's Debug output small
+
+moka's Debug for Cache prints every entry, so formatting a Table or a
+manifest reader dumped every cached manifest. Print the configured size
+and the entry count instead.
+
+* fix(cache): keep the source error kind when a cached load fails
+
+A failed manifest load through the cache was always reported as
+Unexpected, so a caller branching on the kind saw a different one
+depending on whether the table had a cache. Manifest list loads passed
+the original error through only when no other caller shared it, so their
+kind depended on timing. Both now wrap the source error with its kind
+and name the file.
+
+* refactor: drop ManifestReader::read_owned and ManifestListReader::load_owned
+
+Nothing calls them, and a caller that needs ownership can use
+Arc::unwrap_or_clone on the result of read or load.
+
+* fix(catalog): read uncached and clear the table cache in drop_table_data
+
+Reading through the table's cache kept every parsed manifest in memory
+until the purge ended, instead of at most DELETE_CONCURRENCY at a time,
+and the cache's size limit doesn't bound it (#1720). The cache can't
+help anyway, since each file is read once. Read with a disabled cache,
+and clear the table's cache afterwards, since its entries may name the
+deleted files.",70d169cda827747b2aacc2c9104b6f1f07ec70e5,3870,false,,17,657,700,crates

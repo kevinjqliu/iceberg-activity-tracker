@@ -10654,3 +10654,24 @@ compared as literals, so offset-equivalent timestamptz strings and
 scale-preserving decimals compare by value. Failures are labeled
 `result_type` or `values[<index>]` as the surface README requires.",6c464298741973d6f6398b34752bd7bc70e21ec8,1173,false,,6,231,20,src
 apache/iceberg-cpp,d5ecfcc6ee0c549c2038a7f39d8dbfc3909ef2a5,d5ecfcc,Hyeonho Kim,lani@daangn.com,2026-12-09T09:42:02+09:00,GitHub,noreply@github.com,2026-12-09T08:42:02+08:00,feat: puffin zstd compression/decompression (#1198),,2f392e72263b026b7a2ee8470260c6016d067d5e,1198,false,,15,637,17,README.md; cmake_modules; dev; mkdocs; src
+apache/iceberg-cpp,8d812906663a33bfd30a4abee4b951678a3ea263,8d81290,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-12-09T07:46:00-08:00,GitHub,noreply@github.com,2026-12-09T23:46:00+08:00,feat(view): add metadata JSON serialization (#1196),,d5ecfcc6ee0c549c2038a7f39d8dbfc3909ef2a5,1196,false,,17,1915,182,src
+apache/iceberg-cpp,0059e99033ee2342c7ad6f588b857850c273cfa9,0059e99,wzhuo,wngzhuo@gmail.com,2026-12-10T10:13:10+08:00,GitHub,noreply@github.com,2026-12-10T10:13:10+08:00,fix(rest): use the Iceberg pagination query parameter (#1213),,8d812906663a33bfd30a4abee4b951678a3ea263,1213,false,,3,76,31,src
+apache/iceberg-cpp,1facd6fc891dc4f67f00b332ca2e6c34988411be,1facd6f,Manu Zhang,OwenZhang1990@gmail.com,2026-12-10T10:56:55+08:00,GitHub,noreply@github.com,2026-12-10T10:56:55+08:00,feat(io): add a weighted cache for immutable file content (#1174),,0059e99033ee2342c7ad6f588b857850c273cfa9,1174,false,,15,2427,95,src
+apache/iceberg-cpp,ea4e2a1b73ce5da17d076e0d707820f4ff30ec5e,ea4e2a1,wzhuo,wngzhuo@gmail.com,2026-12-10T15:32:59+08:00,GitHub,noreply@github.com,2026-12-10T15:32:59+08:00,fix: reject required unknown fields in Schema::Make (#1145),"The spec requires a field of type unknown to be optional and forbids an
+unknown map key. Schema::Validate already checked this, but only table
+metadata parsing and schema updates call it, so SchemaFromJson and other
+Schema::Make callers accepted such schemas.
+
+Run the nullability check in both Schema::Make overloads. Java does the
+same check when it constructs a NestedField.
+
+Closes #1141.",1facd6fc891dc4f67f00b332ca2e6c34988411be,1145,false,,3,47,1,src
+apache/iceberg-cpp,1ed335d30528fa10dae4e11a97b76ae4b2b740e0,1ed335d,Manu Zhang,OwenZhang1990@gmail.com,2026-12-10T16:51:25+08:00,GitHub,noreply@github.com,2026-12-10T16:51:25+08:00,test(view): expect invalid argument for required unknown fields (#1225),"Schema::Make now rejects required unknown fields before view metadata validation. Keep the duplicate-name assertion unchanged.
+
+Generated-by: OpenAI ChatGPT",ea4e2a1b73ce5da17d076e0d707820f4ff30ec5e,1225,false,,1,1,1,src
+apache/iceberg-cpp,4506dff0e792dfa795148b4621aba07c081ddf7b,4506dff,Haoxiang Meng,52441206+fairytale0828@users.noreply.github.com,2026-12-10T17:05:33+08:00,GitHub,noreply@github.com,2026-12-10T17:05:33+08:00,fix(parquet): validate Arrow list widths only for projected fields (#1219),,1ed335d30528fa10dae4e11a97b76ae4b2b740e0,1219,false,,2,137,21,src
+apache/iceberg-cpp,48a10c7ffd12d049d27229527ae5606f14c985d7,48a10c7,Gang Wu,ustcwg@gmail.com,2026-12-10T17:19:47+08:00,GitHub,noreply@github.com,2026-12-10T17:19:47+08:00,fix(manifest): preserve temporal partition types on read (#1226),"A caller can pass a data file with an identity timestamp partition to `DeleteFileIndex::ForDataFile` and get `Mismatched partition tuples ((0), (0))` for a matching delete. The data file carries a timestamp literal, while the manifest reader decodes the same value as a long. Date partitions similarly come back as int literals, even though the partition field declares a date.
+
+Decode INT32 and INT64 partition values using the projected partition field type. Dates keep their day count, and time and timestamp fields keep their original microsecond or nanosecond count.
+
+The Avro manifest round-trip test checks both the logical type and the stored integer, including a date before the epoch and a timestamp of 1001 nanoseconds. Delete matching covers a v2 position delete and a v3 deletion vector, with an exact match and a one-microsecond mismatch.",4506dff0e792dfa795148b4621aba07c081ddf7b,1226,false,,3,61,20,src

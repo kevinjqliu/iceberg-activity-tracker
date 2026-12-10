@@ -11301,3 +11301,167 @@ Co-authored-by: Isaac <no-reply@databricks.com>
 
 Co-authored-by: Fokko Driesprong <fokko@apache.org>
 Co-authored-by: Isaac <no-reply@databricks.com>",a251e0a69a6f4a92d55ab4638576e7f3b051d945,4493,false,Isaac; Fokko Driesprong,2,125,75,pyiceberg
+apache/iceberg-python,a0c53cf46be5471ac22c33900c8b82a3c84e0bc4,a0c53cf,Anurag Singh,anuragsingh2313@gmail.com,2026-12-09T13:22:42Z,GitHub,noreply@github.com,2026-12-09T13:22:42Z,Docs: Document scanning a branch or tag with use_ref (#4461),"* Docs: Document scanning a branch or tag with use_ref
+
+Scanning a named reference already works through DataScan.use_ref, but it
+was not documented, so the audit example looked up the snapshot id
+manually. Add a section for use_ref and use it in the example.
+
+* Document the snapshot id conflict in use_ref
+
+* Docs: Clarify the use_ref tag and snapshot id notes",337cb33239370027e387efc36b02d7098ca5f824,4461,false,,1,15,2,mkdocs
+apache/iceberg-python,718ca24262bd8ce6c11c55cfa33ae9466ff5c7f4,718ca24,Wei Luo,wluo416@gmail.com,2026-12-09T13:38:21Z,GitHub,noreply@github.com,2026-12-09T13:38:21Z,Send the scan limit as min-rows-requested in REST scan planning (#4664),"Java sends minRowsRequested in the plan request (apache/iceberg#15661), and
+the REST fixture then plans only that many files. A row filter can remove
+rows from those files, so PyIceberg sends the limit only when the scan has
+no row filter. Spark also pushes the limit only when the filter cannot
+remove rows from a planned file.",a0c53cf46be5471ac22c33900c8b82a3c84e0bc4,4664,false,,3,42,1,pyiceberg; tests
+apache/iceberg-python,063273865dddb22cae4fb0ebb6f6c8db571b14bc,0632738,Wei Luo,wluo416@gmail.com,2026-12-09T13:41:16Z,GitHub,noreply@github.com,2026-12-09T13:41:16Z,Read the spec signer.uri and signer.endpoint properties (#4662),"The REST spec names the remote signing properties signer.uri and
+signer.endpoint (apache/iceberg#15450), and Java reads them since
+apache/iceberg#15451. PyIceberg read only s3.signer.uri and
+s3.signer.endpoint, so it sent sign requests to the default endpoint
+when a server set only the spec properties.
+
+Read the spec properties. The s3.signer.* properties still take
+precedence, as in Java, and now emit a deprecation warning. The default
+endpoint v1/aws/s3/sign also emits a deprecation warning. Send
+""provider"": ""s3"" in the sign request, and accept an absolute
+signer.endpoint, as the spec allows.",718ca24262bd8ce6c11c55cfa33ae9466ff5c7f4,4662,false,,4,144,16,mkdocs; pyiceberg; tests
+apache/iceberg-python,109daffbb4e3f62c09acb704fffc6a53e746965a,109daff,Shashank Yadav,65058495+shashank11yadav@users.noreply.github.com,2026-12-09T14:18:12Z,GitHub,noreply@github.com,2026-12-09T14:18:12Z,Raise for an explicit snapshot_id=0 in inspect.files() on a table without snapshots (#4620),"* Raise for an explicit snapshot_id=0 in inspect.files() on a table without snapshots
+
+0 was treated as ""no snapshot id"", so the empty-table shortcut hid an
+unknown id. Use `is None`, as `_get_snapshot` does.
+
+* Parametrize the snapshot_id=0 inspect test and document the ValueError in _files
+
+Split the test over files, data_files and delete_files with
+pytest.mark.parametrize, as test_inspect_files_of_snapshot_without_manifests
+does, and add a Raises section to the _files docstring.",063273865dddb22cae4fb0ebb6f6c8db571b14bc,4620,false,,2,13,1,pyiceberg; tests
+apache/iceberg-python,aff61cc205e55754c10e41c495f06bf09c274800,aff61cc,Atik,99191972+ptimizeroracle@users.noreply.github.com,2026-12-09T17:31:07Z,GitHub,noreply@github.com,2026-12-09T17:31:07Z,Fix NaN upper-bound check in strict metrics NotIn (#3921),"* Fix NaN upper-bound check in strict metrics NotIn
+
+A NaN upper bound emptied the literal set through the `upper >= val`
+filter (False for every val), producing a false ROWS_MUST_MATCH.
+This can drop data files whose rows only partially match the delete
+filter in Table.delete(). Mirrors the existing NaN lower-bound guard.
+
+* Fix misleading comment in NaN upper-bound regression test",109daffbb4e3f62c09acb704fffc6a53e746965a,3921,false,,2,30,0,pyiceberg; tests
+apache/iceberg-python,88dd39d90b3a466640d9fb2640a50500b7c2f578,88dd39d,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-09T17:54:10Z,GitHub,noreply@github.com,2026-12-09T17:54:10Z,PyArrow: Collect NaN value counts for nested fields when writing Parquet files (#4131),"* PyArrow: Collect NaN value counts when writing Parquet files
+
+Parquet statistics do not track NaN values, so data files written by
+PyIceberg never carried nan_value_counts. The strict metrics evaluator
+reads a missing NaN count as ""no NaN values"", so a delete such as
+`value < 5.0` dropped whole files and lost NaN rows that do not match
+the filter. Count NaN values of float and double columns while writing,
+as the Java Parquet writers do.
+
+* Count NaN values with a schema visitor
+
+Walk the file schema with visit_with_partner instead of a recursive helper.
+ArrowAccessor returns full child arrays, which hold values outside a slice and
+below null structs, so a subclass reads only the values that are written.",aff61cc205e55754c10e41c495f06bf09c274800,4131,false,,3,175,22,pyiceberg; tests
+apache/iceberg-python,f96e6ebb1e0ca51b61c8dbc6376130f37cd8c58a,f96e6eb,Rahul Seervi,156231451+Rahul-cs50@users.noreply.github.com,2026-12-09T19:52:28Z,GitHub,noreply@github.com,2026-12-09T19:52:28Z,Keep rows where a delete filter evaluates to null (#4219),"* Keep rows where a delete filter evaluates to null
+
+delete() and overwrite() rewrite a data file with the rows the delete
+filter does not select. The complementary filter was Not(filter) OR'd
+with IS NULL for each column the filter does not null-check, so a null
+kept rows the filter matches (p == 1 OR v == 'c' with a null v) and
+dropped rows it does not match, where Not(filter) is null.
+
+Coalesce the filter to false before inverting it, so exactly the rows
+where the filter is true are deleted, the rows scan(row_filter=filter)
+returns.
+
+Closes #4184
+
+* Drop the unused null tracking from the complement's term collector
+
+Since the complement coalesces the filter to false, nothing reads the
+null-unmentioned terms any more, so the collector only tracks NaN terms
+now. Check which rows the complement keeps instead of pyarrow's
+expression repr, which changes across pyarrow versions.
+
+* Drop null from the NaN term collector's test names
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",88dd39d90b3a466640d9fb2640a50500b7c2f578,4219,false,Fokko Driesprong; Isaac,4,56,74,pyiceberg; tests
+apache/iceberg-python,881b0573caae0210acbecc421c8c84e46fc9e85d,881b057,Anurag Singh,anuragsingh2313@gmail.com,2026-12-09T19:53:10Z,GitHub,noreply@github.com,2026-12-09T19:53:10Z,Register legacy wasb and wasbs schemes in FsspecFileIO (#2271) (#4675),,f96e6ebb1e0ca51b61c8dbc6376130f37cd8c58a,4675,false,,2,10,0,pyiceberg; tests
+apache/iceberg-python,7c71c37b958302872ee2ddf6ceeb77e345ff384c,7c71c37,Anurag Singh,anuragsingh2313@gmail.com,2026-12-09T19:54:36Z,GitHub,noreply@github.com,2026-12-09T19:54:36Z,Name parser elements and collapse negated checks (#2860) (#4676),"* Name parser elements for clearer errors (#2860)
+
+* Collapse negated parser checks into shared operators (#2860)",881b0573caae0210acbecc421c8c84e46fc9e85d,4676,false,,2,44,71,pyiceberg; tests
+apache/iceberg-python,6f9332867512799ae0d55138b7272285d75087f0,6f93328,Rahul Seervi,156231451+Rahul-cs50@users.noreply.github.com,2026-12-09T20:10:34Z,GitHub,noreply@github.com,2026-12-09T20:10:34Z,Refuse add_files partition inference for a file holding a value and NULL (#4264),"Refuse add_files partition inference for a value and NULL
+
+A file holding a value and NULL in a partition source column has equal
+min and max, so add_files registered it under that value's partition
+and IS NULL filters pruned it. Refuse it like a file holding two values.
+
+Closes #4191
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",7c71c37b958302872ee2ddf6ceeb77e345ff384c,4264,false,Fokko Driesprong; Isaac,2,33,1,pyiceberg; tests
+apache/iceberg-python,b12638480d1c3b32f0c9366047e524e53c568ab2,b126384,Arslan | IBM Certified Full Stack Developer,70293507+Arslan3x5@users.noreply.github.com,2026-12-09T21:09:43Z,GitHub,noreply@github.com,2026-12-09T21:09:43Z,Parse `adls.anon` as a boolean in FsspecFileIO (#4653),"Parse adls.anon as a boolean in FsspecFileIO
+
+adlfs resolves DefaultAzureCredential only when anon is False, and treats any
+other non-None value as truthy. Passing the raw config value through meant that
+false from YAML or an environment variable was stored as the truthy string
+false, so the credential fallback was skipped and requests went out
+unauthenticated.
+
+Parse the property with property_as_bool, like _s3 and _gs already do, and keep
+passing None when it is unset so that adlfs still falls back to
+AZURE_STORAGE_ANON.",6f9332867512799ae0d55138b7272285d75087f0,4653,false,,2,36,1,pyiceberg; tests
+apache/iceberg-python,baa7c878ec9aff24ed9f6e633aa518261d90ae1c,baa7c87,Ajay Mekala,mekalaajayk@gmail.com,2026-12-09T21:46:13Z,GitHub,noreply@github.com,2026-12-09T21:46:13Z,PyArrow: Delete NaN rows that match a not null filter (#4661),"The complementary filter that delete and overwrite use to keep rows added
+OR is_nan(x) for every float column that a filter mentions, including in
+is_null and not_null. NaN is not null, so delete(""x is not null"") kept
+the NaN rows whenever the file had to be rewritten. Null checks no longer
+count as mentioning NaN.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+
+Co-authored-by: Ajay Mekala <198168900+mekala27-45@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",b12638480d1c3b32f0c9366047e524e53c568ab2,4661,false,Ajay Mekala; Fokko Driesprong; Isaac,3,23,3,pyiceberg; tests
+apache/iceberg-python,56a02e1eff4bfd630a86be855eb4734c675153fd,56a02e1,Anurag Singh,anuragsingh2313@gmail.com,2026-12-09T22:03:02Z,GitHub,noreply@github.com,2026-12-09T22:03:02Z,Require a decimal point for fractional seconds in ISO timestamps (#4671) (#4672),,baa7c878ec9aff24ed9f6e633aa518261d90ae1c,4672,false,,2,33,4,pyiceberg; tests
+apache/iceberg-python,abc4fea293023aea36a68c53631866b58e4e08a0,abc4fea,Wei Luo,wluo416@gmail.com,2026-12-09T22:16:13Z,GitHub,noreply@github.com,2026-12-09T22:16:13Z,Sign at the table endpoint with the config from loadTable (#4663),"The spec added remote-signing-config to LoadTableResult
+(apache/iceberg#16822), and Java signs at the table /sign endpoint by
+default since apache/iceberg#17709. PyIceberg dropped the config and
+signed at v1/aws/s3/sign.
+
+The REST catalog now passes the remote signing config to each table
+FileIO. When GET /v1/config lists the table signing endpoint, the
+catalog also passes that endpoint, and the signer uses it unless a
+deprecated endpoint property is set. A server that does not list the
+endpoint keeps v1/aws/s3/sign, so no server moves to a path it does not
+serve. Java does not check the listed endpoints. The signer sends the
+config headers and properties with each sign request. signer.uri and
+signer.endpoint are now deprecated, as in Java.",56a02e1eff4bfd630a86be855eb4734c675153fd,4663,false,,6,192,44,mkdocs; pyiceberg; tests
+apache/iceberg-python,d803aa23f3992ad9d6760598dd50677281941525,d803aa2,Jignesh Patel,231610683+neo-bumblebee-ai@users.noreply.github.com,2026-12-09T22:16:26Z,GitHub,noreply@github.com,2026-12-09T22:16:26Z,Render CLI metadata as literal text instead of Rich markup (#4660),"Stop the CLI from treating metadata strings as Rich markup
+
+Catalog values were printed with markup enabled, so square-bracket
+sequences in properties and other describe output were parsed as style tags.
+
+Co-authored-by: Cursor Agent <cursoragent@cursor.com>
+Co-authored-by: Jignesh Patel <neo-bumblebee-ai@users.noreply.github.com>",abc4fea293023aea36a68c53631866b58e4e08a0,4660,false,Cursor Agent; Jignesh Patel,2,96,13,pyiceberg; tests
+apache/iceberg-python,843b79e8b26c56e480a04f590d250aecf865822c,843b79e,Shawn,118158941+kevinWangSheng@users.noreply.github.com,2026-12-09T22:16:50Z,GitHub,noreply@github.com,2026-12-09T22:16:50Z,docs: Update the pyiceberg --help output in the CLI docs (#4624),"The help output was missing the --version and --log-level options.
+
+Generated-by: Claude Code (claude-opus-5-5)",d803aa23f3992ad9d6760598dd50677281941525,4624,false,,1,5,2,mkdocs
+apache/iceberg-python,8b6c1dceea7c8f6567230733ede3af68f1742b5c,8b6c1dc,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T08:26:46Z,GitHub,noreply@github.com,2026-12-10T08:26:46Z,Reject decimal field defaults whose scale does not match the type (#4679),"A write-default such as ""1.234"" on a decimal(5, 2) field was accepted and written back unchanged. Java's SingleValueParser rejects a scale mismatch.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",843b79e8b26c56e480a04f590d250aecf865822c,4679,false,Isaac,2,21,3,pyiceberg; tests
+apache/iceberg-python,231bafb4b66ca39055628c081483c16dda5ede5d,231bafb,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T08:32:39Z,GitHub,noreply@github.com,2026-12-10T08:32:39Z,Reject adding a column to a struct that the same update deletes (#4683),"delete_column followed by add_column under the deleted column silently
+dropped the add when the update was applied. Java rejects this with
+'Cannot add to a column that will be deleted', so mirror that check on
+the immediate parent.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",8b6c1dceea7c8f6567230733ede3af68f1742b5c,4683,false,Isaac,2,11,0,pyiceberg; tests
+apache/iceberg-python,57a8f6e661d3f1bac955588fe87dbf6dfb399e1a,57a8f6e,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T08:32:55Z,GitHub,noreply@github.com,2026-12-10T08:32:55Z,Treat removing absent table statistics as a no-op (#4684),"RemoveStatisticsUpdate raised when the statistics were absent, while
+RemovePartitionStatisticsUpdate and Java's TableMetadata.removeStatistics
+treat it as a no-op. Return the base metadata unchanged instead.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",231bafb4b66ca39055628c081483c16dda5ede5d,4684,false,Isaac,2,14,9,pyiceberg; tests
