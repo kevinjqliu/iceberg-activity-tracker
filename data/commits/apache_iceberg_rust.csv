@@ -36814,3 +36814,30 @@ and the cache's size limit doesn't bound it (#1720). The cache can't
 help anyway, since each file is read once. Read with a disabled cache,
 and clear the table's cache afterwards, since its entries may name the
 deleted files.",70d169cda827747b2aacc2c9104b6f1f07ec70e5,3870,false,,17,657,700,crates
+apache/iceberg-rust,c61cd8dd9a5ae119d7ea17e7fff68cdd2cd848d7,c61cd8d,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T01:54:43Z,GitHub,noreply@github.com,2026-12-11T01:54:43Z,fix(spec): remove statistics of removed snapshots in TableMetadataBuilder (#3887),"* fix(spec): remove statistics of removed snapshots in TableMetadataBuilder
+
+TableMetadataBuilder::remove_snapshots removed the snapshots and their
+dangling refs but left the statistics and partition statistics entries of
+the removed snapshots in the metadata.
+
+Remove them as well and record RemoveStatistics and RemovePartitionStatistics
+for entries that were actually removed, after RemoveSnapshots, as Java's
+TableMetadata.Builder.rewriteSnapshotsInternal does. ExpireSnapshotsAction
+still emits its own RemoveStatistics updates; those become no-ops when
+applied after RemoveSnapshots.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Avoid cloning the removed snapshot ids and extend the statistics test
+
+Iterate over the requested snapshot ids for the statistics removal so the
+removed ids can move into RemoveSnapshots, and cover a removed snapshot
+that has statistics but no partition statistics.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",8640d9c1912f7ed3be5892c65a9b7083f2b9ab70,3887,false,Isaac,1,58,0,crates

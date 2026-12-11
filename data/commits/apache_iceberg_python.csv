@@ -11465,3 +11465,394 @@ treat it as a no-op. Return the base metadata unchanged instead.
 Generated-by: Claude Code
 
 Co-authored-by: Isaac <no-reply@databricks.com>",231bafb4b66ca39055628c081483c16dda5ede5d,4684,false,Isaac,2,14,9,pyiceberg; tests
+apache/iceberg-python,571835ba12dfa23ddca25b131be5b933efd2a66e,571835b,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T13:17:08Z,GitHub,noreply@github.com,2026-12-10T13:17:08Z,Reject out-of-range default values in add_column and set_default_value (#4682),"* Reject out-of-range default values in add_column and set_default_value
+
+An out-of-range default converted through literal() into an AboveMax or
+BelowMin sentinel, whose value silently stores the type's min or max.
+Java throws instead and never commits a different value, so raise a
+ValueError for these sentinels.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Parametrize the out-of-range default value test
+
+Replace the loop with pytest.mark.parametrize so each type/value case is
+reported separately, and move the bounds check into its own test.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",57a8f6e661d3f1bac955588fe87dbf6dfb399e1a,4682,false,Isaac; Fokko Driesprong,2,42,11,pyiceberg; tests
+apache/iceberg-python,75a31cc03f412fbf6056431c7a60574237fdc483,75a31cc,Tom Ron,rontom@gmail.com,2026-12-10T15:15:50Z,GitHub,noreply@github.com,2026-12-10T15:15:50Z,Skip remove-properties commits that change nothing (#4545),"* Skip remove-properties commits that change nothing
+
+Removing property keys that aren't set still recorded the update, so
+update_table_metadata bumped last_updated_ms and defeated the catalogs'
+skip-commit check: a repeated remove_properties, or one that loses a race
+to a concurrent removal, wrote a new metadata JSON, added a metadata-log
+entry and swapped the catalog pointer for a commit that changes nothing.
+
+Record the update only when at least one key was removed, the same way
+the set-properties and upgrade-format-version handlers return early.
+
+Closes #4538
+
+* Fix remove-properties integration test for catalogs with default properties
+
+REST catalogs add default table properties such as write.parquet.compression-codec, so asserting an empty property map fails. Assert only that the removed keys are gone.
+
+* Retrigger CI
+
+The windows-unit-test (3.12) job failed on test_cache_expires_entries, a timing-dependent test unrelated to this change (see #4602).
+
+* Cover empty-string removal and no-op concurrent removal in tests
+
+Add a case for removing a property whose value is an empty string, so the
+`is not None` check is pinned. Make the concurrent-removal integration test
+assert the metadata location is unchanged when the concurrent commit already
+removed every key (skipped for REST, where the server decides).
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",571835ba12dfa23ddca25b131be5b933efd2a66e,4545,false,Fokko Driesprong; Isaac,5,86,3,pyiceberg; tests
+apache/iceberg-python,8a3971ea809a5e8d13e96a3c591b2f8779ca955f,8a3971e,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T15:54:47Z,GitHub,noreply@github.com,2026-12-10T15:54:47Z,feat(io): accept the Java S3 client properties (#4594),"* feat(io): accept the Java S3 client properties
+
+Java configs use s3.path-style-access, http-client.proxy-endpoint and
+http-client.connection-timeout-ms. Fold them into the property names
+the PyArrow and fsspec backends read, keeping the native keys when
+both are set.
+
+* feat(io): accept the Java S3 socket timeout property
+
+http-client.socket-timeout-ms is the Java name for the read timeout.
+Map it to s3.request-timeout in seconds when the native key is absent.
+
+* feat(io): accept the Java S3 SSE properties
+
+Java configs set s3.sse.type and s3.sse.key. Map s3, kms and dsse-kms
+to the server-side encryption values s3fs expects, and use sse.key as
+the KMS key for the KMS types. Unsupported types raise instead of
+silently leaving the object unencrypted.
+
+* docs(io): clarify the Java-compatible S3 keys
+
+* fix(io): select the S3 timeouts by http-client.type
+
+* fix(io): raise on an unrecognized http-client.type
+
+Java raises IllegalArgumentException for an unknown HTTP client type,
+see HttpClientProperties#applyHttpClientConfigurations.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",75a31cc03f412fbf6056431c7a60574237fdc483,4594,false,Isaac; Fokko Driesprong,6,236,2,mkdocs; pyiceberg; tests
+apache/iceberg-python,52c9de04cf1ce9e68ffc83aac206f4cd2fd1be84,52c9de0,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T16:38:50Z,GitHub,noreply@github.com,2026-12-10T16:38:50Z,feat(io): accept the Java ADLS shared-key properties (#4596),"* feat(io): accept the Java ADLS shared-key properties
+
+Java configs name the ADLS account and key with
+adls.auth.shared-key.account.name and adls.auth.shared-key.account.key.
+Read them as fallbacks for adls.account-name and adls.account-key, so
+one config works for both clients.
+
+* feat(io): accept per-account ADLS connection strings
+
+adls.connection-string.<account> selects a connection string for the
+account in the location. The single adls.connection-string key still
+takes precedence when both are set.
+
+* io: keep this PR limited to the Java shared-key properties
+
+The Java adls.connection-string.<host> property is keyed by the location host and holds an endpoint, not an Azure connection string keyed by account name. It is a separate item on #4140, so it moves to a follow-up.
+
+* docs: document the Java ADLS shared-key properties
+
+Also cover the native-key precedence in the fsspec backend.",8a3971ea809a5e8d13e96a3c591b2f8779ca955f,4596,false,,6,73,4,mkdocs; pyiceberg; tests
+apache/iceberg-python,b8687aa480b6f43f09068d7820cb9edd813b5e09,b8687aa,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T16:42:17Z,GitHub,noreply@github.com,2026-12-10T16:42:17Z,feat(hive): accept the Java owner properties (#4597),"* feat(hive): accept the Java owner properties
+
+Java tables store the owner in the hive.metastore.table.owner table
+property, and databases in hive.metastore.database.owner with an
+optional owner-type. Read them alongside the native owner property
+and map the database keys to the Thrift owner fields.
+
+* fix(hive): align owner properties with Java
+
+Do not copy hive.metastore.table.owner into the HMS table parameters, since the owner is already stored in the Thrift owner field.
+
+Return hive.metastore.database.owner and owner-type from load_namespace_properties, and allow removing both keys together so the owner properties round-trip.
+
+* fix(hive): align database owner updates with Java",52c9de04cf1ce9e68ffc83aac206f4cd2fd1be84,4597,false,,2,199,2,pyiceberg; tests
+apache/iceberg-python,8e58a299df866bf24af27216f413ca6f0bed470e,8e58a29,Arunav Ghosh,120900200+AllyNav@users.noreply.github.com,2026-12-10T16:46:29Z,GitHub,noreply@github.com,2026-12-10T16:46:29Z,feat(sql): accept the Java jdbc.init-catalog-tables and jdbc.schema-version properties (#4608),"* feat(sql): accept the Java jdbc.init-catalog-tables and jdbc.schema-version properties
+
+* Parametrize Java JDBC property precedence tests in test_sql.py",b8687aa480b6f43f09068d7820cb9edd813b5e09,4608,false,,2,77,3,pyiceberg; tests
+apache/iceberg-python,116964f58c5f9c5435bef8d457545b5c74c31343,116964f,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T19:28:34Z,GitHub,noreply@github.com,2026-12-10T19:28:34Z,fix(cli): render external content without Rich markup (#4590),"* fix(cli): render external content without Rich markup
+
+Property keys and values, identifiers, schema fields and paths reach the
+CLI from catalogs and table metadata, so square brackets in them were
+parsed as Rich style tags. Build console output with markup disabled.
+
+* fix(cli): render emoji codes literally
+
+* test(cli): cover literal markup and emoji in properties get",8e58a299df866bf24af27216f413ca6f0bed470e,4590,false,,2,93,2,pyiceberg; tests
+apache/iceberg-python,fb6cb4cd78a6b15f17d9224b6ce5152c7402365e,fb6cb4c,Seunghyeon Yang,61305117+1yangsh@users.noreply.github.com,2026-12-10T21:08:30Z,GitHub,noreply@github.com,2026-12-10T21:08:30Z,Check nullability changes against pending column updates (#4691),"UpdateSchema compared a requirement change against the column in the
+base schema, so update_column(x, required=False) followed by
+update_column(x, required=True) on a required column was treated as a
+no-op and the column ended up optional. Without
+allow_incompatible_changes the optional -> required change was also
+not rejected.
+
+Use the pending update for the column when there is one, as Java's
+SchemaUpdate does through findForUpdate.",116964f58c5f9c5435bef8d457545b5c74c31343,4691,false,,2,25,20,pyiceberg; tests
+apache/iceberg-python,a6ed22dfc089ad95efa8cdc7ee5167be8a34e7e4,a6ed22d,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-10T21:14:47Z,GitHub,noreply@github.com,2026-12-10T21:14:47Z,PyArrow: Resolve field paths by field id for names with dots (#4696),,fb6cb4cd78a6b15f17d9224b6ce5152c7402365e,4696,false,,2,62,29,pyiceberg; tests
+apache/iceberg-python,4aed3abac8351b9dfcc661a746162036d0e2ccb1,4aed3ab,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T21:22:07Z,GitHub,noreply@github.com,2026-12-10T21:22:07Z,Core: Add delete_files for removing data files by path (#4459),"* Core: Add delete_files for removing data files by path
+
+Tables can add existing data files but had no way to remove them, which
+is the remaining gap with Java DeleteFiles. Add Table.delete_files and
+Transaction.delete_files taking full file paths, validating that each
+path is unique and still referenced by the target branch, and committing
+a copy-on-write delete snapshot with optional properties.
+
+* Assert the delete snapshot exists before reading its properties
+
+* Core: Commit delete_files as a delete snapshot
+
+* Rename the delete files example heading
+
+* Drop the dead snapshot lookup in delete_files (#2787)
+
+* Skip added-file validation for path-based deletes (#2787)",a6ed22dfc089ad95efa8cdc7ee5167be8a34e7e4,4459,false,,5,230,15,mkdocs; pyiceberg; tests
+apache/iceberg-python,9894093baa2bb418e68d8cf9bbc9e8e20fe3468d,9894093,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T21:31:30Z,GitHub,noreply@github.com,2026-12-10T21:31:30Z,Core: Control inferred column metrics and collect nested bounds (#4458),"* Core: Control inferred column metrics and collect nested bounds
+
+Nested fields were downgraded to counts-only statistics, which prevents
+bounds pruning for struct fields such as GeoParquet bounding boxes.
+
+Add write.metadata.metrics.max-inferred-column-defaults, defaulting to
+100, and apply the default mode to at most that many primitive fields,
+matching the Java MetricsConfig. An explicitly configured default mode
+still applies to every column, and per-column overrides still work beyond
+the limit. With the limit in place, nested fields collect the same bounds
+as top-level fields.
+
+* Narrow the inferred metrics limit before using it
+
+property_as_int can return None, which mypy flagged on Python 3.11.
+
+* Collect inferred metrics field ids with a schema visitor
+
+* Keep the columns past the inferred metrics limit in the plan (#2699)
+
+* Document the sort and partition metrics limitation (#2699)
+
+* Keep list and map element metrics at counts (#2699)
+
+* Assert the inferred metrics mode per field and cover dotted names (#2699)",4aed3abac8351b9dfcc661a746162036d0e2ccb1,4458,false,,4,236,19,mkdocs; pyiceberg; tests
+apache/iceberg-python,2a1e73825dc665f0104f4462822d118df3231aac,2a1e738,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T21:32:49Z,GitHub,noreply@github.com,2026-12-10T21:32:49Z,Reject boolean and string field defaults of the wrong JSON type (#4690),"from_json for BooleanType and StringType passed any value through, so a
+wrongly typed default was accepted, written back, and Java's
+SingleValueParser then failed to load the metadata.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",9894093baa2bb418e68d8cf9bbc9e8e20fe3468d,4690,false,Isaac,2,21,3,pyiceberg; tests
+apache/iceberg-python,5d91226602a3c8576ac81020c12fcfaaf214cc12,5d91226,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T21:32:57Z,GitHub,noreply@github.com,2026-12-10T21:32:57Z,Accept timestamps without seconds for timestamp columns (#4689),"Java's ISO_LOCAL_DATE_TIME accepts the no-seconds form, but the
+timestamp regexes required seconds, so timestamp_to_micros and
+timestamp_to_nanos rejected values that timestamptz accepts.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",2a1e73825dc665f0104f4462822d118df3231aac,4689,false,Isaac,3,19,6,pyiceberg; tests
+apache/iceberg-python,629cb3753c9a9d4b8dd968d928a44b3f13c89e76,629cb37,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T21:33:03Z,GitHub,noreply@github.com,2026-12-10T21:33:03Z,Reject adding a column to a list or map column that the same update deletes (#4688),"Reject adding a column to a deleted list or map column
+
+add_column unwraps a list or map parent to its element or value field, so the
+deleted-parent check compared the element/value id against the deletes, which
+hold the id of the list or map field itself. Adding a struct field under a
+deleted list or map was therefore silently dropped. Also check the id of the
+field named by the parent path.
+
+Follows up on the struct case, as suggested in review.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",5d91226602a3c8576ac81020c12fcfaaf214cc12,4688,false,Isaac,2,21,1,pyiceberg; tests
+apache/iceberg-python,300198374805159b4fe684dc6663751620baf4cb,3001983,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T21:33:41Z,GitHub,noreply@github.com,2026-12-10T21:33:41Z,Reject integer field defaults outside the type's range (#4678),"* Reject integer field defaults outside the type's range
+
+An int or long default that was out of range or not an integer was accepted, then clamped or written back as-is. Java's SingleValueParser rejects it.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Annotate from_json integer value as Any
+
+The integer/long from_json registration is called with str, float and bool
+values as well, which the range check rejects, so Any matches how the
+function is actually used.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",629cb3753c9a9d4b8dd968d928a44b3f13c89e76,4678,false,Isaac,2,16,1,pyiceberg; tests
+apache/iceberg-python,e2d287f6c2de8f9ba3c0336a8abc7bfd6cd08006,e2d287f,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T21:34:02Z,GitHub,noreply@github.com,2026-12-10T21:34:02Z,IO: Read and write Tencent COS locations as S3 (#4654),"* IO: Read and write Tencent COS locations as S3
+
+COS is S3-compatible, so the built-in S3 backend handles it without a new
+cosfs dependency. Recognize cos:// and cosn:// wherever s3:// is recognized,
+and document the schemes and the shared S3 options.
+
+* Docs: Note the COS addressing and region options (#3239)",300198374805159b4fe684dc6663751620baf4cb,4654,false,,5,29,1,mkdocs; pyiceberg; tests
+apache/iceberg-python,b705792ad6ca4889cc009949453ee5ae7bf62663,b705792,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-10T21:34:52Z,GitHub,noreply@github.com,2026-12-10T21:34:52Z,Keep per-column properties in sync when renaming or dropping columns (#4616),"* Keep per-column properties in sync when renaming or dropping columns
+
+update_schema() left properties keyed by column name, such as
+write.metadata.metrics.column.<name>, under the old name: a renamed column lost its
+metrics mode, and a column added under a dropped column's name inherited it.
+UpdateSchema now moves them to the column's new full name, or removes them when the
+column is gone, as Java's SchemaUpdate does (apache/iceberg#18885).
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Prefer the full-name key when moving column properties
+
+A field in a list or map can have a full-name key (points.element.lat) and a short-name
+key (points.lat). A rename moved both to the same new key and the one read last won,
+which could change the mode the writer applies. Use the full-name key's value, and pin
+the case-sensitive key lookup and a rename onto an unresolved key in the tests.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test moving a lone short-name column property
+
+A short-name key such as points.lat with no full-name key next to it
+moves to the full name on rename, as Java's helper does.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",e2d287f6c2de8f9ba3c0336a8abc7bfd6cd08006,4616,false,Isaac,3,144,0,pyiceberg; tests
+apache/iceberg-python,086bca3cda9a952353a58544ce086f34dba3f2a2,086bca3,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-10T21:35:09Z,GitHub,noreply@github.com,2026-12-10T21:35:09Z,Map add_files columns without field IDs by the table's name mapping (#4603),"* Map add_files columns without field IDs by the table's name mapping
+
+add_files matched columns without field IDs against a mapping built from the
+table's current names, so a file that still used a renamed column's old name was
+rejected, although the table's name mapping keeps that name and the scan reads
+the file through it. add_files now uses the table's name mapping; writes keep
+matching the current names.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Reject add_files columns that resolve to the same field ID
+
+With the table's name mapping, a file with both the old and the new name of
+a renamed column resolved both to one field ID: the scan read one of them and
+the value counts added up. add_files now rejects such files, and files with a
+field ID twice, as Java's import does, and documents its ValueError.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test add_files with a list of structs and an incomplete name mapping
+
+The duplicate check must not take the short names of a list of structs for a
+second column, and a file with a current column that the stored name mapping
+lacks must be rejected without changing the table.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Retrigger CI
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Retrigger CI
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Name the unmapped column when the name mapping lacks a table column
+
+A stored name mapping can lack a column of the table. add_files then failed
+with ""PyArrow table contains more columns: ."" and no column name. When the
+file has no columns that the table lacks, the schema check now re-raises the
+original conversion error, here ""Could not find field with name: name"", and
+the test matches it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b705792ad6ca4889cc009949453ee5ae7bf62663,4603,false,Isaac,3,119,2,pyiceberg; tests
+apache/iceberg-python,1dafa0ce78b45d64355023d0812d06b0cbd4e89c,1dafa0c,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-10T21:37:52Z,GitHub,noreply@github.com,2026-12-10T21:37:52Z,PyArrow: Apply per-column metrics modes to sanitized column names (#4693),,086bca3cda9a952353a58544ce086f34dba3f2a2,4693,false,,2,53,1,pyiceberg; tests
+apache/iceberg-python,49bd41d48bc5c8e450626106d05c6ced39691f0b,49bd41d,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T21:38:39Z,GitHub,noreply@github.com,2026-12-10T21:38:39Z,Wrap truncated int and long partition values at the type bounds (#4698),"The truncate transform subtracted the remainder without wrapping, so a
+value near the minimum int or long projected to a partition value outside
+the type range. The writer stores the wrapped value, as Java does, so
+EqualTo and In predicates never matched those rows during scan planning.
+
+Wrap the truncated value into the signed 32-bit or 64-bit range, matching
+Java's TruncateUtil overflow behavior.",1dafa0ce78b45d64355023d0812d06b0cbd4e89c,4698,false,,2,52,1,pyiceberg; tests
+apache/iceberg-python,39132ed2bd9847cc010e0323742c3a0b3355a6b4,39132ed,Hyukjin Kwon,gurwls223@gmail.com,2026-12-10T21:54:31Z,GitHub,noreply@github.com,2026-12-10T21:54:31Z,Reject decimal field defaults that are not valid decimal strings (#4700),"from_json for DecimalType called Decimal(val) directly, so a non-numeric
+string such as ""abc"" raised decimal.InvalidOperation instead of a
+ValueError, and the field validation did not turn it into a ValidationError.
+JSON numbers (1, 1.5) and booleans were also accepted, although the spec
+and Java's SingleValueParser require a JSON string for decimal values.
+
+Raise a ValueError for both, using the message style of the other
+from_json conversions. Decimal instances are still accepted, since fields
+built in Python pass them through the same validator.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",49bd41d48bc5c8e450626106d05c6ced39691f0b,4700,false,Isaac,2,29,3,pyiceberg; tests
+apache/iceberg-python,ddce20966a398ff197212126ef7f98bcb998ae56,ddce209,Anurag Singh,anuragsingh2313@gmail.com,2026-12-10T22:17:10Z,GitHub,noreply@github.com,2026-12-10T22:17:10Z,Core: Load and serialize nanosecond timestamp defaults (#4462),"* Core: Load and serialize nanosecond timestamp defaults
+
+JSON single-value conversion had no handler for timestamp_ns and
+timestamptz_ns, so loading a V3 metadata file with a nanosecond default
+raised TypeError. Python datetime cannot hold nanoseconds, so parse these
+values as nanoseconds since epoch and format them back with nine
+fractional digits.
+
+* Core: Bind nanosecond defaults with a dedicated literal
+
+* Core: Serialize and validate nanosecond timestamps like Java
+
+* Check the UTC offset from the parsed timestamp (#4078)",39132ed2bd9847cc010e0323742c3a0b3355a6b4,4462,false,,7,158,3,pyiceberg; tests
+apache/iceberg-python,c1ee31f098ce48ff47705fca0b0dc996b04e1ead,c1ee31f,Yuya Ebihara,ebyhry@gmail.com,2026-12-11T06:40:02Z,GitHub,noreply@github.com,2026-12-11T06:40:02Z,Add CONTRIBUTING.md (#4720),,ddce20966a398ff197212126ef7f98bcb998ae56,4720,false,,1,23,0,CONTRIBUTING.md
+apache/iceberg-python,da683a6ff21bf0a762f2289ca531eb34740ab86f,da683a6,Yuya Ebihara,ebyhry@gmail.com,2026-12-11T06:40:23Z,GitHub,noreply@github.com,2026-12-11T06:40:23Z,Use DV content size for snapshot summary file sizes (#4718),Match Java ScanTaskUtil.contentSizeInBytes.,c1ee31f098ce48ff47705fca0b0dc996b04e1ead,4718,false,,2,32,4,pyiceberg; tests
+apache/iceberg-python,9c6f01aa3764d77f25a9da71b4f78f8700b60359,9c6f01a,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T06:41:19Z,GitHub,noreply@github.com,2026-12-11T06:41:19Z,Default MappedField.names to an empty list (#4713),"Default `MappedField.names` to an empty list
+
+`names` was declared as `list[str] = conlist(str)`, which makes the default the pydantic type object instead of a list. A name mapping entry without `names` (or `MappedField(field_id=3)`) therefore carried an `Annotated[...]` object, and `str()`, `model_dump_json()` and the by-name index failed with a TypeError or PydanticSerializationError. Java's NameMappingParser treats a missing `names` as an empty set, and #927 already made empty names valid, so default to an empty list.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",da683a6ff21bf0a762f2289ca531eb34740ab86f,4713,false,Isaac,2,23,2,pyiceberg; tests
+apache/iceberg-python,94339b3a39346531f16758624c830a3525b348a0,94339b3,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T06:41:45Z,GitHub,noreply@github.com,2026-12-11T06:41:45Z,Reject adding a column under a deleted ancestor (#4712),"add_column rejects an add whose immediate parent is deleted in the same
+update, but not one whose grandparent or a higher ancestor is deleted. With
+a: struct<b: struct<x: int>>, deleting ""a"" and adding (""a"", ""b"", ""c"") was
+silently dropped, and _apply() could raise a confusing ""max() iterable
+argument is empty"" when the schema ended up empty. Also check the ancestors
+of the parent path and raise the same error. Java's SchemaUpdate has the
+same gap.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",9c6f01aa3764d77f25a9da71b4f78f8700b60359,4712,false,Isaac,2,36,0,pyiceberg; tests
+apache/iceberg-python,ff4702a453ffdc9030839504743a9fa4ec77b130,ff4702a,Prateek Rai,165780365+prateek11rai@users.noreply.github.com,2026-12-11T07:02:47Z,GitHub,noreply@github.com,2026-12-11T07:02:47Z,"Glue catalog: use comment for table and namespace descriptions, like the Hive catalog (#4629)","* Glue catalog: use comment for table and namespace descriptions
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Glue catalog: handle both description keys on namespace update
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Glue catalog: return the namespace description only under comment
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",94339b3a39346531f16758624c830a3525b348a0,4629,false,Claude Opus 5.5,5,283,10,mkdocs; pyiceberg; tests
+apache/iceberg-python,e47c7abaf29e6b95d0ae55c20b30909da39069da,e47c7ab,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T07:43:32Z,GitHub,noreply@github.com,2026-12-11T07:43:32Z,Check partition spec and sort order compatibility when creating a table (#4714),"new_table_metadata assigned fresh ids to the partition spec and sort order but never validated them against the schema. The checks only ran at commit, so catalogs that build metadata locally (SQL, Glue, Hive, DynamoDB, BigQuery, in-memory) could create tables partitioned or sorted by a list column, or with an invalid transform such as day(string) or bucket(double). Java validates both in TableMetadata when building new table metadata (PartitionSpec.checkCompatibility and SortOrder.checkCompatibility), so call check_compatible on both.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ff4702a453ffdc9030839504743a9fa4ec77b130,4714,false,Isaac,2,75,2,pyiceberg; tests
+apache/iceberg-python,ae85ba098e1d60d09e53899144494aacd657a4b0,ae85ba0,Yuya Ebihara,ebyhry@gmail.com,2026-12-11T08:38:57Z,GitHub,noreply@github.com,2026-12-11T08:38:57Z,Add added-dvs and removed-dvs to snapshot summary (#4717),"Count Puffin position delete files as DVs, matching Java.",e47c7abaf29e6b95d0ae55c20b30909da39069da,4717,false,,2,51,2,pyiceberg; tests

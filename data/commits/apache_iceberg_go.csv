@@ -39060,3 +39060,167 @@ Signed-off-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>
 
 Signed-off-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>
 Co-authored-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>",54380809b766312ca8192b0846e7e90be98e4501,2861,false,Kong Liangyu,5,159,50,table
+apache/iceberg-go,67ef52a5ac54848f7d7dbdfa5e1e27bbcf367df4,67ef52a,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-10T17:17:32Z,GitHub,noreply@github.com,2026-12-10T17:17:32Z,fix(catalog/rest): stop scheduling scan tasks after cancellation (#2874),Signed-off-by: Shilun Fan <slfan1989@apache.org>,760d44d064931ab46c4a575fe0a4ec0718e543a9,2874,false,,2,102,63,catalog
+apache/iceberg-go,6e0175ab80d6559343c5aaf97bbeaffcd76b873e,6e0175a,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-10T17:18:04Z,GitHub,noreply@github.com,2026-12-10T17:18:04Z,ci: report test coverage in a separate job (#2877),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,67ef52a5ac54848f7d7dbdfa5e1e27bbcf367df4,2877,false,,1,54,0,.github
+apache/iceberg-go,d5705a2031333a6e22f4602413d01fe0b616a3a0,d5705a2,Minh Vu,vuhoangminh97@gmail.com,2026-12-10T17:20:21Z,GitHub,noreply@github.com,2026-12-10T17:20:21Z,fix(sorting): reject multiple source IDs for single-argument transforms (#2576),"* fix(sorting): reject multiple source IDs for built-in transforms
+
+* test(sorting): keep defensive copy fixture valid
+
+* fix(sorting): validate new orders without rejecting legacy metadata
+
+* fix(sorting): preserve legacy orders during source arity validation
+
+* style(sorting): restore unrelated blank lines
+
+* fix(sorting): validate source arity when adding new sort orders
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>",6e0175ab80d6559343c5aaf97bbeaffcd76b873e,2576,false,,7,249,7,table; website
+apache/iceberg-go,f5378723ed70e4ec7955cddbb7bac45b3f9475c3,f537872,Samani G. Gikandi,samani@gojulas.com,2026-12-10T17:25:31Z,GitHub,noreply@github.com,2026-12-10T17:25:31Z,feat(table): adds support for nested sort keys on the write path (#2660),"* feat(table): adds support for nested sort keys on the write path
+
+This diff adds support for writing to tables that define sort keys from
+nested struct fields.
+
+Previously attempting to write to a table with such a sort order defined
+would error. With this diff:
+
+* Tables whose sort keys are all top-level fields use arrow-go directly,
+  same as before.
+* Tables with any sort key on a nested field hoist each sort source into
+  a top-level column of a zero-copy batch, sort that with arrow-go's
+  kernel, and take the original batch's rows in the resulting order. A
+  struct child's validity ignores its parents', so a source under a
+  struct with nulls gets a new validity bitmap (the AND of its own and
+  every enclosing struct's); its other buffers are shared.
+* This implementation is entirely internal to the table package so we
+  should be able to swap it out later.
+* Sources under lists or maps are rejected w/ `ErrInvalidArgument`
+  as they are not allowed by the Iceberg spec.
+* We now set `FloatTotalOrder` on arrow's sort keys so top-level float
+  keys match the Iceberg spec's float order, same as the row comparator
+  used by sort compaction. Previously, arrow placed NaN next to nulls
+  and treated -0 as equal to 0, so tables w/ a top-level float sort key
+  now write rows w/ NaN or -0 keys in a different order. This is also
+  faster: a 64K-row float64 batch w/o nulls sorts in ~2.0 ms instead of
+  ~18.5 ms.
+
+Other Notes:
+
+* Long term we should add support to arrow-go. I am working on that (see
+  apache/arrow-go#1337) and plan to follow up w/ a change removing the
+  hoisting step if/when I get that landed.
+* Bonus: sort compaction now supports nested sort keys, via the row
+  comparator (introduced with #2345).
+* I've added `BenchmarkAppendSorted`. Appending 1M rows: top-level keys
+  run as fast as before, and a nested float64 key takes ~439 ms vs
+  ~398 ms unsorted.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* test(table): adds benchmarks comparing nested sort key strategies
+
+This diff adds the benchmarks used to choose hoisting for nested sort
+keys on the write path:
+
+* `BenchmarkSortRecordBatch` compares the row comparator w/ arrow-go's
+  sort kernel on one int64, nullable int64, float64 or string key.
+* `BenchmarkSortRecordBatchNested` sorts by a key nested in a struct,
+  w/ and w/o null parent structs, using the row comparator and
+  hoisting, against the same values in a top-level column.
+
+Other Notes:
+
+* On a 64K-row batch, a nested key sorts within ~3% of the same values
+  in a top-level column. Against the row comparator, hoisting is 46-90%
+  faster for int64/float64 keys and 15-41% faster for string keys, and
+  allocates 5-11% less.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* Revert ""test(table): adds benchmarks comparing nested sort key strategies""
+
+This reverts commit 9906bc8e7db8234029571be663915abef89eb787.
+
+These benchmarks were used to pick an approach. I'm leaving them in the
+history for posterity.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+---------
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>",d5705a2031333a6e22f4602413d01fe0b616a3a0,2660,false,,11,1615,76,table; website
+apache/iceberg-go,60c32284120f9c92824ec694ecebdaecbd4c3f69,60c3228,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:41:06Z,GitHub,noreply@github.com,2026-12-10T17:41:06Z,feat(table): add Parquet reader streaming and preallocation properties (#2827),"* feat(table): add Parquet reader streaming and preallocation properties
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): share Parquet reader property parsing between validation and construction
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(website): clarify Parquet buffered-stream cost and boolean values
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",f5378723ed70e4ec7955cddbb7bac45b3f9475c3,2827,false,,9,838,33,table; website
+apache/iceberg-go,7a97c3052b108d924913b13706babaf49a706be6,7a97c30,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:43:12Z,GitHub,noreply@github.com,2026-12-10T17:43:12Z,perf(table): morselize Parquet row groups in unordered compaction scans (#2822),"* perf(table): morselize Parquet row groups in unordered compaction scans
+
+Expand multi-row-group Parquet files into internal row-group morsels across
+the bounded unordered scan worker pool used by bin-pack compaction, keeping
+whole-file FileScanTasks untouched for compaction replacement and delete
+cleanup.
+
+Each Parquet file is prepared once (metadata, schema, filters, deletes, and
+row-group pruning with exact file-relative row offsets), and workers reuse
+their open Parquet reader across consecutive morsels of the same file.
+Ordered scans, non-Parquet files, and WithCompactionScanConcurrency(1) remain
+unchanged.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): preserve column parallelism when selected row groups are fewer than workers
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): restore Props.Parallel after GetRowGroupRecords and deduplicate row-group pruning checks
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",60c32284120f9c92824ec694ecebdaecbd4c3f69,2822,false,,8,2914,373,table
+apache/iceberg-go,12d9637d88e2af8275f7e24005e6948d8c78e76a,12d9637,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:43:52Z,GitHub,noreply@github.com,2026-12-10T17:43:52Z,perf(table): avoid per-row allocations on uniform-batch partition extraction (#2830),"* perf(table): add zero-alloc uniform-batch fast path for partition extraction
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): address uniform partition fast-path review nits
+
+- Resolve schema-matched partitionExtractionPlan once per batch in callers so
+  a schema mismatch followed by fallback does not rebuild the plan twice.
+- Add a worst-case multi-field fallback case to BenchmarkUniformPartitionExtraction.
+- Add FuzzUniformPartitionMatchesGeneral to fuzz fast-path parity against
+  getRecordPartitions across supported transforms.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",7a97c3052b108d924913b13706babaf49a706be6,2830,false,,5,2622,35,table

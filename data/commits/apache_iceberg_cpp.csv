@@ -10675,3 +10675,28 @@ apache/iceberg-cpp,48a10c7ffd12d049d27229527ae5606f14c985d7,48a10c7,Gang Wu,ustc
 Decode INT32 and INT64 partition values using the projected partition field type. Dates keep their day count, and time and timestamp fields keep their original microsecond or nanosecond count.
 
 The Avro manifest round-trip test checks both the logical type and the stored integer, including a date before the epoch and a timestamp of 1001 nanoseconds. Delete matching covers a v2 position delete and a v3 deletion vector, with an exact match and a one-microsecond mismatch.",4506dff0e792dfa795148b4621aba07c081ddf7b,1226,false,,3,61,20,src
+apache/iceberg-cpp,95f121bae98f4c94c9572dc7f8d1fd5a937cc745,95f121b,Gang Wu,ustcwg@gmail.com,2026-12-11T07:52:46+08:00,GitHub,noreply@github.com,2026-12-11T07:52:46+08:00,chore: upgrade Arrow to 26.0.1 and zstd to 1.6.0 (#1232),,48a10c7ffd12d049d27229527ae5606f14c985d7,1232,false,,1,11,17,cmake_modules
+apache/iceberg-cpp,effe0bf34b9c8a6dc909d7b9fe9790740f60781e,effe0bf,Junwang Zhao,zhjwpku@gmail.com,2026-12-11T09:07:56+08:00,GitHub,noreply@github.com,2026-12-11T09:07:56+08:00,docs: add a downloads page for C++ releases (#1231),,95f121bae98f4c94c9572dc7f8d1fd5a937cc745,1231,false,,4,38,1,mkdocs
+apache/iceberg-cpp,1e7bc4e9f2b18721a278873d4ba0e4218f7dbbad,1e7bc4e,Gang Wu,ustcwg@gmail.com,2026-12-11T11:49:51+08:00,GitHub,noreply@github.com,2026-12-11T11:49:51+08:00,fix(build): link the Arrow S3 module when S3 is enabled (#1233),,effe0bf34b9c8a6dc909d7b9fe9790740f60781e,1233,false,,3,23,1,cmake_modules; src
+apache/iceberg-cpp,b8b48ba6a0d3ef3c9f9500b18e07496823dc5bcc,b8b48ba,Gang Wu,ustcwg@gmail.com,2026-12-11T13:58:40+08:00,GitHub,noreply@github.com,2026-12-11T13:58:40+08:00,ci: show individual module jobs in PR checks (#1234),"Today `/ci` jobs are hard to find while they run. Show the requested module in PR Checks and keep the existing path filters for automatic CI.
+
+On a README-only PR, all three entries skipped without a runner. `/ci aws` started only the AWS jobs. [Fork test](https://github.com/wgtmac/iceberg-cpp/pull/13/checks)",1e7bc4e9f2b18721a278873d4ba0e4218f7dbbad,1234,false,,7,168,61,.github
+apache/iceberg-cpp,5d083d5e1571f7da74b56860ebd501cb91c9cf2f,5d083d5,Gang Wu,ustcwg@gmail.com,2026-12-11T14:52:41+08:00,GitHub,noreply@github.com,2026-12-11T14:52:41+08:00,docs: group library pages under Documentation (#1237),,b8b48ba6a0d3ef3c9f9500b18e07496823dc5bcc,1237,false,,2,6,5,mkdocs
+apache/iceberg-cpp,e1711b1cd38f1de2b29c9b632b36c181cfe6e769,e1711b1,Gang Wu,ustcwg@gmail.com,2026-12-11T15:34:00+08:00,GitHub,noreply@github.com,2026-12-11T15:34:00+08:00,refactor: simplify the manifest content cache (#1224),"The manifest list already records the full length of each manifest.
+ContentCache currently opens a second input file to verify that length
+and carries the result across opens. Trust the supplied manifest length
+and only query storage when the caller omits it. If the size is
+unavailable, return the underlying input file so callers can still read.
+
+Delegate whole-file cache misses to FileIO::ReadFile. Use a memory
+stream for cached bytes and return the storage stream directly on
+fallback. This removes the length verification state and the special
+handling for nested cache adapters.
+
+Resolve ContentCacheProperties once at cache creation and retain only
+the two byte limits. Keep the process-wide registry private to
+ContentCache and document how table and file eviction work.
+
+Remove tests tied to the old hint and nesting behavior. Cover size
+lookup failures, clearing the cache during a read, and releasing
+evicted bytes when the last reader closes.",5d083d5e1571f7da74b56860ebd501cb91c9cf2f,1224,false,,4,362,697,src

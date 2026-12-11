@@ -11153,3 +11153,112 @@ apache/iceberg,be8f7cd8ac4c860bfdf2fad5a8dabe9e27fb623d,be8f7cd,Wei Luo,wluo416@
 apache/iceberg,9426572029cc165b379f2906063fa75ce288d11a,9426572,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-10T11:26:01+01:00,GitHub,noreply@github.com,2026-12-10T11:26:01+01:00,Docs: Remove AI disclosure block requirements (#19440),Generated-by: Claude Code,be8f7cd8ac4c860bfdf2fad5a8dabe9e27fb623d,19440,false,,2,3,28,AGENTS.md; site
 apache/iceberg,70e9412315cc3cd21d6d2a350d644513849bdb74,70e9412,Wei Luo,wluo416@gmail.com,2026-12-10T02:26:54-08:00,GitHub,noreply@github.com,2026-12-10T11:26:54+01:00,"AWS, GCP: Skip scheduled credential refresh in deserialized FileIO copies (#18818)",Generated-by: Claude Code,9426572029cc165b379f2906063fa75ce288d11a,18818,false,,4,103,0,aws; gcp
 apache/iceberg,eebc12f4c9b70f0417f11f539494bce4bcb9885a,eebc12f,Fei Wang,feiwang@apache.org,2026-12-10T03:37:43-08:00,GitHub,noreply@github.com,2026-12-10T12:37:43+01:00,Flink: Log the per-key index generation change of ConvertEqualityDeletes at debug level (#19169),,70e9412315cc3cd21d6d2a350d644513849bdb74,19169,false,,1,1,1,flink
+apache/iceberg,6f341e757ab6e35ea8678db1cbfd809c3969c03f,6f341e7,Yuya Ebihara,ebyhry@gmail.com,2026-12-10T23:28:53+09:00,GitHub,noreply@github.com,2026-12-10T15:28:53+01:00,Infra: Replace pull_request_target in labeler workflow (#19316),,eebc12f4c9b70f0417f11f539494bce4bcb9885a,19316,false,,2,73,4,.github
+apache/iceberg,2b072dc7e14c07ae7b7a06169746e69745d2f413,2b072dc,Robert Yokota,rayokota@gmail.com,2026-12-10T08:57:57-06:00,GitHub,noreply@github.com,2026-12-10T15:57:57+01:00,Flink: Abort the writer in IcebergSinkWriter.close and do not fail task cleanup (#19352),,6f341e757ab6e35ea8678db1cbfd809c3969c03f,19352,false,,2,141,2,flink
+apache/iceberg,fed6f30e19275a32f6619ed66bcf00d884c9662b,fed6f30,Viacheslav Inozemtsev,viacheslav.inozemtsev@gmail.com,2026-12-10T19:26:52+03:00,GitHub,noreply@github.com,2026-12-10T09:26:52-07:00,Parquet: Fix reading structs without projected fields (#19153),,2b072dc7e14c07ae7b7a06169746e69745d2f413,19153,false,,4,340,10,data; parquet
+apache/iceberg,bcae086efbde0ccf907d0bb0918d2d8f6ceec944,bcae086,Anoop Johnson,anoop@apache.org,2026-12-10T09:02:39-08:00,GitHub,noreply@github.com,2026-12-10T10:02:39-07:00,Core: v4 Tracking return ManifestBitmap instead of ByteBuffer (#19362),,fed6f30e19275a32f6619ed66bcf00d884c9662b,19362,false,,9,147,74,core
+apache/iceberg,998ad345a7df6506c2455b22b0689516c9ca6626,998ad34,Russell Spitzer,russell.spitzer@GMAIL.COM,2026-12-10T12:11:24-06:00,GitHub,noreply@github.com,2026-12-10T10:11:24-08:00,"API, Core: Handle File Type Schema Evolution (#18935)","* API, Core: Reserve the file type's derived field ID block
+
+A file column owns the field IDs immediately following its own, because its
+nested fields are derived from the enclosing ID rather than assigned. Reject a
+file column whose type does not derive from its field ID, and reserve the
+block when a file column is added or reassigned so later additions cannot
+collide.
+
+Nested fields of a file column cannot be renamed, deleted, promoted, moved, or
+otherwise updated, since the type fixes them.
+
+Generated-by: Cursor (Claude Opus 5.5)
+
+* API, Core: Address review feedback on the file type ID block
+
+Default inferred metrics for a file column to the uri, size, and
+content_type fields so a file uses three slots of the inferred-column
+limit instead of six. The remaining nested fields default to counts
+only. Validate file base IDs with a schema walk instead of forcing the
+ID index, and tighten and split the tests that review flagged.
+
+Generated-by: Cursor
+
+* API, Core: Expose file nested field ID offsets
+
+Make the file type's nested field ID offsets public alongside
+NUM_NESTED_FIELDS, and keep the choice of which fields get inferred
+metrics private to MetricsConfig instead of on the type.
+
+Generated-by: Cursor
+
+* API, Core: Allow ID-preserving GetID functions with file columns
+
+A GetID that only implements get(int) now works on schemas with file
+columns as long as it keeps the file field's ID, so metadata table
+schemas that re-ID partition fields no longer fail for tables with file
+columns. Also simplifies ID reassignment tracking in Schema and renames
+a SchemaUpdate test to describe the rejected type update.
+
+Generated-by: Cursor
+
+* API, Core: Keep file nested field ID offsets private
+
+MetricsConfig defines the offsets of the file fields that get inferred
+metrics itself, so FileType does not need to expose its ID layout.
+
+Generated-by: Cursor
+
+* Core: Keep file column IDs in position deletes table schema
+
+The position_deletes table re-IDs fields whose IDs match partition field
+IDs, which included table columns in the row struct. A file column with
+such an ID failed to reassign; partition fields are never files, so file
+columns now keep their IDs. Also adds schema update tests for a file
+nested in a struct.
+
+Generated-by: Cursor
+
+* Core: Reject file columns that collide with partition IDs in position deletes
+
+Instead of special-casing file columns in the position_deletes GetID,
+rely on the general rule that a GetID cannot move a file's ID without
+reserving its nested IDs, and test that the table fails for a file
+column that shares a partition field's ID.
+
+Generated-by: Cursor
+
+* API, Core: Apply the configured metrics default to filterable file fields
+
+A file's uri, size, and content_type now fall back to the configured
+default metrics mode past the inferred column limit, like any other
+column; only offset, checksum, and inline default to counts. Also drops
+the position_deletes collision test, which asserted pre-existing broken
+behavior, and tidies Schema and TestSchema.
+
+Generated-by: Cursor
+
+* API, Core: Test inferred metrics limit within a file and typed GetID forwarding
+
+Generated-by: Cursor",bcae086efbde0ccf907d0bb0918d2d8f6ceec944,18935,false,,14,761,21,api; core
+apache/iceberg,a7d2285ab8a78d2a426ef1053e734c308bbec77d,a7d2285,Fei Wang,fwang12@ebay.com,2026-12-10T11:39:14-08:00,GitHub,noreply@github.com,2026-12-10T20:39:14+01:00,Flink: Backport per-key index generation debug log change (#19453),Backports #19169,998ad345a7df6506c2455b22b0689516c9ca6626,19453,false,,2,2,2,flink
+apache/iceberg,ab266a3439f582b42a412b2719c7cbc310cd2c44,ab266a3,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T07:25:54+09:00,GitHub,noreply@github.com,2026-12-10T14:25:54-08:00,"Core, REST: Merge request headers case-insensitively (#19432)",Core: Merge REST request headers case-insensitively,a7d2285ab8a78d2a426ef1053e734c308bbec77d,19432,false,,2,78,1,core
+apache/iceberg,14c4b2f772188a383af62ba3f2207ababf455803,14c4b2f,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T07:30:34+09:00,GitHub,noreply@github.com,2026-12-10T14:30:34-08:00,AWS: Recover only the requested object in S3FileIO.recoverFile (#19433),AWS: Fix recovery of objects with matching prefixes,ab266a3439f582b42a412b2719c7cbc310cd2c44,19433,false,,2,70,1,aws
+apache/iceberg,8224af8c6628099564f01240072cf823d5f4a9b5,8224af8,yyanyy,yan.yan@databricks.com,2026-12-10T18:09:19-08:00,GitHub,noreply@github.com,2026-12-10T18:09:19-08:00,SPEC: Add vector type to v4 spec (#18416),"Spec: Add the vector type to v4
+
+Add vector(E, D), a fixed-length type whose non-null values contain
+exactly D finite numeric elements, for storing dense embeddings.
+Element types (int8, int16, int32, int64, float16, float32, float64)
+are distinct from primitive types and are valid only inside a vector.
+Vectors support only = and !=; ordering is not defined, vector fields
+cannot be referenced by unique or primary-key constraints, and they do
+not carry lower or upper bounds.
+
+Parquet uses FINITE_VECTOR(D) over a 3-level list, Avro uses arrays of
+the mapped element type, and ORC is not supported.
+
+Generated-by: Codex
+Generated-by: Claude Code
+Co-authored-by: Péter Váry <peter.vary.apache@gmail.com>
+Co-authored-by: Ryan Blue <blue@apache.org>
+Co-authored-by: Daniel Weeks <daniel.c.weeks@gmail.com>
+Co-authored-by: Russell Spitzer <russell.spitzer@GMAIL.COM>
+Co-authored-by: Steven Zhen Wu <stevenz3wu@gmail.com>",14c4b2f772188a383af62ba3f2207ababf455803,18416,false,Péter Váry; Ryan Blue; Daniel Weeks; Russell Spitzer; Steven Zhen Wu,3,62,5,docs; format
+apache/iceberg,7e19b5b0eb603cbb75019ebcda08f580afa60d44,7e19b5b,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-11T08:33:45+01:00,GitHub,noreply@github.com,2026-12-11T08:33:45+01:00,Docs: Add agent review skills distilled from PMC review history (#19375),,8224af8c6628099564f01240072cf823d5f4a9b5,19375,false,,23,1445,3,.agents; .claude; .gitattributes; .gitignore; AGENTS.md; dev
+apache/iceberg,3ce66c60eb9f657607d4e773ff7c003286d9b759,3ce66c6,gaborkaszab,gaborkaszab@gmail.com,2026-12-11T10:22:11+01:00,GitHub,noreply@github.com,2026-12-11T10:22:11+01:00,"Core, Spark 4.2: Refactor: Wire in InputFilesDecryptor into Spark readers (#18486)",,7e19b5b0eb603cbb75019ebcda08f580afa60d44,18486,false,,9,119,97,core; spark
