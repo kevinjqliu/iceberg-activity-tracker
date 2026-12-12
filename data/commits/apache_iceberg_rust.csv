@@ -36841,3 +36841,116 @@ Co-authored-by: Isaac <no-reply@databricks.com>
 ---------
 
 Co-authored-by: Isaac <no-reply@databricks.com>",8640d9c1912f7ed3be5892c65a9b7083f2b9ab70,3887,false,Isaac,1,58,0,crates
+apache/iceberg-rust,7f566654531fc74607c3af7c0b841999cf9fae6a,7f56665,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T16:24:28Z,GitHub,noreply@github.com,2026-12-11T16:24:28Z,feat(expr): prune manifests for not-equal and not-in on single-value partitions (#3888),"* feat(expr): prune manifests for not-equal and not-in on single-value partitions
+
+ManifestEvaluator always returned ROWS_MIGHT_MATCH for not_eq and not_in,
+because partition bounds are not necessarily values present in the
+manifest. When a partition field summary has no nulls, no NaNs (floating
+point types also need a known NaN count of false) and lower == upper, the
+bounds are the field's only value, so `!= v` and `NOT IN (...)` can skip
+the manifest when that value equals v or is in the set.
+
+This matches Java's ManifestEvaluator after apache/iceberg#15064.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Compare single-value bounds with ==
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",c61cd8dd9a5ae119d7ea17e7fff68cdd2cd848d7,3888,false,Isaac; Fokko Driesprong,1,175,4,crates
+apache/iceberg-rust,2e063eeb12b3a90d936389edb1ca443ccf3d30c2,2e063ee,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T16:24:30Z,GitHub,noreply@github.com,2026-12-11T16:24:30Z,fix(sql): list only the direct children of a parent namespace (#3889),"SqlCatalog::list_namespaces(Some(parent)) kept every namespace whose
+dotted name starts with the parent's dotted name, so listing under `a`
+also returned deeper namespaces such as `a.b.c` and siblings that only
+share a string prefix such as `ab` and `ab.x`.
+
+Compare namespace levels instead and report each match by its first
+parent.len() + 1 levels, as Java's JdbcCatalog.listNamespaces does.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7f566654531fc74607c3af7c0b841999cf9fae6a,3889,false,Isaac,1,25,4,crates
+apache/iceberg-rust,b29890371ea6cce880840ec5413deb75b134f94b,b298903,Gengliang Wang,gengliang@apache.org,2026-12-11T17:26:41Z,GitHub,noreply@github.com,2026-12-11T17:26:41Z,fix(spec): write table metadata lists in a stable order (#3840),"* fix(spec): write table metadata lists in a stable order
+
+`TableMetadata` keeps schemas, partition specs, sort orders, snapshots, statistics,
+partition statistics and encryption keys in hash maps, and `Schema` keeps its identifier
+field ids in a hash set. Serialization wrote them in the iteration order of those
+collections, so the same metadata produced a different file on every write.
+
+They are now written sorted by their keys, snapshots in commit order, and identifier
+field ids in ascending order.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(spec): use one timestamp for the snapshots of the stable-order test
+
+With timestamps that grow with the sequence numbers, sorting the snapshots by timestamp
+alone would also pass the test. The ten snapshots now share one timestamp, so the order
+that is checked is the order of their sequence numbers.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",2e063eeb12b3a90d936389edb1ca443ccf3d30c2,3840,false,Isaac,2,165,28,crates
+apache/iceberg-rust,a17fc8f320fe6bef6cc8ae8b127f20f1ebebf4c7,a17fc8f,Gengliang Wang,gengliang@apache.org,2026-12-11T17:32:43Z,GitHub,noreply@github.com,2026-12-11T17:32:43Z,fix(spec): count files of an unpartitioned spec in `changed-partition-count` (#3841),"fix(spec): count files of an unpartitioned spec in changed-partition-count
+
+`SnapshotSummaryCollector::add_file` and `remove_file` skipped the per-partition metrics
+for a file whose partition tuple is empty. A snapshot of an unpartitioned table had no
+`changed-partition-count`, and a snapshot that changed files of an unpartitioned spec next
+to files of a partitioned one counted one partition too few.
+
+Both now update the partition metrics for every file, as Java's
+`SnapshotSummary.Builder.updatePartitions` does: a file of an unpartitioned spec belongs to
+the empty partition path. The empty path counts as a changed partition and gets no
+`partitions.` entry of its own, as in Java.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b29890371ea6cce880840ec5413deb75b134f94b,3841,false,Isaac,1,80,10,crates
+apache/iceberg-rust,0ccd8f48b1e78dfc5b388bd2aa5010710f84edbb,0ccd8f4,Christian,christian@vakamo.com,2026-12-11T22:21:44Z,GitHub,noreply@github.com,2026-12-11T22:21:44Z,fix(spec): make stale snapshot errors in add_snapshot retryable conflicts (#3696),Co-authored-by: Fokko Driesprong <fokko@apache.org>,a17fc8f320fe6bef6cc8ae8b127f20f1ebebf4c7,3696,false,Fokko Driesprong,1,64,5,crates
+apache/iceberg-rust,9059aca1f3d9e37bf553569bbebf924034e7a837,9059aca,linzch3,linzch3@outlook.com,2026-12-11T22:24:19Z,GitHub,noreply@github.com,2026-12-11T22:24:19Z,fix(arrow): ignore deprecated min/max stats for unsigned-sorted types (#3622),"parquet-mr before 1.10 wrote min/max with signed byte order. For string,
+binary, fixed and uuid columns those bounds can prune row groups that
+contain matching rows. Like parquet-java, only use them when min == max.
+
+Closes #3618
+
+Generated-by: Grok Bot (AI coding assistant)
+
+Co-authored-by: linzch3 <20380442+linzch3@users.noreply.github.com>",0ccd8f48b1e78dfc5b388bd2aa5010710f84edbb,3622,false,linzch3,2,89,0,crates
+apache/iceberg-rust,b5b34085b860b7f66807c5ee837098691b511fa6,b5b3408,Fred Zhang,fredpower44@gmail.com,2026-12-11T23:12:10Z,GitHub,noreply@github.com,2026-12-11T23:12:10Z,Catalog labels table (#3703),"* Parse Catalog labels in LoadTableResult response
+
+* feat(rest): expose catalog labels on Table
+
+Add Table::labels() and TableBuilder::labels(), and set them from the
+LoadTableResult returned by the REST catalog's load_table, create_table
+and register_table, so callers can read the labels a catalog returns.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* keep catalog labels across commit
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",9059aca1f3d9e37bf553569bbebf924034e7a837,3703,false,Isaac,8,449,4,crates
+apache/iceberg-rust,820416656dfc236b47de306b274a17f0db2c6c56,8204166,Fred Zhang,fredpower44@gmail.com,2026-12-11T23:21:03Z,GitHub,noreply@github.com,2026-12-11T23:21:03Z,feat(rest): parse catalog labels from load table response (#3688),"Parse Catalog labels in LoadTableResult response
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",b5b34085b860b7f66807c5ee837098691b511fa6,3688,false,Fokko Driesprong,0,0,0,
+apache/iceberg-rust,f4db953ad52ab3da1ecd9d1c502fc1f2c7027693,f4db953,Yuang Gao,91290127+YuangGao@users.noreply.github.com,2026-12-12T00:35:23Z,GitHub,noreply@github.com,2026-12-12T00:35:23Z,chore(storage-opendal): address review nits from #3179 (#3657),,820416656dfc236b47de306b274a17f0db2c6c56,3657,false,,3,15,11,crates
+apache/iceberg-rust,c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,c2c635f,Xander,zander181@googlemail.com,2026-12-12T01:53:25Z,GitHub,noreply@github.com,2026-12-12T01:53:25Z,feat(rest): accept gzip-compressed responses (#3805),"* feat(rest): accept gzip-compressed responses
+
+* feat(rest): negotiate gzip in the REST client instead of reqwest's gzip feature
+
+* Return response headers as received
+
+* Address review: strip encoding headers, avoid copy, test empty gzip body
+
+* Use RestCatalogTestFixture in the gzip tests
+
+* test(rest): cover gzip header removal and invalid gzip bodies",f4db953ad52ab3da1ecd9d1c502fc1f2c7027693,3805,false,,5,156,9,Cargo.lock; crates
+apache/iceberg-rust,8b68f1c9722302d41f5e3d14bd4b7a0d9b95afb3,8b68f1c,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T05:21:25Z,GitHub,noreply@github.com,2026-12-12T05:21:25Z,fix(spec): reject decimal JSON strings that round to the type's scale (#3856),"* fix(spec): reject decimal JSON strings with digits past the scale
+
+* Address self-review: error message, scientific notation tests, drop duplicate test",c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,3856,false,,2,59,0,crates

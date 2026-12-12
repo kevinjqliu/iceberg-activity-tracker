@@ -11856,3 +11856,101 @@ Generated-by: Claude Code
 
 Co-authored-by: Isaac <no-reply@databricks.com>",ff4702a453ffdc9030839504743a9fa4ec77b130,4714,false,Isaac,2,75,2,pyiceberg; tests
 apache/iceberg-python,ae85ba098e1d60d09e53899144494aacd657a4b0,ae85ba0,Yuya Ebihara,ebyhry@gmail.com,2026-12-11T08:38:57Z,GitHub,noreply@github.com,2026-12-11T08:38:57Z,Add added-dvs and removed-dvs to snapshot summary (#4717),"Count Puffin position delete files as DVs, matching Java.",e47c7abaf29e6b95d0ae55c20b30909da39069da,4717,false,,2,51,2,pyiceberg; tests
+apache/iceberg-python,d4fc708dae545a59b852f5183b13fa2bc9480a00,d4fc708,Wei Luo,wluo416@gmail.com,2026-12-11T18:42:46Z,GitHub,noreply@github.com,2026-12-11T18:42:46Z,Cancel the REST scan plan after planning finishes or fails (#4665),"* Cancel the REST scan plan when planning fails
+
+When polling the plan status or fetching plan tasks raised an error,
+PyIceberg did not cancel the plan, and the server kept the plan and its
+unfetched plan tasks. The REST spec says that clients should cancel a plan
+while it is submitted or while plan tasks are not fetched. Java cancels in
+both cases.
+
+* Cancel the REST scan plan after its tasks are fetched
+
+Java cancels the plan when the caller closes the task iterable, after a
+success or a failure. Spark closes it right after it reads planFiles(), so
+the cancel happens before any data file is read. PyIceberg now cancels at
+the same point.",ae85ba098e1d60d09e53899144494aacd657a4b0,4665,false,,2,72,4,pyiceberg; tests
+apache/iceberg-python,1bae1ba09d581ecf5724b68b9eb86872eb8aba4c,1bae1ba,Shashank Yadav,65058495+shashank11yadav@users.noreply.github.com,2026-12-11T21:44:08Z,GitHub,noreply@github.com,2026-12-11T21:44:08Z,Check set_default_value against pending column updates (#4733),"set_default_value looked at the column in the base schema and ignored
+changes already queued in the same update. After make_column_optional a
+None default was rejected, restoring the original default of a required
+column was dropped as a no-op, and a default for a widened type was
+rejected. Use the pending field, as the nullability check does.",d4fc708dae545a59b852f5183b13fa2bc9480a00,4733,false,,2,37,20,pyiceberg; tests
+apache/iceberg-python,434907eeeb165179bc671c5efd92c24590dbebf6,434907e,Yuya Ebihara,ebyhry@gmail.com,2026-12-11T21:46:18Z,GitHub,noreply@github.com,2026-12-11T21:46:18Z,Use transform result type for dropped source in partition_type (#4726),"Match Java: fixed-type transforms (e.g. bucket)
+keep their result type when the source column is dropped.",1bae1ba09d581ecf5724b68b9eb86872eb8aba4c,4726,false,,2,7,6,pyiceberg; tests
+apache/iceberg-python,15a1aa040621bad62aeffb57a1abac1d928f6bf9,15a1aa0,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T21:47:10Z,GitHub,noreply@github.com,2026-12-11T21:47:10Z,Do not modify the input name mapping in update_mapping (#4724),"update_mapping appended the new name of a renamed field to the names list of
+the caller's MappedField instead of a copy, so the mapping passed in changed
+along with the returned one. Java's MappingUtil.update builds new MappedField
+objects and never touches its input; copy the names list before appending.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",434907eeeb165179bc671c5efd92c24590dbebf6,4724,false,Isaac,2,15,1,pyiceberg; tests
+apache/iceberg-python,1b5a077e6b98663daea9daea039991ff8373dba1,1b5a077,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T21:47:39Z,GitHub,noreply@github.com,2026-12-11T21:47:39Z,Reject adding a schema with the id of a different schema (#4725),"The AddSchemaUpdate handler always appended the schema. Adding a different
+schema with the id of an existing one left two schemas with that id, and
+schema_by_id kept returning the old one, so the new columns were unreachable;
+adding an identical schema duplicated it. Like the AddPartitionSpecUpdate
+handler, raise for a different schema with an existing id and skip an
+identical one. Java reassigns the id with reuseOrCreateNewSchemaId instead,
+but PyIceberg callers pick the id themselves. An identical schema is still
+recorded so that SetCurrentSchemaUpdate(-1) resolves to it.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",15a1aa040621bad62aeffb57a1abac1d928f6bf9,4725,false,Isaac,3,43,0,pyiceberg; tests
+apache/iceberg-python,7ef974e32a51020f3232bd99433eb6bbf8200e27,7ef974e,SHANN,167665311+SHANNWD@users.noreply.github.com,2026-12-11T21:54:33Z,GitHub,noreply@github.com,2026-12-11T21:54:33Z,PyArrow: Reject planar geography without GeoArrow (#4719),"* PyArrow: Reject planar geography without GeoArrow
+
+* fix: reject planar geography case-insensitively
+
+AI assistance: OpenAI Codex.",1b5a077e6b98663daea9daea039991ff8373dba1,4719,false,,2,12,8,pyiceberg; tests
+apache/iceberg-python,8bd8f0dbe59646a70bcde2b21eb5a6df30450d45,8bd8f0d,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T22:05:52Z,GitHub,noreply@github.com,2026-12-11T22:05:52Z,Reject setting the main branch ref to a tag (#4715),"The SetSnapshotRefUpdate handler accepted ref_name=""main"" with type=""tag"". The resulting metadata had main as a tag while current-snapshot-id and snapshot-log were updated as if it were a branch. This is reachable through ManageSnapshots.create_tag(""main"") on a table that has snapshots but no main ref. Java's TableMetadata.Builder.setRef rejects it with ""Cannot set main to a tag, it must be a branch"", so raise the same ValueError before anything is applied.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7ef974e32a51020f3232bd99433eb6bbf8200e27,4715,false,Isaac,2,31,0,pyiceberg; tests
+apache/iceberg-python,1768118701ebd3e2b87d2d5314b214a1b30edaee,1768118,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T22:06:06Z,GitHub,noreply@github.com,2026-12-11T22:06:06Z,Validate partition specs and sort orders added to table metadata (#4716),"* Validate partition specs and sort orders added to table metadata
+
+The AddPartitionSpecUpdate and AddSortOrderUpdate handlers appended the spec or sort order without checking it, so unknown source ids, invalid transforms and non-primitive sources were accepted and only the default spec and sort order were validated later. Java checks every added spec and sort order against the current schema (TableMetadata.Builder addPartitionSpecInternal and addSortOrderInternal), so call check_compatible against the current schema in both handlers. Updates are applied in order, so an AddSchema and SetCurrentSchema earlier in the same commit are visible.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Do not re-check a partition spec or sort order that already exists
+
+Java's addPartitionSpecInternal and addSortOrderInternal return early for a
+spec or sort order that is already in the metadata, so re-adding one is not
+checked against the current schema again. Do the same, so re-adding an
+existing spec whose source column was since dropped does not fail.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",8bd8f0dbe59646a70bcde2b21eb5a6df30450d45,4716,false,Isaac,2,155,0,pyiceberg; tests
+apache/iceberg-python,80bf60d258d95b75416d952ad18db76f2ab5e066,80bf60d,Jugal Panchal,jugalpanchal@gmail.com,2026-12-11T22:13:09Z,GitHub,noreply@github.com,2026-12-11T22:13:09Z,Docs: Show how to read geospatial tables (#4711),"* Docs: Show how to read geospatial tables
+
+Part of #4079.
+
+* Docs: Clarify geospatial format and GeoArrow requirements",1768118701ebd3e2b87d2d5314b214a1b30edaee,4711,false,,1,23,29,mkdocs
+apache/iceberg-python,9edbb7b7a2404f88d5ace9a6c8cbdeb6236a7094,9edbb7b,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-12-11T22:33:42Z,GitHub,noreply@github.com,2026-12-11T22:33:42Z,Core: Fix strict metrics evaluator for nested struct fields (#4710),"* Core: Fix strict metrics evaluator for nested struct fields
+
+* Test: Cover all strict metrics operators on nested fields
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",80bf60d258d95b75416d952ad18db76f2ab5e066,4710,false,Fokko Driesprong; Isaac,3,53,26,pyiceberg; tests
+apache/iceberg-python,c6c5024b72fab9d0f46470b6c45f48281561de4f,c6c5024,Miha Fugina,94456982+mifuha@users.noreply.github.com,2026-12-11T23:19:32Z,GitHub,noreply@github.com,2026-12-11T23:19:32Z,Fix NULL filtering after integer-to-long promotion (#4704),"* Fix NULL filtering after integer-to-long promotion
+
+* Add resolver regression test from #4703
+
+Keep the long binding and out-of-range literal covered directly in the
+resolver. Port Ethan Wang's test from #4703 with his permission.
+
+Co-authored-by: Ethan Wang <44287435+faceWang753@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Ethan Wang <44287435+faceWang753@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",9edbb7b7a2404f88d5ace9a6c8cbdeb6236a7094,4704,false,Ethan Wang; Fokko Driesprong; Isaac,4,56,3,pyiceberg; tests

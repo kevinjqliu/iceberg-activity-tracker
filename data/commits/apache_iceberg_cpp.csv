@@ -10700,3 +10700,26 @@ ContentCache and document how table and file eviction work.
 Remove tests tied to the old hint and nesting behavior. Cover size
 lookup failures, clearing the cache during a read, and releasing
 evicted bytes when the last reader closes.",5d083d5e1571f7da74b56860ebd501cb91c9cf2f,1224,false,,4,362,697,src
+apache/iceberg-cpp,9d773b26a9185e065815011004acfef16c405cd9,9d773b2,YangJie,yangjie01@baidu.com,2026-12-11T23:07:03+08:00,GitHub,noreply@github.com,2026-12-11T23:07:03+08:00,fix(scan): make snapshot pinning unavailable on incremental scan builders (#1236),"## What
+
+`UseSnapshot`, `UseRef` and `AsOfTime` were callable on incremental append and changelog scan builders, but incremental range resolution never reads the snapshot they set. A builder over A → B → C with `UseSnapshot(A)` built without error and planned the files of A, B and C. This PR removes the three methods from incremental builders. Java has the same split: they exist only on `TableScan` and `BatchScan`.
+
+Closes #1235.
+
+## How
+
+- The three methods get `requires(!IsIncrementalScan<ScanType>)`, the inverse of the `requires IsIncrementalScan<ScanType>` already on `FromSnapshot`, `ToSnapshot` and `UseBranch`. Because the check is at compile time, it also applies to `RestIncrementalAppendScanBuilder`, whose `Build()` override would skip a check placed in `TableScanBuilder::Build()`.
+- `IsIncrementalScan` now compares types with `std::same_as` instead of `std::is_base_of_v`. `Table::NewScan()` returns `DataTableScanBuilder` while `DataTableScan` is only forward-declared in `type_fwd.h`, and `is_base_of_v` on an incomplete type is a hard error. With the old concept, a file that includes only `table.h` could no longer call `NewScan()->UseSnapshot()`.
+
+Code that calls these methods on an incremental builder stops compiling. Those calls had no effect on the planned files.
+
+## Testing
+
+`incremental_append_scan_test.cc` adds compile-time checks:
+
+- the three methods exist on `DataTableScanBuilder` and do not exist on either incremental builder;
+- `IsIncrementalScan` and `HasUseSnapshot<TableScanBuilder<T>>` evaluate for a forward-declared `T`.
+
+Removing the constraints fails the six negative asserts. Restoring the `is_base_of_v` concept, or adding an `is_base_of_v` check to the `UseSnapshot` constraint, fails the forward-declared asserts with ""incomplete type used in type trait expression"".
+
+The fix, the tests and this description were written with Claude Opus. I reviewed the diff and the tests, reran the repro on main (`UseSnapshot(A)` on an incremental append scan over A → B → C plans the files of all three snapshots), and checked that a file including only `table.h` still compiles `NewScan()->UseSnapshot()`. One assumption to look at: `IsIncrementalScan` now matches the two incremental scan types by name, so a new incremental scan type has to be added there.",e1711b1cd38f1de2b29c9b632b36c181cfe6e769,1236,false,,3,66,10,src
