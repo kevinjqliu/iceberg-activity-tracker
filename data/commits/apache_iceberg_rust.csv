@@ -36954,3 +36954,138 @@ apache/iceberg-rust,c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,c2c635f,Xander,zand
 apache/iceberg-rust,8b68f1c9722302d41f5e3d14bd4b7a0d9b95afb3,8b68f1c,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T05:21:25Z,GitHub,noreply@github.com,2026-12-12T05:21:25Z,fix(spec): reject decimal JSON strings that round to the type's scale (#3856),"* fix(spec): reject decimal JSON strings with digits past the scale
 
 * Address self-review: error message, scientific notation tests, drop duplicate test",c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,3856,false,,2,59,0,crates
+apache/iceberg-rust,e8997cfcb17a4b32eb823c7199d60c8c33e64943,e8997cf,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T22:20:20Z,GitHub,noreply@github.com,2026-12-12T22:20:20Z,fix(spec): reject Datum::to conversions between integer and temporal types (#3816),"* fix(spec): reject Datum::to conversions without a type promotion
+
+* rename conversion failure test to what it checks",8b68f1c9722302d41f5e3d14bd4b7a0d9b95afb3,3816,false,,3,40,11,crates
+apache/iceberg-rust,0af0a2339040ed94b14b61c995805fed8729228f,0af0a23,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T22:43:23Z,GitHub,noreply@github.com,2026-12-12T22:43:23Z,fix(spec): reject Datum::to conversion from decimal to long (#3817),,e8997cfcb17a4b32eb823c7199d60c8c33e64943,3817,false,,2,17,33,crates
+apache/iceberg-rust,166c839371a2439c203e1d96157edce6c39492c3,166c839,KUAN-HAO HUANG,101171023+rich7420@users.noreply.github.com,2026-12-13T00:51:54Z,GitHub,noreply@github.com,2026-12-13T00:51:54Z,fix(reader): widen promoted page-index bounds to the field type (#3521),"* fix(reader): keep pages whose index bounds cannot be compared with the predicate
+
+Page-index bounds are built with the table field type but the file's
+physical literal. When the two differ, e.g. a long field read against
+INT32 pages written before an int -> long promotion, a double field
+against FLOAT pages, or a UINT_32 column mapped to long, the bounds
+never compare with the predicate literal. Inequality and IN predicates
+treated that as ""cannot match"" and skipped pages holding matching rows.
+
+Keep a page whenever its bound cannot be compared with the literal: the
+inequality check now treats an incomparable bound as a possible match,
+and IN uses all(lt) / all(gt) instead of !any(ge) / !any(le).
+
+* test(reader): cover a mixed UINT_32 page in the page-index evaluator
+
+A page holding both 100 and 3_000_000_000 has a raw signed max below its
+min, which pins the unsigned column order that a later bound widening has
+to zero-extend rather than sign-extend.
+
+* fix(reader): widen promoted page-index bounds to the field type
+
+Page bounds written before an int -> long or float -> double promotion
+are now widened with Datum::promote_to, so inequality and IN predicates
+can prune these pages instead of keeping them all. UINT_32 bounds are
+INT32 bits in unsigned order, so they are zero-extended; if the result
+has min > max the writer used signed order and the page is kept.
+
+* fix(reader): ignore NaN float page-index bounds
+
+Legacy writers may store NaN page bounds for pages holding other values.
+Datum compares floats with total_cmp, so such a bound, now also produced
+by widening FLOAT bounds to double, could prune a matching page. Drop
+both bounds of a FLOAT or DOUBLE page when either is NaN, so the page
+might match.
+
+* fix(reader): widen page bounds with the literal promotion
+
+`Datum::promote_to` returns a `Result` since #3522, so the two bound
+helpers stopped compiling once main was merged in. They only need the
+int -> long and float -> double widening, which
+`PrimitiveLiteral::promote_to` does without an error path.
+
+* test(reader): use the fallible page-index builder calls
+
+parquet 60.2 deprecates `put_column_index` and `put_offset_index`, which
+clippy rejects under `-D warnings`.
+
+---------
+
+Co-authored-by: Shawn Chang <schang@apache.org>",0af0a2339040ed94b14b61c995805fed8729228f,3521,false,Shawn Chang,1,324,50,crates
+apache/iceberg-rust,07e77eabc10ad4123333889f5e1cd594595c9c89,07e77ea,Shawn Chang,schang@apache.org,2026-12-13T01:17:29Z,GitHub,noreply@github.com,2026-12-13T01:17:29Z,feat(scan): carry the data file's split offsets on FileScanTask (#3704),"* feat(scan): carry the data file's split offsets on FileScanTask
+
+An engine that splits a data file into several read tasks must cut on the
+row-group boundaries the writer recorded as `split_offsets` (spec field 132),
+or a split can land inside a row group and one of the two tasks opens the
+file for nothing. `FileScanTask` had no way to hand them on, so an engine
+planning with iceberg-rust had to split arithmetically.
+
+Measured with Spark 3.5.8 planning through a JNI binding of this crate: on a
+table of sixty 30 MB single-row-group Parquet files on S3, Spark produced 120
+input partitions instead of 60 and the scan stage took twice as long as with
+Iceberg Java planning, although the plan itself was two orders of magnitude
+faster. With the offsets carried the two planners yield identical splits.
+
+- `FileScanTask::split_offsets: Option<Vec<i64>>`, builder default, accessor,
+  serde in both directions; `None` when the writer recorded none.
+- Populated from the manifest entry's `DataFile` in `ManifestEntryContext::
+  into_file_scan_task`.
+- `TableTestFixture::setup_manifest_files_with_split_offsets` and a scan test
+  covering recorded, empty and absent offsets; the serde round-trip test
+  carries the field.
+
+* chore: regenerate public-api.txt for FileScanTask::split_offsets
+
+* fix(scan): carry split offsets only when they are well defined
+
+Match Java's `BaseFile.splitOffsets()`: a task carries the data file's
+split offsets only when the list is non-empty and its last offset is
+below `file_size_in_bytes`. Some writers recorded offsets that do not
+belong to the file, and an engine splitting on those would cut past its
+end; an empty list carries nothing to split on and is `None` too.
+
+Also give the serde field the `skip_serializing_if` / `default`
+attributes its neighbours have.
+
+The fixture now hands the test the real Parquet file size so the test
+can place offsets on either side of it.
+
+* fix(scan): require strictly ascending u64 split offsets on FileScanTask
+
+Java's `BaseContentScanTask.split` cuts a file on its recorded split
+offsets only when `ArrayUtil.isStrictlyAscending` holds, and the spec
+requires the list to be sorted ascending. Planning checked only that the
+last offset was below the file size, so `[4, 200, 100]` or `[-1, 4]`
+reached the task and an engine splitting on it produced ranges Java never
+would.
+
+- `FileScanTask::split_offsets` is `Option<Vec<u64>>`: `start`, `length`
+  and `file_size_in_bytes` are `u64`, so an engine comparing offsets
+  against them no longer casts. Planning converts from the `i64` the
+  manifest records and drops a list with a negative offset.
+- `split_offsets_are_well_defined` (non-empty, strictly ascending, last
+  offset below the file size) is shared by planning, which drops a list
+  that fails it, and by `FileScanTask::validate()`, which rejects one, so
+  a task built or deserialized from another planner holds the same
+  property as a planned one and the accessor's doc states it without
+  qualification.
+- The scan test builds the expected list and compares it in one
+  `assert_eq!`, with an unsorted, a repeated and a negative offset added
+  to the cases; the serde round-trip test's offsets lie below its file
+  size; builder and deserialization rejection tests cover `validate()`.
+
+* docs(scan): do not claim Java parity for dropped negative split offsets
+
+Java's `ArrayUtil.isStrictlyAscending` accepts `[-1, 4]` and
+`OffsetsAwareSplitScanTaskIterator` starts the first split at -1, so a
+negative offset is not one Java refuses to cut on. The task stores `u64`
+and a byte offset cannot be negative, so planning still drops such a
+list; the docs now attribute each dropped case to the Java check that
+drops it (`BaseFile.splitOffsets` for an offset past the end of the
+file, `BaseContentScanTask.split` for a list that is not strictly
+ascending) and make no parity claim for the negative one.
+
+* refactor(scan): name the split offsets filter and the file in its error
+
+`well_defined_split_offsets` read like a predicate but returns the
+offsets, so it is now `split_offsets_if_well_defined`. The `validate()`
+error for split offsets that are not well defined now names the data
+file, so a rejected task can be traced to its file.
+
+* test(scan): add a single split offset case and slim the builder test",166c839371a2439c203e1d96157edce6c39492c3,3704,false,,5,241,4,crates
