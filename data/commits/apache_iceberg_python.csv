@@ -11954,3 +11954,252 @@ Co-authored-by: Ethan Wang <44287435+faceWang753@users.noreply.github.com>
 Co-authored-by: Ethan Wang <44287435+faceWang753@users.noreply.github.com>
 Co-authored-by: Fokko Driesprong <fokko@apache.org>
 Co-authored-by: Isaac <no-reply@databricks.com>",9edbb7b7a2404f88d5ace9a6c8cbdeb6236a7094,4704,false,Ethan Wang; Fokko Driesprong; Isaac,4,56,3,pyiceberg; tests
+apache/iceberg-python,00cb191def9af993abb843d02de96b5d4835c543,00cb191,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-13T20:00:19Z,GitHub,noreply@github.com,2026-12-13T20:00:19Z,Reject deleting a column that contains additions (#4723),"* Reject deleting a column that contains additions
+
+Additions are keyed by the struct they are added to, which can be nested in
+the deleted column, such as the element of a list, the value of a map or a
+nested struct, but delete_column only checked the column's own id. So
+add_column((""l"", ""b""), ...) followed by delete_column(""l"") was accepted and
+the new column silently dropped. Walk each addition's parent chain instead.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Stop the additions walk at a parent cycle
+
+A schema with duplicate field ids can make two fields each other's parent,
+and delete_column then looped forever while walking the parents of an
+addition. Stop at an id seen before, and add a test that runs the delete in
+a thread with a timeout, so a regression fails instead of hanging.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",c6c5024b72fab9d0f46470b6c45f48281561de4f,4723,false,Isaac,2,55,2,pyiceberg; tests
+apache/iceberg-python,0ac4822158dc9b18616c4b53f65fe437bbf2c6ff,0ac4822,Sowmya Nagaraj,sowmyanagaraj1027@gmail.com,2026-12-13T20:35:49Z,GitHub,noreply@github.com,2026-12-13T20:35:49Z,"fix: ValidationException from _validate_added_data_files reports an empty snapshot set (""for snapshots set()!"") (#4731)","* initial commit
+
+* delete files update",00cb191def9af993abb843d02de96b5d4835c543,4731,false,,2,20,10,pyiceberg; tests
+apache/iceberg-python,1e78ab0b68181ca5303a93f9edf9299bd46dab94,1e78ab0,Shuheng (Markus) Ma,35788891+hzmsh@users.noreply.github.com,2026-12-13T20:44:00Z,GitHub,noreply@github.com,2026-12-13T20:44:00Z,fix(expressions): compare float column filters at float32 precision (#4108),"* fix(expressions): compare float column filters at float32 precision
+
+FloatLiteral kept the double value of the literal, so the evaluators
+compared it with float32 bounds and partition values. Scans skipped
+files with matching rows and delete() removed or kept the wrong rows.
+Narrow the literal to float32 like Java, and do the same for a float
+initial-default read from metadata.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* test: cover float32 defaults read from JSON
+
+Float defaults are now stored as float32 values, like Java, so the REST
+round-trip test's float default of 22.27 read back as 22.270000457763672.
+Use 22.25, which is exact in float32, and add a unit test for reading a
+float default from JSON.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",0ac4822158dc9b18616c4b53f65fe437bbf2c6ff,4108,false,Claude Opus 5.5; Fokko Driesprong; Isaac,7,95,13,pyiceberg; tests
+apache/iceberg-python,c452d7149f02550f59f1d65ea1a6930b30ecac6c,c452d71,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-13T20:48:23Z,GitHub,noreply@github.com,2026-12-13T20:48:23Z,Do not restart snapshot totals at zero when the parent snapshot has no summary (#4743),"update_snapshot_summaries seeded zero totals whenever the previous summary
+was falsy, and the snapshot producer passed None both when there is no
+parent snapshot and when the parent has no summary (legal in v1). The new
+snapshot then reported totals that covered only its own files. Java's
+SnapshotProducer starts the totals at zero only without a previous snapshot
+and writes no total-* keys when the previous snapshot has no summary. Do the
+same by seeding only for None and passing an empty mapping for a parent
+without a summary.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",1e78ab0b68181ca5303a93f9edf9299bd46dab94,4743,false,Isaac,3,31,2,pyiceberg; tests
+apache/iceberg-python,ca4a6de6d2b4b44bd5538d3ce3ca8adb73d6ab37,ca4a6de,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-13T20:51:17Z,GitHub,noreply@github.com,2026-12-13T20:51:17Z,Relax the partition name check when the source column was dropped (#4735),"* Relax the partition name check when the source column was dropped
+
+A historical partition field whose source column was dropped still reserved its name, so
+update_schema rejected re-adding a column with that name. validate_partition_name now skips
+the name check when the source column is gone, like Java's
+PartitionSpec.Builder.checkAndAddPartitionName since apache/iceberg#15967.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Cover a nested source column in the partition name test
+
+The still-rejected case in test_validate_partition_name_with_dropped_source_column used a
+top-level source column. Use a nested one, so that a check which only looks at top-level
+columns fails the test.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test evolving a table whose partition source name was reused
+
+Java and Spark (Iceberg 1.11+) can drop the source column of a removed identity partition
+field and re-add a column with its name. On such a table, update_schema rejected every
+commit that keeps the reused name, also a no-op union_by_name or an unrelated add_column,
+because the check runs over the fields of every spec; on v1, where the removed field stays
+in the current spec as a void field, update_spec failed too. The new test commits that
+schema directly, as another engine would, then runs these updates on v1 and v2.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Rename variable to satisfy codespell
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",c452d7149f02550f59f1d65ea1a6930b30ecac6c,4735,false,Isaac; Fokko Driesprong,3,95,1,pyiceberg; tests
+apache/iceberg-python,6dfb9eaca1b2005e68ab8d8c45d0743b76eab3aa,6dfb9ea,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-13T20:53:04Z,GitHub,noreply@github.com,2026-12-13T20:53:04Z,Hive: Fall back to the next metastore uri when one can't be reached (#4745),"* Hive: Fall back to the next metastore uri when one can't be reached
+
+* Close a failed Hive client and use a fresh transport on the next attempt",ca4a6de6d2b4b44bd5538d3ce3ca8adb73d6ab37,4745,false,,2,97,4,pyiceberg; tests
+apache/iceberg-python,33bd4dfaba9d70acb1fe36ed380d31f02931c8cc,33bd4df,Shashank Yadav,65058495+shashank11yadav@users.noreply.github.com,2026-12-13T20:53:25Z,GitHub,noreply@github.com,2026-12-13T20:53:25Z,Core: Reject updating a column under a deleted ancestor (#4749),"* Reject updating a column under a deleted ancestor
+
+update_column, rename_column, make_column_optional and set_default_value
+only checked whether the field itself was deleted. After deleting a
+struct, a change to a field nested inside it was staged and then silently
+dropped when the schema was applied. They now raise ValueError, like
+add_column. add_column uses the same ancestor check.
+
+* Test add_column under a deleted ancestor alongside the other updates
+
+Extend test_modify_column_under_deleted_ancestor so all five schema
+update methods are checked against the same deleted-ancestor cases,
+including the list element path and the dotted-string name.",6dfb9eaca1b2005e68ab8d8c45d0743b76eab3aa,4749,false,,2,60,11,pyiceberg; tests
+apache/iceberg-python,124df8da21a30dd618837df16c8b402668567033,124df8d,Jugal Panchal,jugalpanchal@gmail.com,2026-12-13T20:54:29Z,GitHub,noreply@github.com,2026-12-13T20:54:29Z,Core: Break the snapshot producer’s partition filter reference cycle (#4750),"* Core: Break the snapshot producer partition filter reference cycle
+
+* Test snapshot producer release after building a manifest evaluator
+
+* Core: Preserve snapshot producer partition filter access
+
+---------
+
+Co-authored-by: jugalpanchal <1902355+jugalpanchal@users.noreply.github.com>",33bd4dfaba9d70acb1fe36ed380d31f02931c8cc,4750,false,jugalpanchal,2,27,1,pyiceberg; tests
+apache/iceberg-python,06b12f0784f66ccd0a3c1d7adf5687625882ab50,06b12f0,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-13T20:59:14Z,GitHub,noreply@github.com,2026-12-13T20:59:14Z,Do not require PyArrow to count or delete without reading data files (#4737),"Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",124df8da21a30dd618837df16c8b402668567033,4737,false,Fokko Driesprong; Isaac,2,56,4,pyiceberg; tests
+apache/iceberg-python,7cf7d3d793f5b8e43c2be88e25609569bf0ff265,7cf7d3d,ayush,ayushkumarsaha32@gmail.com,2026-12-13T21:14:42Z,GitHub,noreply@github.com,2026-12-13T21:14:42Z,Core: Reject invalid JSON value types in from_json (#4751),"* Reject invalid JSON value types in from_json
+
+Validate input types in the remaining PrimitiveType handlers of from_json so invalid initial-default / write-default JSON values raise ValueError instead of crashing with TypeError (FixedType) or passing through with the wrong Python type (BinaryType, UUIDType, FloatType, DoubleType, and temporal types).
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+* Use pytest.mark.parametrize for invalid JSON default test
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+Co-authored-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",06b12f0784f66ccd0a3c1d7adf5687625882ab50,4751,false,Ayush Kumar Saha; Fokko Driesprong; Isaac,2,96,30,pyiceberg; tests
+apache/iceberg-python,15a3df96c1c6edc8eb7c2c8c9fd21d828321e97f,15a3df9,Nafay Rizwani,80161736+Nafay-0@users.noreply.github.com,2026-12-13T21:54:55Z,GitHub,noreply@github.com,2026-12-13T21:54:55Z,Fix iteration and membership checks on snapshot Summary (#4764),"Summary is a Mapping[str, str] but iterated like a pydantic model, yielding (field, value) tuples, so keys(), items() and dict(summary) were broken, and `in` returned True for any key because __getitem__ returns None for missing keys.",7cf7d3d793f5b8e43c2be88e25609569bf0ff265,4764,false,,2,22,1,pyiceberg; tests
+apache/iceberg-python,6368951ca1de5894f6dc90840eb4340c73239ca7,6368951,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-13T21:55:14Z,GitHub,noreply@github.com,2026-12-13T21:55:14Z,CLI: Print the files of a table with --output json (#4766),"JsonOutput.files was a placeholder, so `pyiceberg --output json files`
+printed nothing and exited with 0. Emit the same snapshots, manifests and
+data files as the text output.
+
+Closes #4765
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",15a3df96c1c6edc8eb7c2c8c9fd21d828321e97f,4766,false,Claude Opus 5.5,2,72,1,pyiceberg; tests
+apache/iceberg-python,052a977b032f0bbf11b38891ed8c9c9fd937ab8a,052a977,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-13T22:05:38Z,GitHub,noreply@github.com,2026-12-13T22:05:38Z,Accept null partition values in REST scan planning (#4772),"Allow null elements in content-file partition arrays so valid REST plans
+for optional partition values can be read, matching Java.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",6368951ca1de5894f6dc90840eb4340c73239ca7,4772,false,Isaac,2,43,1,pyiceberg; tests
+apache/iceberg-python,df838642c6f598de9645a2bcc585a38e00bfacb1,df83864,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-13T22:31:22Z,GitHub,noreply@github.com,2026-12-13T22:31:22Z,Tests: Run the CLI describe table tests (#4767),"test_describe_table and test_json_describe_table were decorated with
+@pytest.fixture(), so pytest never ran them, and their expected output
+had gone stale. Run them again against the current output.
+
+Drop the mock_datetime_now fixture: it replaced datetime.datetime with a
+MagicMock, which breaks importing pyarrow, so
+test_describe_table_entity_detection failed when run on its own. The
+tests now read the timestamp and metadata location from the table.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",052a977b032f0bbf11b38891ed8c9c9fd937ab8a,4767,false,Claude Opus 5.5; Fokko Driesprong; Isaac,1,52,25,tests
+apache/iceberg-python,6ad0aa74619ee2ded5cf2038fec8ad94b4acf6f6,6ad0aa7,Anurag Singh,anuragsingh2313@gmail.com,2026-12-13T23:31:06Z,GitHub,noreply@github.com,2026-12-13T23:31:06Z,Types: Serialize geometry and geography without quoted parameters (#4482),"* Types: Serialize geometry and geography without quoted parameters
+
+Match the canonical type strings in the Iceberg spec so metadata written by PyIceberg uses the same form as Java. Parsing still accepts the quoted forms.
+
+* Types: Always write the CRS and algorithm parameters
+
+The spec lists geometry(<C>) and geography(<C>, <A>) as the canonical
+serialized forms, and Java always writes both parameters, including the
+defaults. Stop special-casing the defaults so geometry and geography
+serialize the same way in PyIceberg as in Java.
+
+Also replace the invalid planar geography algorithm in the docs, docstrings
+and tests with spec-valid values, since Java cannot load a geography type
+that uses it.",df838642c6f598de9645a2bcc585a38e00bfacb1,4482,false,,3,40,45,mkdocs; pyiceberg; tests
+apache/iceberg-python,914974f821277f5809c060aa7fd799879ff137a5,914974f,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T08:11:52Z,GitHub,noreply@github.com,2026-12-14T08:11:52Z,Keep a partition field that is removed and re-added in one update (#4773),"UpdateSpec.add_field did not recognize a field that the same update
+removes. On a v1 table, remove_field(""yr"") followed by
+add_field(""ts"", YearTransform(), ""yr"") turned the old field into a void
+field and added a new one with a burned field id. Java's
+BaseUpdatePartitionSpec.addField drops the field from the deletes and
+renames it when a different name is given, so the spec is unchanged.
+Do the same.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",6ad0aa74619ee2ded5cf2038fec8ad94b4acf6f6,4773,false,Isaac,2,100,0,pyiceberg; tests
+apache/iceberg-python,fc490fa9341c6bd3d0e2b5eb501226619133a525,fc490fa,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T08:15:23Z,GitHub,noreply@github.com,2026-12-14T08:15:23Z,Skip adding a partition spec or sort order that already exists (#4738),"* Skip adding a partition spec or sort order that already exists
+
+Java's addPartitionSpecInternal and addSortOrderInternal return early for a
+spec or sort order that is already in the metadata, so nothing is added. The
+AddPartitionSpecUpdate and AddSortOrderUpdate handlers appended it again, so
+metadata held two entries with the same id, which Java cannot load. Skip
+the append and leave the metadata unchanged. The update is still recorded so
+that a following SetDefaultSpecUpdate(-1) or SetDefaultSortOrderUpdate(-1)
+resolves to it.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test that a re-added sort order can be set as the default
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",914974f821277f5809c060aa7fd799879ff137a5,4738,false,Isaac,2,67,6,pyiceberg; tests
+apache/iceberg-python,f724ff0e060943d05e1631b9973fb6312b2a4b0a,f724ff0,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T08:15:33Z,GitHub,noreply@github.com,2026-12-14T08:15:33Z,Ignore trailing newlines in version-hint.text when loading a StaticTable (#4741),"* Ignore trailing newlines in version-hint.text when loading a StaticTable
+
+_metadata_location_from_version_hint used the file content as is, so a
+hint written as ""1\n"" or ""v1.metadata.json\n"" produced a metadata path
+with the newline in it and the table failed to load. Java's
+HadoopTableOperations reads only the first line of the hint. Do the same
+and strip it. Other hint contents resolve as before.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Don't strip whitespace from the version hint, as Java doesn't
+
+Java's HadoopTableOperations.findVersion() parses the first line as is,
+and splitlines() already drops the \n or \r\n terminator.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",fc490fa9341c6bd3d0e2b5eb501226619133a525,4741,false,Isaac,2,28,1,pyiceberg; tests
+apache/iceberg-python,103c1dd84e0c2fb30f5a33faca077bf18895b23b,103c1dd,Arunav Ghosh,120900200+AllyNav@users.noreply.github.com,2026-12-14T08:28:49Z,GitHub,noreply@github.com,2026-12-14T08:28:49Z,Use bisect for In predicates in metrics and manifest evaluators (#4607),"* Use bisect for In predicates in metrics and manifest evaluators
+
+* Check composite expression branches before BoundIn for mypy
+
+* Assert sorted literal reuse across eval() calls in evaluator tests
+
+* Remove benchmark
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",f724ff0e060943d05e1631b9973fb6312b2a4b0a,4607,false,Fokko Driesprong,3,124,11,pyiceberg; tests

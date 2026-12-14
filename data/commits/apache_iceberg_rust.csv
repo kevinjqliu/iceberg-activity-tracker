@@ -37089,3 +37089,39 @@ error for split offsets that are not well defined now names the data
 file, so a rejected task can be traced to its file.
 
 * test(scan): add a single split offset case and slim the builder test",166c839371a2439c203e1d96157edce6c39492c3,3704,false,,5,241,4,crates
+apache/iceberg-rust,94e809ee0257bf710dea8bf7b966f09868c09b1c,94e809e,Hyukjin Kwon,gurwls223@gmail.com,2026-12-14T08:16:24Z,GitHub,noreply@github.com,2026-12-14T08:16:24Z,fix(catalog): read metadata before registering a table in MemoryCatalog (#3878),"* fix(catalog): read metadata before registering a table in MemoryCatalog
+
+MemoryCatalog::register_table inserted the table into the namespace state
+before reading its metadata file. If the read failed, the table stayed
+registered: table_exists returned true, load_table failed, and a retry
+returned TableAlreadyExists.
+
+Read the metadata first, still under the namespace lock, so a failed read
+leaves nothing behind. This matches unregister_table in the same file and
+the SQL and Glue catalogs.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* fix(catalog): check the identifier before reading in MemoryCatalog::register_table
+
+Return TableAlreadyExists for an existing identifier and NamespaceNotFound
+for a missing namespace before the metadata read, as the SQL catalog and
+Java's BaseMetastoreCatalog.registerTable do, so an unreadable location no
+longer hides those errors.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",07e77eabc10ad4123333889f5e1cd594595c9c89,3878,false,Isaac,2,81,3,crates
+apache/iceberg-rust,2c254a1e00725044e36cc699a26ef09dc50f4712,2c254a1,Shawn Chang,schang@apache.org,2026-12-14T09:49:46Z,GitHub,noreply@github.com,2026-12-14T09:49:46Z,fix(catalog): confirm Glue and S3Tables commits that the SDK retried (#3915),"The AWS SDK retries timeouts and server errors. If the service applied
+an attempt and its response was lost, the retry fails as a conflict,
+and update_table reported a retryable CatalogCommitConflicts for a
+commit that went through.
+
+Track whether the service rejected every attempt with a client error.
+If not, load the table and look for the new metadata location. Return
+success if it is there, and a non-retryable Unexpected error saying the
+commit state is unknown if it is not.",94e809ee0257bf710dea8bf7b966f09868c09b1c,3915,false,,7,621,37,Cargo.lock; crates

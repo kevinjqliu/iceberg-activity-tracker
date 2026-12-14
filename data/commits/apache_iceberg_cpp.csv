@@ -10723,3 +10723,34 @@ Code that calls these methods on an incremental builder stops compiling. Those c
 Removing the constraints fails the six negative asserts. Restoring the `is_base_of_v` concept, or adding an `is_base_of_v` check to the `UseSnapshot` constraint, fails the forward-declared asserts with ""incomplete type used in type trait expression"".
 
 The fix, the tests and this description were written with Claude Opus. I reviewed the diff and the tests, reran the repro on main (`UseSnapshot(A)` on an incremental append scan over A → B → C plans the files of all three snapshots), and checked that a file including only `table.h` still compiles `NewScan()->UseSnapshot()`. One assumption to look at: `IsIncrementalScan` now matches the two incremental scan types by name, so a new incremental scan type has to be added there.",e1711b1cd38f1de2b29c9b632b36c181cfe6e769,1236,false,,3,66,10,src
+apache/iceberg-cpp,4c1e3e2374af7756147b6d0a35118b758502d293,4c1e3e2,Gang Wu,ustcwg@gmail.com,2026-12-14T10:08:03+08:00,GitHub,noreply@github.com,2026-12-14T10:08:03+08:00,fix: Preserve field defaults during schema projection (#1241),"When `Schema::Select` or `Schema::Project` prunes a sibling column, it drops the retained field's initial and write defaults. Selecting a newly added optional column from an older Parquet file can then return null for every row.
+
+Use `SchemaField::WithType` when rebuilding struct, list, and map fields so the projected fields retain their metadata.",9d773b26a9185e065815011004acfef16c405cd9,1241,false,,4,44,18,src
+apache/iceberg-cpp,be699fc823b088decd619d73f9dfb276e84927df,be699fc,Manu Zhang,OwenZhang1990@gmail.com,2026-12-14T11:41:32+08:00,GitHub,noreply@github.com,2026-12-14T11:41:32+08:00,chore: prepare 0.5.0 release version (#1243),,4c1e3e2374af7756147b6d0a35118b758502d293,1243,false,,1,1,1,cmake_modules
+apache/iceberg-cpp,3fa1758e4f90d3dbce4a1c1fbaff8e7f22649a64,3fa1758,Manu Zhang,OwenZhang1990@gmail.com,2026-12-14T15:21:28+08:00,GitHub,noreply@github.com,2026-12-14T15:21:28+08:00,chore: exclude CLAUDE.md from RAT checks (#1245),,be699fc823b088decd619d73f9dfb276e84927df,1245,false,,1,1,0,dev
+apache/iceberg-cpp,01f01dba9a1c9f2d2c03e853c21fefbc364b0d37,01f01db,Gang Wu,ustcwg@gmail.com,2026-12-14T17:19:54+08:00,GitHub,noreply@github.com,2026-12-14T17:19:54+08:00,fix(rest): build OAuth2 token type views on demand (#1247),,3fa1758e4f90d3dbce4a1c1fbaff8e7f22649a64,1247,false,,1,9,8,src
+apache/iceberg-cpp,49ad2c89f6eba5ea75081414f2cb920fb12a3870,49ad2c8,Junwang Zhao,zhjwpku@gmail.com,2026-12-14T18:54:25+08:00,GitHub,noreply@github.com,2026-12-14T18:54:25+08:00,fix: reject column additions under fields deleted in the same update (#1244),"* fix: reject column additions under fields deleted in the same update
+
+UpdateSchema records an addition under its parent struct ID. For a list
+or map, this is the element or value ID. DeleteColumn records the ID
+of the field being removed. Comparing these IDs directly let an update
+add points.z and delete points in either order. Commit could then
+succeed and silently drop the new column.
+
+Walk the parent chain by field ID for both checks. Reject an addition
+when its parent or an ancestor is marked for deletion, and reject a
+deletion when the field contains a pending addition. Both checks use
+the existing builder errors so Apply and Commit report kValidationFailed.
+
+Cover both orders for lists, maps and nested structs, including explicit
+element and value paths. Reload the table after a failed Commit to check
+the schema ID, last-column-id and original fields. Before the fix, all
+10 conflicting combinations passed Apply and the invalid Commit succeeded.
+With the fix, all 140 UpdateSchema tests passed. The full table_update_test
+target had 1049 passes and 33 skips.
+
+Java reference: https://github.com/apache/iceberg/pull/19463
+AI assistance: OpenAI Codex (GPT-6) helped write the fix, regression
+tests and commit message.
+
+* test: use designated initializers for schema update paths",01f01dba9a1c9f2d2c03e853c21fefbc364b0d37,1244,false,,3,110,3,src
