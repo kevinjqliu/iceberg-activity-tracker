@@ -37125,3 +37125,68 @@ Track whether the service rejected every attempt with a client error.
 If not, load the table and look for the new metadata location. Return
 success if it is there, and a non-retryable Unexpected error saying the
 commit state is unknown if it is not.",94e809ee0257bf710dea8bf7b966f09868c09b1c,3915,false,,7,621,37,Cargo.lock; crates
+apache/iceberg-rust,4e63716b09b23f8cec6811f3f3c9d1d129a96b43,4e63716,Ethan Woodbury,woodburyethan60@gmail.com,2026-12-14T17:50:26Z,GitHub,noreply@github.com,2026-12-14T17:50:26Z,fix(spec): match manifest partition fields by field ID (#3566),"* fix(spec): match manifest partition fields by field ID
+
+Closes #3565.
+
+* test(python): expect the partition value matched by field ID
+
+* test(spec): rename the partition reorder test, which now matches by field ID
+
+* test(spec): add a V3 manifest written by iceberg-java with a sanitized partition name
+
+* fix(spec): match partition fields by ID inside a nullable partition record",2c254a1e00725044e36cc699a26ef09dc50f4712,3566,false,,8,193,10,bindings; crates
+apache/iceberg-rust,76346ba35adbe29629bef736358e248705a0453c,76346ba,Danny C Jones,daniel.carl@live.com,2026-12-14T21:15:48Z,GitHub,noreply@github.com,2026-12-14T21:15:48Z,refactor(spec): adopt SchemaId type alias everywhere (#3525),"refactor(spec): use SchemaId alias for schema IDs
+
+Replace bare i32 with the existing SchemaId type alias wherever a value is a schema ID: TableMetadata/TableMetadataBuilder fields and methods, SchemaBuilder, TableUpdate::SetCurrentSchema/RemoveSchemas, and the schema, view version, table metadata and manifest metadata serde types. SchemaId is an alias for i32, so this is a type-spelling change only.",4e63716b09b23f8cec6811f3f3c9d1d129a96b43,3525,false,,8,28,28,crates
+apache/iceberg-rust,5a0daf21ffd4fae868a2538cf2cebd717075a170,5a0daf2,NoahKusaba,97474796+NoahKusaba@users.noreply.github.com,2026-12-14T23:25:05Z,GitHub,noreply@github.com,2026-12-14T23:25:05Z,feat(spec): make Datum::decimal_from_mantissa public (#3928),"* feat(spec): make Datum::decimal_from_mantissa public
+
+Arrow and Parquet hold a decimal as its unscaled value with a precision
+and scale. decimal_from_mantissa builds a Datum from exactly that and
+checks the value fits the precision, but it was private, so callers had
+to go through a string, a fastnum Decimal or Datum::try_from_bytes.
+
+Make it public, move it next to the other decimal constructors and
+document it.
+
+* test(spec): compare whole results in the decimal_from_mantissa tests
+
+Compare the whole Datum, and the full error messages, so a value
+rejected for the wrong reason fails. Split invalid precisions into their
+own test.",76346ba35adbe29629bef736358e248705a0453c,3928,false,,3,81,19,crates
+apache/iceberg-rust,8e5b54721ef2a310028ff9fee5e4b49006c54915,8e5b547,Danny C Jones,daniel.carl@live.com,2026-12-15T04:49:11Z,GitHub,noreply@github.com,2026-12-15T04:49:11Z,fix(spec): refuse a caller-set first_row_id on added data files (#3940),"The first row ID must always be set to null for added data file entries,
+such that it will be inherited from the snapshot.
+For rewritten data that would be added to a new data file,
+the row ID should be materialized.
+
+This change rejects this field being set when adding a data file entry.
+We actively block the case for now as there is not currently a known
+case to silently ignore it instead, which is the Java library behavior.
+This decision can be revisited if needed.",5a0daf21ffd4fae868a2538cf2cebd717075a170,3940,false,,3,172,0,crates
+apache/iceberg-rust,5955b37b9199f44d0b1caac6b097c563aa1cee40,5955b37,NoahKusaba,97474796+NoahKusaba@users.noreply.github.com,2026-12-15T04:53:35Z,GitHub,noreply@github.com,2026-12-15T04:53:35Z,fix(glue): report a missing table as TableNotFound (#3931),"* fix(glue): report a missing table as TableNotFound
+
+Glue reports a missing table, or a missing database, as an
+EntityNotFoundException, which load_table and drop_table turned into
+Unexpected through from_aws_sdk_error. Map it to TableNotFound, as
+table_exists already treats it and the other catalogs do, and document
+that contract on Catalog::load_table and Catalog::drop_table.
+
+Closes #3930
+
+* docs: say how catalogs report a table in a missing namespace
+
+When the namespace exists, every catalog reports a missing table as
+TableNotFound. For a missing namespace they differ: memory reports
+NamespaceNotFound, and HMS does from drop_table, so the trait docs
+allow either kind there.
+
+Also list TableNotFound in the docs of Glue's load_table_with_version_id,
+reword the table_not_found doc, and drop an unneeded clone in the new
+test.
+
+* refactor(glue): simplify the not-found error mapping",8e5b54721ef2a310028ff9fee5e4b49006c54915,3931,false,,4,81,18,crates
+apache/iceberg-rust,c2c628d30ed6d841ef8a55b058521fdb59694aa7,c2c628d,Yash Verma,yashraj.dns@gmail.com,2026-12-15T10:18:45Z,GitHub,noreply@github.com,2026-12-15T10:18:45Z,refactor(table): replace Table::with_metadata with Table::into_builder (#3879),"* refactor(table): replace Table::with_metadata with Table::into_builder
+
+* refactor(table): remove with_metadata_location and fix merge with main
+
+* fix(table): resolve merge conflict with main and restore public-api.txt",5955b37b9199f44d0b1caac6b097c563aa1cee40,3879,false,,16,248,88,crates

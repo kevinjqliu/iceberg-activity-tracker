@@ -12203,3 +12203,232 @@ apache/iceberg-python,103c1dd84e0c2fb30f5a33faca077bf18895b23b,103c1dd,Arunav Gh
 ---------
 
 Co-authored-by: Fokko Driesprong <fokko@apache.org>",f724ff0e060943d05e1631b9973fb6312b2a4b0a,4607,false,Fokko Driesprong,3,124,11,pyiceberg; tests
+apache/iceberg-python,1d113a9c64cbf2655bda13b07cc896e3099a0acb,1d113a9,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-14T17:47:51Z,GitHub,noreply@github.com,2026-12-14T17:47:51Z,Render timestamp_ns identity partition values as ISO timestamps (#4753),"* Render timestamp_ns identity partition values as ISO timestamps
+
+IdentityTransform.to_human_string returned the raw nanosecond integer for
+timestamp_ns and timestamptz_ns values, unlike Java, which renders them as
+ISO timestamps. This affected inspect.manifests() partition summaries and
+partition paths.
+
+Closes #4752
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Add co-author for the earlier fix in #3659
+
+Co-authored-by: Anas Khan <83116240+anxkhn@users.noreply.github.com>
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Anas Khan <83116240+anxkhn@users.noreply.github.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",103c1dd84e0c2fb30f5a33faca077bf18895b23b,4753,false,Claude Opus 5.5; Anas Khan; Isaac; Fokko Driesprong,3,32,0,pyiceberg; tests
+apache/iceberg-python,3d05599b237cf911262cbe6b0e5c6e06e0ac9cfc,3d05599,Shahzeb Ali,126076773+Shahzeb-DataEngineer@users.noreply.github.com,2026-12-14T18:03:16Z,GitHub,noreply@github.com,2026-12-14T18:03:16Z,fix(schema): keep nested identifier fields when pruning columns (#4757),"* fix(schema): keep nested identifier fields when pruning columns
+
+prune_columns computed the pruned identifier fields from the selected
+field ids only, so an identifier field retained through its parent
+struct was dropped from identifier_field_ids even though the field is
+still present in the pruned schema. Keep every identifier field that
+survives pruning instead.
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix(schema): address review feedback on prune_columns identifier handling
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+* fix(schema): address review feedback on prune_columns identifier handling
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Shahzeb Ali <126076773+Shahzeb-DataEngineer@users.noreply.github.com>",1d113a9c64cbf2655bda13b07cc896e3099a0acb,4757,false,,2,40,3,pyiceberg; tests
+apache/iceberg-python,ce364445e65d68040706288d9dde02d9b4e46053,ce36444,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-14T18:09:29Z,GitHub,noreply@github.com,2026-12-14T18:09:29Z,Core: Assert last assigned field ID when adding a schema (#4758),"* Core: Assert last assigned field ID when adding a schema
+
+Emit AssertLastAssignedFieldId alongside AssertCurrentSchemaId in UpdateSchema._commit when adding a new schema, matching Apache Iceberg Java's UpdateRequirements. Without this check, a stale handle can pass AssertCurrentSchemaId after another writer adds and drops a column, failing in AddSchemaUpdate or risking field ID reuse when schema IDs are reassigned.
+
+Fixes #4190
+
+* Pin the base last assigned field id when the schema update starts
+
+Match on the stable part of the requirement error in the concurrency test.",3d05599b237cf911262cbe6b0e5c6e06e0ac9cfc,4758,false,,2,78,0,pyiceberg; tests
+apache/iceberg-python,b43b021484c17546381485e54f7fa3de0f1c3fb7,b43b021,Nafay Rizwani,80161736+Nafay-0@users.noreply.github.com,2026-12-14T18:16:42Z,GitHub,noreply@github.com,2026-12-14T18:16:42Z,Don't treat 0.0 as a member of {-0.0} in the strict In metrics check (#4759),"* Don't treat 0.0 as a member of {-0.0} in the strict In metrics check
+
+* Also treat signed zeros as distinct in strict EqualTo metrics
+
+A single-literal In is rewritten to BoundEqualTo, whose visit_equal still
+used plain !=, so EqualTo(-0.0) / In(x, {-0.0}) on a file of 0.0 values
+incorrectly reported ROWS_MUST_MATCH. Reuse the signed-zero-aware
+membership helper. visit_not_equal is unchanged: it uses range
+comparisons and stays conservative for opposite-sign zeros.
+
+Co-authored-by: Nafay Rizwani <Nafay-0@users.noreply.github.com>
+
+* Revert signed-zero handling in strict visit_equal
+
+Parquet can store zero bounds as [-0.0, 0.0], so a signed-zero-aware
+EqualTo check incorrectly returns ROWS_MIGHT_NOT_MATCH for files of
+plain zeros and breaks partition overwrite. Restore value equality and
+point at #4763 for EqualTo / single-literal In signed zeros. Keep the
+visit_in fix.
+
+Co-authored-by: Nafay Rizwani <Nafay-0@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Nafay Rizwani <Nafay-0@users.noreply.github.com>",ce364445e65d68040706288d9dde02d9b4e46053,4759,false,Nafay Rizwani,2,47,3,pyiceberg; tests
+apache/iceberg-python,c4e138096b22e5805941200b6c102fd7ced63f76,c4e1380,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T18:20:44Z,GitHub,noreply@github.com,2026-12-14T18:20:44Z,Raise a clear error for types the Hive metastore cannot represent (#4770),"* Raise a clear error for types the Hive metastore cannot represent
+
+SchemaToHiveConverter looked primitives up in HIVE_PRIMITIVE_TYPES with a
+plain index, so timestamp_ns, timestamptz_ns, geometry and geography failed
+with a bare KeyError. Java's HiveSchemaUtil throws UnsupportedOperationException
+for these types. Raise a TypeError naming the type, as the other schema
+conversion visitors do for unsupported types.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Keep the time.time patch on test_create_v1_table
+
+The new test sat between the patch decorator and test_create_v1_table,
+so the clock stub moved to the new test. Move the new test above it, as
+suggested in review.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b43b021484c17546381485e54f7fa3de0f1c3fb7,4770,false,Isaac,2,23,2,pyiceberg; tests
+apache/iceberg-python,a003dff76bddc5275768db8a77d20bd0a21487b9,a003dff,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-14T18:32:18Z,GitHub,noreply@github.com,2026-12-14T18:32:18Z,Schema: Keep default values when changing a column between string and… (#4775),"Schema: Keep default values when changing a column between string and binary
+
+update_column passed the old default on unchanged when a column went from
+string to binary, so the str default was read as hex: ""2024"" became b' $'
+and a default that isn't valid hex failed to validate. Going from binary to
+string with a default always failed.
+
+Convert initial-default and write-default between str and UTF-8 bytes when
+the column type changes, and raise a clear error when a binary default isn't
+valid UTF-8.",c4e138096b22e5805941200b6c102fd7ced63f76,4775,false,,2,97,8,pyiceberg; tests
+apache/iceberg-python,a005855835ee45d8fd9c9704b1ff755f6dd3fef0,a005855,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-14T22:49:55Z,GitHub,noreply@github.com,2026-12-14T22:49:55Z,Expressions: Keep row filters on a column changed between string and binary (#4793),"promote() allows changing a column between string and binary, but reading
+a data file written before the change re-bound the row filter to the
+file's type, and there is no literal conversion between string and binary,
+so every filter on the column failed with a TypeError.
+
+Keep such predicates bound to the table type, as is already done for the
+promotions that would narrow a literal. PyArrow compares string columns
+with binary values and the other way round.
+
+Closes #4792",a003dff76bddc5275768db8a77d20bd0a21487b9,4793,false,,3,129,5,pyiceberg; tests
+apache/iceberg-python,eb91402ba7716a27f50e86ad4c4aa9931e281b57,eb91402,Yuya Ebihara,ebyhry@gmail.com,2026-12-14T23:11:18Z,GitHub,noreply@github.com,2026-12-14T23:11:18Z,Add replace_tag to ManageSnapshots (#3428),,a005855835ee45d8fd9c9704b1ff755f6dd3fef0,3428,false,,3,137,1,mkdocs; pyiceberg; tests
+apache/iceberg-python,e7871e10e0d8b98b83c339804377908d0a6de943,e7871e1,Yuya Ebihara,ebyhry@gmail.com,2026-12-14T23:41:57Z,GitHub,noreply@github.com,2026-12-14T23:41:57Z,Apply the catalog SSL settings to OAuth2 token requests (#4785),,eb91402ba7716a27f50e86ad4c4aa9931e281b57,4785,false,,3,56,2,pyiceberg; tests
+apache/iceberg-python,7c55233b0e77d237633bd36dddf2728de5bc8376,7c55233,Yuya Ebihara,ebyhry@gmail.com,2026-12-14T23:42:21Z,GitHub,noreply@github.com,2026-12-14T23:42:21Z,Fix escaping in quoted identifiers of the filter parser (#4783),Co-authored-by: Fokko Driesprong <fokko@apache.org>,e7871e10e0d8b98b83c339804377908d0a6de943,4783,false,Fokko Driesprong,2,7,1,pyiceberg; tests
+apache/iceberg-python,c5a1e47564b87ce0218baaa14e12862ff7845420,c5a1e47,Yuya Ebihara,ebyhry@gmail.com,2026-12-14T23:51:00Z,GitHub,noreply@github.com,2026-12-14T23:51:00Z,Respect the scan limit in DataScan.count (#4787),count() summed every file and ignored the limit that to_arrow() applies.,7c55233b0e77d237633bd36dddf2728de5bc8376,4787,false,,2,24,1,pyiceberg; tests
+apache/iceberg-python,7b969053f350882617ca46a1576d5b034d7e66d7,7b96905,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T23:51:33Z,GitHub,noreply@github.com,2026-12-14T23:51:33Z,Use index_by_id to check for additions inside a deleted column (#4784),"Use index_by_id to find additions inside a deleted column
+
+Replace the hand-written parent walk and its cycle guard with the
+index_by_id check, as suggested in review.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",c5a1e47564b87ce0218baaa14e12862ff7845420,4784,false,Isaac,2,3,27,pyiceberg; tests
+apache/iceberg-python,f735f74a78633b91ba6b4ffc045743f40f77cc39,f735f74,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T23:51:47Z,GitHub,noreply@github.com,2026-12-14T23:51:47Z,Fix AttributeError when reading Avro maps with integer keys (#4782),"Fix generic Avro map reads with integer keys
+
+Initialize read callbacks when neither optimized value reader applies,
+so valid maps with other or optional values do not raise AttributeError.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7b969053f350882617ca46a1576d5b034d7e66d7,4782,false,Isaac,2,36,0,pyiceberg; tests
+apache/iceberg-python,d8fe2641bcbb05efe7cefd019327e9a1b49e0ff3,d8fe264,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T23:52:15Z,GitHub,noreply@github.com,2026-12-14T23:52:15Z,Reject snapshots with a sequence number above last-sequence-number (#4781),"PyIceberg accepted v2 and v3 table metadata in which a snapshot's
+sequence number is greater than last-sequence-number. Java's
+TableMetadata.indexAndValidateSnapshots rejects it with ""Invalid snapshot
+with sequence number %s greater than last sequence number %s"". Add the same
+check. v1 metadata has no last-sequence-number, so it is unaffected.
+
+Three test fixtures were invalid under the check and are corrected: the
+extensive-snapshots fixture used last-sequence-number 34 with snapshots up
+to 1999, and two expire-snapshots tests put ints and SimpleNamespace objects
+without a sequence number in the snapshot list.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",f735f74a78633b91ba6b4ffc045743f40f77cc39,4781,false,Isaac,4,51,6,pyiceberg; tests
+apache/iceberg-python,b99d26411d826d6f33a290a9ac9a1fb8d0f64991,b99d264,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-14T23:58:38Z,GitHub,noreply@github.com,2026-12-14T23:58:38Z,Apply PYICEBERG_CATALOG__ variables to catalogs with an underscore in their name (#4794),"Apply catalog environment variables to names with underscores
+
+Every `_` in the catalog name of a PYICEBERG_CATALOG__ variable became `-`, so load_catalog(""my_catalog"")
+ignored PYICEBERG_CATALOG__MY_CATALOG__URI or applied it to a second catalog my-catalog. Config now
+matches that name against the file's catalogs with `_` and `-` treated alike (a dashed file catalog
+still wins), and a lookup also finds a catalog that only variables define under the dashed name.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d8fe2641bcbb05efe7cefd019327e9a1b49e0ff3,4794,false,Isaac,4,85,1,mkdocs; pyiceberg; tests
+apache/iceberg-python,bb499434368872c7d099299e079d17ca73b28298,bb49943,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T23:58:54Z,GitHub,noreply@github.com,2026-12-14T23:58:54Z,Fix ArrowInvalid when projecting fixed-size lists of structs (#4795),"Fix projection of fixed-size lists of structs
+
+Preserve the fixed-size buffer layout while rebuilding projected struct elements so valid Arrow inputs do not fail during append.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b99d26411d826d6f33a290a9ac9a1fb8d0f64991,4795,false,Isaac,2,55,2,pyiceberg; tests
+apache/iceberg-python,7197d244225c10150fea926e7b869e2b6253b4ba,7197d24,Jugal Panchal,jugalpanchal@gmail.com,2026-12-15T00:02:15Z,GitHub,noreply@github.com,2026-12-15T00:02:15Z,Reject UTC offsets in time filter literals (#4797),"* Reject UTC offsets when parsing local times
+
+* Test UTC offsets in time filter binding
+
+* Test UTC offset rejection in the time parser
+
+---------
+
+Co-authored-by: jugalpanchal <1902355+jugalpanchal@users.noreply.github.com>",bb499434368872c7d099299e079d17ca73b28298,4797,false,jugalpanchal,3,20,2,pyiceberg; tests
+apache/iceberg-python,269473d8650eedb00c1560e37d94a24f2bfebdd0,269473d,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-15T08:46:33Z,GitHub,noreply@github.com,2026-12-15T08:46:33Z,Exclude tests/ from ty and re-enable 9 ty rules (#4802),"Exclude tests/ from ty for now so package type errors can be addressed first, and fix the 18 remaining diagnostics in pyiceberg/ to re-enable 9 disabled rules:
+- abstract-class-instantiation
+- incompatible-mutable-override
+- invalid-generic-class
+- invalid-type-form
+- missing-argument
+- missing-module-member
+- not-callable
+- not-subscriptable
+- unsupported-operator
+
+Also removes 8 test type: ignore comments that became unused in mypy after fixing Literal.to's return annotation.",7197d244225c10150fea926e7b869e2b6253b4ba,4802,false,,12,90,81,pyiceberg; pyproject.toml; tests
+apache/iceberg-python,7d2e2201865202522d32eb0d9c9d8cf828e984fc,7d2e220,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-15T09:01:36Z,GitHub,noreply@github.com,2026-12-15T09:01:36Z,Reject required fields with unknown type (#4798),"Match the spec and Java NestedField validation before invalid unknown fields enter table schemas, and correct the v3 metadata fixture.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",269473d8650eedb00c1560e37d94a24f2bfebdd0,4798,false,Isaac,3,32,1,pyiceberg; tests
+apache/iceberg-python,4730ad3d696f1b3cf01b68dda67b17cde8877fcd,4730ad3,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-15T09:28:44Z,GitHub,noreply@github.com,2026-12-15T09:28:44Z,Write new metadata files without an existence check (#4803),"Metastore catalogs checked that each new metadata file did not exist before writing it, though its name has a
+fresh UUID. To skip that check for S3 Tables, the Glue catalog has called GetDatabase on every commit since #3058,
+so writers without glue:GetDatabase could not commit. Write with overwrite, as Java's writeNewMetadata does, and
+drop the per-commit lookup.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7d2e2201865202522d32eb0d9c9d8cf828e984fc,4803,false,Isaac,4,41,14,pyiceberg; tests
+apache/iceberg-python,bd3c06ad573b43ca7500ff71d18e4cc3f9e41eb5,bd3c06a,Xiangju Zhu,68637701+zxj0302@users.noreply.github.com,2026-12-15T09:29:00Z,GitHub,noreply@github.com,2026-12-15T09:29:00Z,Core: Reject non-UTC offsets in from_json for timestamptz (#4801),,4730ad3d696f1b3cf01b68dda67b17cde8877fcd,4801,false,,3,39,1,pyiceberg; tests
+apache/iceberg-python,576277fdb7f224cb96d41bf1adb06377504508d5,576277f,Xiangju Zhu,68637701+zxj0302@users.noreply.github.com,2026-12-15T09:31:40Z,GitHub,noreply@github.com,2026-12-15T09:31:40Z,Drop trailing bytes after incremented position in binary upper bound truncation (#4800),,bd3c06ad573b43ca7500ff71d18e4cc3f9e41eb5,4800,false,,3,49,4,pyiceberg; tests
+apache/iceberg-python,bc16709df4869ca448e3c85f83042a9da44f05d7,bc16709,ayush,ayushkumarsaha32@gmail.com,2026-12-15T09:32:20Z,GitHub,noreply@github.com,2026-12-15T09:32:20Z,Core: Reject moving a deleted column or deleting a moved column (#4790),"* Core: Reject moving a deleted column or deleting a moved column
+
+Ignore deleted fields in UpdateSchema._find_for_move (including deleted ancestors via _is_deleted) and reject delete_column when a pending move references the column, preventing StopIteration in _move_fields during _apply().
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+* Reject deleting an ancestor of a pending move and test case-insensitive lookup
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+* Use index_by_id for moves ancestor check after #4784
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>
+Co-authored-by: Ayush Kumar Saha <225407166+AP24110011695@users.noreply.github.com>",576277fdb7f224cb96d41bf1adb06377504508d5,4790,false,Ayush Kumar Saha,2,90,2,pyiceberg; tests
+apache/iceberg-python,9ee277abbeab77b883794f4d1c09c9ec5a125529,9ee277a,Yuya Ebihara,ebyhry@gmail.com,2026-12-15T09:46:35Z,GitHub,noreply@github.com,2026-12-15T09:46:35Z,Match null join keys in upsert (#4786),"* Match null join keys in upsert
+
+create_match_filter built EqualTo/In with None, which raises TypeError, and the join dropped null keys.
+
+* fixup! Match null join keys in upsert",bc16709df4869ca448e3c85f83042a9da44f05d7,4786,false,,3,79,15,pyiceberg; tests
+apache/iceberg-python,3c18cb9977c898df29a28ce62350bf85b4c43d40,3c18cb9,Yuya Ebihara,ebyhry@gmail.com,2026-12-15T09:52:22Z,GitHub,noreply@github.com,2026-12-15T09:52:22Z,Add rename_branch to ManageSnapshots (#3426),"* Add rename_branch to ManageSnapshots
+
+* fixup! Add rename_branch to ManageSnapshots",9ee277abbeab77b883794f4d1c09c9ec5a125529,3426,false,,4,121,0,mkdocs; pyiceberg; tests
