@@ -10757,3 +10757,51 @@ tests and commit message.
 apache/iceberg-cpp,bab66b695fb1f96fa3aee71d97fcc804162422f1,bab66b6,Gang Wu,ustcwg@gmail.com,2026-12-14T22:33:09+08:00,GitHub,noreply@github.com,2026-12-14T22:33:09+08:00,revert(release): remove the extra artifact download before signing (#1248),"The extra download before signing was too slow during [0.5.0 RC1](https://github.com/apache/iceberg-cpp/actions/runs/49266520334). Even when resuming with the tarball and checksum already on disk, `release_rc.sh` downloads the entire Actions artifact again just to read its checksum.
 
 This reverts #1096 in full. The script still waits for the RC workflow to succeed, but it no longer checks the run identity against the tag and commit or compares the release files with the workflow checksum before signing.",49ad2c89f6eba5ea75081414f2cb920fb12a3870,1248,false,,1,1,40,dev
+apache/iceberg-cpp,7190c2bfc4c8fb542c862da2ca42f1db367fd11c,7190c2b,Junwang Zhao,zhjwpku@gmail.com,2026-12-16T10:07:00+08:00,GitHub,noreply@github.com,2026-12-16T10:07:00+08:00,chore: add a pull request template (#1211),"Add a PR template to help contributors explain the motivation,
+changes, tests, and user-facing impact of their PRs.
+
+Also ask contributors to disclose AI usage and indicate who
+reviewed the changes before submission.",bab66b695fb1f96fa3aee71d97fcc804162422f1,1211,false,,1,29,0,.github
+apache/iceberg-cpp,993b072d7ad4ded5d7afcdc805fc4adf7000ad7b,993b072,Xiening Dai,xndai@users.noreply.github.com,2026-12-15T18:26:30-08:00,GitHub,noreply@github.com,2026-12-16T10:26:30+08:00,feat(util): add Mumbling bitmap writer (#1195),"Adds the write side of the [Mumbling bitmap format](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md) (a draft spec, apache/iceberg#16518) for v4 manifest deletion vectors (`manifest_info.dv`, `tracking.deleted_positions` and `tracking.replaced_positions`). It sits next to the reader from #1126 in `util/mumbling_bitmap_internal.h`.
+
+`MutableMumblingBitmap` matches Java's `MutableBitmap` (apache/iceberg#18138):
+- `Set(pos)` adds a position and reports whether it was new.
+- `Merge(view)` adds every position of an existing bitmap.
+- `Serialize()` writes format version 1.
+
+As in Java, containers with fewer than 32 positions are written sparse and the rest dense. `EncodePforBytes()` picks the PFOR bit widths ([Appendix A](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md#appendix-a-pfor-encoding-for-unsigned-bytes)) the way the Java encoder does, so the output matches Java byte for byte.
+
+Tests check the output against the Java-generated fixtures from #1126 (130 PFOR vectors and 6 bitmaps). They also round-trip empty, contiguous, clustered, random and maximum-size bitmaps through `MumblingBitmapView`, and cover merging bitmaps of different sizes and invalid positions. `BM_PforEncode`, `BM_Set` and `BM_Serialize` are added to `mumbling_bitmap_benchmark`.
+
+Benchmark against the Java writer on the same positions (Release; gcc-14 with Google Benchmark, JDK 17 with JMH; Xeon Platinum 8175M):
+
+| Operation | C++ | Java |
+|---|---:|---:|
+| `Set` 100,000 random positions | 0.92 ms | 6.85 ms |
+| `Set` all 2,097,152 positions | 16.2 ms | 120 ms |
+| `Serialize`, 1,000 random positions | 47 µs | 62 µs |
+| `Serialize`, 100,000 random positions | 594 µs | 428 µs |
+| `Serialize`, all 2,097,152 positions | 34 µs | 247 µs |
+
+C++ keeps each container as a bit set, so `Set` is constant-time but writing a sparse container needs a bit scan. Java keeps sparse containers as sorted lists, which is why it serializes the random 100,000-position bitmap faster.",7190c2bfc4c8fb542c862da2ca42f1db367fd11c,1195,false,,4,664,4,src
+apache/iceberg-cpp,766d50aa3bae7d5178281b55e242ae4e1893c5d5,766d50a,Manu Zhang,OwenZhang1990@gmail.com,2026-12-16T11:06:37+08:00,GitHub,noreply@github.com,2026-12-16T11:06:37+08:00,feat(metadata): add format v4 table metadata foundations (#1070),"Support v4 table metadata creation, loading, upgrades, and JSON round trips with root-manifest snapshot references. Keep the default table version at 2 and preserve legacy snapshots. Require a provided absolute v4 table location.
+
+Validate v4 schemas and snapshots and expose root manifests in snapshot inspection.
+
+Co-authored-by: Codex <codex@openai.com>",993b072d7ad4ded5d7afcdc805fc4adf7000ad7b,1070,false,Codex,13,698,40,src
+apache/iceberg-cpp,272b3491e429e43853e231fd99801341bb569abd,272b349,Junwang Zhao,zhjwpku@gmail.com,2026-12-16T12:59:13+08:00,GitHub,noreply@github.com,2026-12-16T12:59:13+08:00,chore: exclude the PR template from RAT checks (#1250),"The PR template added in #1211 has no license header, so the RAT check
+fails when auditing the release archive. Exclude only the template to
+keep the rest of .github covered.",766d50aa3bae7d5178281b55e242ae4e1893c5d5,1250,false,,1,1,0,dev
+apache/iceberg-cpp,9709606e8f5056e267d3c5e1f1d935052ed74399,9709606,wzhuo,wngzhuo@gmail.com,2026-12-16T14:38:25+08:00,GitHub,noreply@github.com,2026-12-16T14:38:25+08:00,fix: index added delete files per snapshot for DV validation (#1240),"Building one DeleteFileIndex over the whole validation window fails with
+""Can't index multiple DVs for <path>"" when a data file is referenced by a
+replacement deletion vector in more than one snapshot. DeleteFileIndex allows
+at most one DV per data file, which holds within a snapshot but not across
+snapshots.
+
+Build one index per snapshot in validation-history order and check every index
+in ValidateNoNewDeletesForDataFiles. ValidateNoNewDeleteFiles aggregates the
+referenced delete files across indexes, deduplicating by path while preserving
+first-seen order. This mirrors Java's addedDeleteFilesIndexedPerSnapshot.
+
+Remove the now-unused AddedDeleteFiles, which could only express the
+single-index behavior, and consolidate the location-formatting helpers.",272b3491e429e43853e231fd99801341bb569abd,1240,false,,3,238,152,src

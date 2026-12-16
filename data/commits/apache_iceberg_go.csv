@@ -39704,3 +39704,273 @@ updated-dependencies:
 
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8fef0114e4663a40bf10635a5812a2d987909d6b,2912,false,dependabot[bot],2,112,112,go.mod; go.sum
+apache/iceberg-go,2eba6136d31e3e1cd9552f116a429a9353cdfe5c,2eba613,Harrison Crosse,harrison@crosse.dev,2026-12-15T17:57:29Z,GitHub,noreply@github.com,2026-12-15T17:57:29Z,perf(io/s3): batch DeleteFiles via S3 DeleteObjects API (#2913),"Add an optional blobfs.WithBatchDeleter option via blobfs.NewWithOptions
+so backends can implement BulkRemovableIO.DeleteFiles using native batch
+APIs while preserving blobfs path preprocessing, authority checks,
+duplicate-path mapping, and full FileIO interface compatibility.
+
+Wire io/gocloud/s3 to batch deletions in up to 1,000-key S3 DeleteObjects
+requests (Quiet: true) with bounded concurrency instead of per-key
+s3blob.Delete (HEAD + DELETE) calls.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",7c7354081492ad46d08d54dbfc5530b5d43c3855,2913,false,,7,1148,10,io
+apache/iceberg-go,4255f68c2da8ef5bdc6fe6d250cad22ac0228d80,4255f68,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-15T18:02:36Z,GitHub,noreply@github.com,2026-12-15T18:02:36Z,ci(lint): deny google/uuid imports outside internal/uuid (#2780),"* ci(lint): deny google/uuid imports outside internal/uuid
+
+Enable depguard with a single rule that rejects github.com/google/uuid
+in every file except internal/uuid, pointing to
+github.com/apache/iceberg-go/internal/uuid instead. A direct import
+elsewhere would be missed by the later build-tag swap to the standard
+library uuid package.
+
+The only remaining direct importer on main was
+catalog/catalogtest/create_table_opts.go; it now uses internal/uuid and
+uuid.New().String() in place of uuid.NewString().
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* Fix build after merging main
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",2eba6136d31e3e1cd9552f116a429a9353cdfe5c,2780,false,,5,23,15,.golangci.yml; catalog; table
+apache/iceberg-go,575f3d7a1bd392346a32c5384ee8e89531a304d4,575f3d7,iceberg-capybara,vuhoangminh97@proton.me,2026-12-15T18:12:10Z,GitHub,noreply@github.com,2026-12-15T18:12:10Z,fix(table)!: inherit row IDs for v3 data file imports (#2916),"* fix(table)!: inherit row IDs for v3 data file imports
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: document v3 row ID inheritance
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",4255f68c2da8ef5bdc6fe6d250cad22ac0228d80,2916,false,Minh Vu,12,251,63,data_file_codec.go; manifest.go; manifest_test.go; table; website
+apache/iceberg-go,6075ca33b570642fc03e6618217d9bc8ad7cffe3,6075ca3,Vu,europeantimlapses@gmail.com,2026-12-15T18:28:17Z,GitHub,noreply@github.com,2026-12-15T18:28:17Z,perf(table): offer bounded Arrow scan buffer reuse (#2652),"* perf(table): offer bounded Arrow scan buffer reuse
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): benchmark scan buffer reuse against the default allocator
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): space scan allocator returns
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): finish allocator lint fixes
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): clear full reused Arrow buffers and benchmark filtered reads
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* test(table): cover Arrow buffer pool bounds, resizes, and close races
+
+* style(test): normalize spacing between test functions
+
+* style(table): use integer ranges in buffer pool tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* perf(table): share the Arrow scan cache budget across size classes
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* test(table): release pooled buffers when scan setup fails
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): preserve retained Parquet batches during Arrow buffer reuse
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): group Arrow buffer benchmarks with scan benchmarks
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* style(table): remove extra blank line
+
+---------
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",575f3d7a1bd392346a32c5384ee8e89531a304d4,2652,false,Vu; Minh Vu,5,568,18,table
+apache/iceberg-go,4b308dd5f05fea25484178ae3fa4a603a78e8b40,4b308dd,Anurag Singh,anuragsingh2313@gmail.com,2026-12-15T18:30:03Z,GitHub,noreply@github.com,2026-12-15T18:30:03Z,ci: retry docker compose pulls during integration setup (#2885),"Two integration jobs failed before running tests when Docker Hub timed out during image pulls. Pull the compose images first with three attempts and backoff, then start the stack with --pull never. The pull policy stays the default for local make integration-setup runs.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>",6075ca33b570642fc03e6618217d9bc8ad7cffe3,2885,false,,2,27,2,.github; Makefile
+apache/iceberg-go,2bc663cf504c29b5610292d2d3123a069c1c04fd,2bc663c,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:38:45Z,GitHub,noreply@github.com,2026-12-15T18:38:45Z,perf(table): borrow partition maps in scan projection and maintenance paths (#2903),"* perf(table): borrow partition maps in equality-delete matching and scan projection
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): remove unused matchEqualityDeletesToData
+
+Delete matchEqualityDeletesToData along with its tests and benchmark,
+since scans have matched equality deletes through equalityDeleteIndex
+since #1752. Add a non-identity sub-benchmark to
+BenchmarkIdentityPartitionConstants.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(table): clone binary values in identityPartitionConstants
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",4b308dd5f05fea25484178ae3fa4a603a78e8b40,2903,false,,7,107,120,table
+apache/iceberg-go,e0c035000f2e90aa84c5b633eab0c54e2b31b5a0,e0c0350,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:40:01Z,GitHub,noreply@github.com,2026-12-15T18:40:01Z,perf(table): parallelize deleteExpiredFiles and skip retained manifest scan on metadata-only expirations (#2911),"Load retained and expired manifest lists, expired-only manifest entries,
+and retained manifest live-file checks concurrently through a bounded
+errgroup helper, deduplicating manifests and candidate paths incrementally
+to keep memory proportional to unique paths. Track metadata-only paths
+separately from candidate data/delete/statistics files so metadata-only
+expirations skip scanning retained manifests while preserving live-file
+and cross-role Puffin DV protection across all retained manifests.
+
+Also check context cancellation immediately before physical deletion and
+inside the per-key fallback loop, skip per-key Remove fallback after a
+canceled BulkRemovableIO.DeleteFiles call, and preserve non-nil
+BulkRemovableIO errors when the reported deleted slice covers all
+requested paths.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",2bc663cf504c29b5610292d2d3123a069c1c04fd,2911,false,,3,960,106,table
+apache/iceberg-go,737ce8efb8bca5d515bee73501e30ddd0ca449f1,737ce8e,Anurag Singh,anuragsingh2313@gmail.com,2026-12-15T18:45:34Z,GitHub,noreply@github.com,2026-12-15T18:45:34Z,fix(catalog/rest): wrap ErrCommitRejected for transaction commit 400/401/403/404 (#2883),"fix(catalog/rest): wrap ErrCommitRejected for commit rejections
+
+Share the commit status mapping across CommitTable, CommitTransaction, and UpdateTable so 400, 401, 403, and 404 all match table.ErrCommitRejected while 404 keeps catalog.ErrNoSuchTable. UpdateTable previously used its own map without the rejection sentinels; add tests covering those statuses.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>",e0c035000f2e90aa84c5b633eab0c54e2b31b5a0,2883,false,,2,130,27,catalog
+apache/iceberg-go,e0433f551b3f6a46ad45d66ff768800388e05eda,e0433f5,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:57:53Z,GitHub,noreply@github.com,2026-12-15T18:57:53Z,perf(manifest): cache Avro entry schema and reader field-ID maps (#2910),"Reuse manifestEntrySchemaFor in NewManifestWriter instead of rebuilding
+the Avro manifest entry schema and partition field maps on every writer
+creation. Cache getFieldIDMap results (with day-transform date overlays
+applied) in a bounded LRU keyed by writer schema and partition-spec
+metadata for ManifestReader, resized alongside dataFileSchemaCache in
+SetSchemaCacheSize.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",737ce8efb8bca5d515bee73501e30ddd0ca449f1,2910,false,,3,301,30,data_file_codec.go; manifest.go; manifest_schema_cache_test.go
+apache/iceberg-go,8d7fe0b6dde5266e040e791214f30752e02d922d,8d7fe0b,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-15T19:08:30Z,GitHub,noreply@github.com,2026-12-15T19:08:30Z,fix(table): reject dropping a source column of the default partition spec (#2829),"* fix(table): reject dropping a source column of the default partition spec
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(table): keep tables already in this state writable
+
+Skip the default partition spec check when a build keeps the base's
+current schema and default spec, so tables written by older versions
+can still be scanned in a transaction, written and repaired.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs: add a compatibility note for dropping partition source columns
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(partitions): keep void fields whose source column was dropped
+
+On v1, RemoveField keeps a removed partition field as void with its old
+source ID. BindToSchema only kept a void field with source ID 0, so it
+failed when that column was dropped later. Java skips void fields in
+checkCompatibility, so it accepts such a spec.
+
+This lets RemoveField repair a v1 table whose default spec uses a dropped
+column, and lets a v1 table change its spec after the source of a removed
+field is dropped.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",e0433f551b3f6a46ad45d66ff768800388e05eda,2829,false,,7,201,1,partitions.go; partitions_test.go; table; website
+apache/iceberg-go,660d3279f281d12ef75312c660b18fb62196f197,660d327,Badal Prasad Singh,badal@datazip.io,2026-12-15T21:38:29Z,GitHub,noreply@github.com,2026-12-15T21:38:29Z,docs: add a download page (#2876),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* minor
+
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>",8d7fe0b6dde5266e040e791214f30752e02d922d,2876,false,Andrei Tserakhau,4,52,3,website
+apache/iceberg-go,654063180fc17ab7a6c67a3f72552b7905fcfb9c,6540631,Badal Prasad Singh,badal@datazip.io,2026-12-15T21:39:08Z,GitHub,noreply@github.com,2026-12-15T21:39:08Z,fix(table): reject unsupported write formats instead of panicking (#2844),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",660d3279f281d12ef75312c660b18fb62196f197,2844,false,,7,130,9,table; website
+apache/iceberg-go,5834f71c2f746fb99bf1d02f666304648667bbff,5834f71,Minh Vu,vuhoangminh97@gmail.com,2026-12-15T21:39:25Z,GitHub,noreply@github.com,2026-12-15T21:39:25Z,fix(table): reject snapshots missing manifest sources (#2563),"* fix(table): reject snapshots without a manifest source
+
+* test(table): align fixtures with manifest validation
+
+* test(cmd): add manifest lists to snapshot fixtures
+
+* test(cmd): write manifest list for files output
+
+* test(cmd): pass context when writing manifest fixture
+
+* fix(table): validate manifest sources in deferred snapshot parsing
+
+* test(table): preserve empty v1 manifests on snapshot round trip
+
+* test(inspect): default missing snapshot manifest sources in fixtures
+
+* test(cli): isolate snapshot manifest list fixture
+
+* docs: move snapshot note to unreleased section",654063180fc17ab7a6c67a3f72552b7905fcfb9c,2563,false,,13,233,19,cmd; table; website
+apache/iceberg-go,6815b78ac0a1faff2dab0188becd423e2ce2a6ab,6815b78,Harrison Crosse,harrison@crosse.dev,2026-12-15T21:42:21Z,GitHub,noreply@github.com,2026-12-15T21:42:21Z,fix(catalog/glue): confirm commit state after ambiguous retries (#2918),"* fix(catalog/glue): confirm commit state after ambiguous retries
+
+When the AWS SDK retries Glue UpdateTable or CreateTable after an
+ambiguous failure (5xx, OperationTimeoutException, dropped TCP,
+post-connect timeout/cancel, or 4xx response-body read failure) and a
+later attempt fails with ConcurrentModificationException or
+AlreadyExistsException, the earlier attempt may have already landed.
+Returning ErrCommitFailed or ErrTableAlreadyExists in that case lets
+Transaction.Commit replay updates or fail a landed commit.
+
+Track ambiguous per-attempt outcomes through an SDK Deserialize
+middleware with httptrace.GotConn, and confirm whether the staged
+metadata location landed in Glue (current/previous metadata location
+fast path, falling back to PreviousFiles) before returning either the
+committed metadata or an unknown-state error that leaves orphans intact
+and prevents transaction replay.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(catalog/glue): wrap ErrCommitStateUnknown and handle not-found on confirm
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",5834f71c2f746fb99bf1d02f666304648667bbff,2918,false,,2,626,18,catalog
+apache/iceberg-go,8bb226281b6d0ad7d0c49fb3c6f9e6fd7fb37d7d,8bb2262,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-15T21:42:33Z,GitHub,noreply@github.com,2026-12-15T21:42:33Z,perf(inspect): read manifest entries concurrently (#2898),"* perf(inspect): read manifest entries concurrently
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): avoid deadlocks when prefetching manifests with limited connections
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): preserve completed batches before manifest read errors
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): honor cancellation during manifest prefetch and test deferred streaming
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+---------
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>",6815b78ac0a1faff2dab0188becd423e2ce2a6ab,2898,false,,4,876,36,table

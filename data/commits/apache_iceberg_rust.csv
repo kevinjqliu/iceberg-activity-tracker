@@ -37190,3 +37190,47 @@ apache/iceberg-rust,c2c628d30ed6d841ef8a55b058521fdb59694aa7,c2c628d,Yash Verma,
 * refactor(table): remove with_metadata_location and fix merge with main
 
 * fix(table): resolve merge conflict with main and restore public-api.txt",5955b37b9199f44d0b1caac6b097c563aa1cee40,3879,false,,16,248,88,crates
+apache/iceberg-rust,6d1e8aef7b4bd5e2841b657a6fbd10f4a90d37d2,6d1e8ae,Daeseong Kim,232288366+DE-Dobby@users.noreply.github.com,2026-12-16T08:34:50Z,GitHub,noreply@github.com,2026-12-16T08:34:50Z,feat(scan): add an option to ignore recorded delete-file sizes (#3811),"* feat(scan): add an option to ignore recorded delete-file sizes
+
+`TableScanBuilder::with_ignore_delete_file_sizes(true)` makes `plan_files`
+return delete files without the file size recorded in their manifest entry,
+so the Parquet delete-file loader looks the size up. This is for tables
+whose recorded sizes are wrong, such as those hit by apache/iceberg#12554.
+The option is off by default.
+
+Closes #3575
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+* test(scan): read delete files with a wrong recorded size
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>",c2c628d30ed6d841ef8a55b058521fdb59694aa7,3811,false,Claude Fable 5.2; Claude Opus 5.5,6,190,10,crates
+apache/iceberg-rust,f8407f42679c3f234d31e49dde41f65aea83c54d,f8407f4,Kacper Lisikiewicz,kacper.lisikiewicz@airspace-intelligence.com,2026-12-16T09:08:04Z,GitHub,noreply@github.com,2026-12-16T09:08:04Z,perf: parse manifest list entries without buffering Avro values (#3224),"* perf: parse manifest list entries without buffering Avro values
+
+* Move manifest list parser tests into unit tests
+
+Cover round trips, empty lists, truncated input and V1 read as V2 as
+separate unit tests, and drop the allocation-budget integration test.
+
+* Fold manifest list round-trip cases into existing tests
+
+Drop the round-trip and V1-as-V2 tests, which duplicate
+test_parse_manifest_list_v* and test_manifest_list_writer_v1_as_v2.
+Set a non-empty key_metadata and null contains_nan and upper_bound on
+existing entries to keep that coverage.
+
+---------
+
+Co-authored-by: Kacper Lisikiewicz <247186352+kacper-li-airspace-intelligence@users.noreply.github.com>",6d1e8aef7b4bd5e2841b657a6fbd10f4a90d37d2,3224,false,Kacper Lisikiewicz,2,94,66,crates
+apache/iceberg-rust,958b425509d288e93837b08d89516e8422025890,958b425,Danny C Jones,daniel.carl@live.com,2026-12-16T10:38:36Z,GitHub,noreply@github.com,2026-12-16T10:38:36Z,fix(spec): return an error when a field default cannot be serialized as JSON (#3952),"fix(spec): return an error when a field default cannot be written to JSON
+
+`NestedField` serialized through `serde(into)`, which cannot fail, so a
+default that `Literal::try_into_json` rejects, such as one whose type
+does not match the field, panicked in an `expect`.
+
+Serialization now returns the error from `try_into_json` instead, with
+the field and which default failed in its context.",f8407f42679c3f234d31e49dde41f65aea83c54d,3952,false,,2,81,14,crates
