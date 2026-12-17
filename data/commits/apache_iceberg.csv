@@ -11649,3 +11649,49 @@ Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>",3c9c63e64aea7c51fc8d8
 apache/iceberg,6125218b80c82e27e376fc1f00802335dfd176a4,6125218,Maximilian Michels,mxm@apache.org,2026-12-16T09:47:03+01:00,GitHub,noreply@github.com,2026-12-16T09:47:03+01:00,Flink: Backport: ConvertEqualityDeletes: Keep one state entry per key in the key index and resolve deletes on arrival (#19357) (#19548),,79574fa526a2326424a0abb0a890ee68cf7c8533,19548,false,,21,1622,360,flink
 apache/iceberg,720ab3d0729c319af450b9218a15326aa1f6642c,720ab3d,Maximilian Michels,mxm@apache.org,2026-12-16T10:38:58+01:00,GitHub,noreply@github.com,2026-12-16T10:38:58+01:00,Flink: Keep trigger timestamps monotonic in TriggerManager (#19516),,6125218b80c82e27e376fc1f00802335dfd176a4,19516,false,,4,157,5,flink
 apache/iceberg,1206dce6e7ce2deedeb511b5db12a4e9561ca2a9,1206dce,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-16T12:25:27+01:00,GitHub,noreply@github.com,2026-12-16T12:25:27+01:00,Flink: Share a MiniCluster in the V2 branch sink tests (#19560),,720ab3d0729c319af450b9218a15326aa1f6642c,19560,false,,3,15,0,flink
+apache/iceberg,e2c02cb84776538f89194d4a8e6729775c038daa,e2c02cb,Ryan Blue,blue@apache.org,2026-12-16T15:28:37-07:00,GitHub,noreply@github.com,2026-12-16T14:28:37-08:00,Core: Implement Iterable on MumblingBitmap (#19452),,1206dce6e7ce2deedeb511b5db12a4e9561ca2a9,19452,false,,2,478,1,core
+apache/iceberg,83f3de5a74f9082670567f3598f6639d9e870bdf,83f3de5,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-17T11:20:05+09:00,GitHub,noreply@github.com,2026-12-16T18:20:05-08:00,"Core: Deprecate SnapshotUtil.schemaFor(TableMetadata, String) (#19569)","* Core: Look up the snapshot schema by id in SnapshotUtil.schemaFor(TableMetadata, String)
+
+schemaFor(TableMetadata, String) called metadata.schemas().get(schemaId),
+which treats the schema id as an index into the schema list. The ids and
+the indexes stop matching once unused schemas are removed, for example by
+ExpireSnapshots with cleanExpiredMetadata, so the call returned the wrong
+schema or threw IndexOutOfBoundsException. It also threw a
+NullPointerException for snapshots without a schema id. Look the schema up
+by id and fall back to the table schema when the snapshot has no schema id,
+as schemaFor(Table, long) does.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Core: Fail when the tag's snapshot has no schema id in SnapshotUtil.schemaFor
+
+Russell Spitzer's review of #19569: falling back to the table schema for
+a snapshot without a schema id silently returns the current schema, which
+may be wrong for an old snapshot. Fail with IllegalStateException instead
+and keep only the schemasById lookup, so the method errors rather than
+resolving a snapshot to the wrong schema.
+
+Generated-by: Claude Code (GLM-5.3 Flash, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Core: Use the current schema in ManifestListProducer and deprecate SnapshotUtil.schemaFor(TableMetadata, String)
+
+Per Russell Spitzer's review of #19569: the branch overload resolves to
+the table schema for branches anyway, and the new snapshot always records
+base.currentSchemaId(), so base.schema() is the right schema for manifest
+filtering regardless of the ref. Keep one schemaFor path and drop the
+differently-behaving TableMetadata overload: its only caller,
+package-private ManifestListProducer, now uses base.schema() directly,
+and the overload is deprecated since 1.13.0 with removal planned in
+1.14.0.
+
+Generated-by: Claude Code (GLM-5.3 Flash, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",e2c02cb84776538f89194d4a8e6729775c038daa,19569,false,Isaac,3,7,7,core
+apache/iceberg,6fe34620fd7a10c18f0dd2bf65cdab2fbc1d63d6,6fe3462,Artemii Dubovoi,31593103+amdubovoi@users.noreply.github.com,2026-12-17T08:25:16+01:00,GitHub,noreply@github.com,2026-12-17T08:25:16+01:00,GCP: Select refreshed GCS credential by storage prefix (#18716),,83f3de5a74f9082670567f3598f6639d9e870bdf,18716,false,,7,219,18,core; gcp
+apache/iceberg,b8c35c83b3aad4dab9dd069c79eed56fa0d761f0,b8c35c8,kumarpritam863,148938310+kumarpritam863@users.noreply.github.com,2026-12-17T15:28:10+05:30,GitHub,noreply@github.com,2026-12-17T10:58:10+01:00,Flink: Dynamic Sink: Close the catalogs loaded by the sink operators (#18894),,6fe34620fd7a10c18f0dd2bf65cdab2fbc1d63d6,18894,false,,12,267,8,flink
+apache/iceberg,a1c7e0cb9d3205f45331c53b1a97a99193cc8ba6,a1c7e0c,Cappu7ino,56630005+Cappu7ino@users.noreply.github.com,2026-12-17T18:09:55+08:00,GitHub,noreply@github.com,2026-12-17T11:09:55+01:00,Docs: List Alibaba Cloud DLF as an Iceberg vendor (#19158),,b8c35c83b3aad4dab9dd069c79eed56fa0d761f0,19158,false,,1,4,0,site

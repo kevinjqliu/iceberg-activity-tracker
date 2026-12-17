@@ -39974,3 +39974,46 @@ Signed-off-by: Shilun Fan <slfan1989@apache.org>
 ---------
 
 Signed-off-by: Shilun Fan <slfan1989@apache.org>",6815b78ac0a1faff2dab0188becd423e2ce2a6ab,2898,false,,4,876,36,table
+apache/iceberg-go,5f131afa7f7315fb4e84fc52d9b9ec56f73f3004,5f131af,Revanth,revanthcse1@gmail.com,2026-12-17T09:13:38Z,GitHub,noreply@github.com,2026-12-17T09:13:38Z,"refactor!: make StructType, ListType and MapType immutable values (#2855)","* proto: composite types as values wrapping an unexported pointer
+
+Prototype for #2062: StructType, ListType and MapType become value types that wrap an unexported pointer, so callers can no longer reach and overwrite shared schema internals, and public reads no longer need defensive copies. The clone/Ref helpers are removed.
+
+Not intended to merge as is. Includes the immutability scenarios from #2062 (composite_immutability_test.go) and the benchmarks quoted in the issue.
+
+* fix: store pointed-to composite types, copy defaults in every visitor, compare zero list and map types safely, and make Equals symmetric for pointer arguments
+
+* fix(table): match value composite types in the relabel fast path and iterate fields without copying
+
+* test: reject pointers to composite types outside method receivers
+
+* docs: add compatibility notes for value composite types and drop prototype benchmarks
+
+---------
+
+Co-authored-by: Matt Topol <matt@columnar.tech>",8bb226281b6d0ad7d0c49fb3c6f9e6fd7fb37d7d,2855,false,Matt Topol,82,1522,1130,catalog; composite_immutability_test.go; composite_pointer_check_test.go; data_file_codec.go; data_file_codec_bench_test.go; data_file_codec_fingerprint_test.go; data_file_codec_test.go; defaults.go; defaults_test.go; internal; manifest.go; name_mapping.go; name_mapping_test.go; nested_type_json_internal_test.go; partitions.go; partitions_type_bench_test.go; schema.go; schema_clone_internal_test.go; schema_column_path_test.go; schema_compatibility.go; schema_compatibility_test.go; schema_conversions.go; schema_conversions_test.go; schema_highest_field_id_bench_test.go; schema_identifier_fields_validation_test.go; schema_name_index_bench_test.go; schema_name_index_internal_test.go; schema_test.go; schema_verification_test.go; table; types.go; types_internal_test.go; types_test.go; types_verification_test.go; variant_extract_test.go; view; website
+apache/iceberg-go,73a46c579477b894cd32d50e32145864659c63b6,73a46c5,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-17T12:52:36Z,GitHub,noreply@github.com,2026-12-17T12:52:36Z,test: check partition transforms against the iceberg-verification fixtures (#2787),"Add TestVerificationPartitionTransforms, which runs every case under
+table-spec/partition-transforms (identity, bucket, truncate, year, month,
+day, hour and void) of an iceberg-verification checkout. For each case it
+parses the transform and source type, binds them, checks that the result
+type is one of the permitted result types, applies the transform to the
+decoded input values and compares each result with the expected value at
+the same index. Failures are labeled result_type or values[i], as the
+surface README asks.
+
+Fixture values are decoded at the source type for inputs and at the bound
+result type for expected values. JSON booleans and numbers become
+literals directly, hex strings become binary or fixed literals, and other
+strings go through StringLiteral.To, so offset-equivalent timestamps and
+day dates compare as logical values.
+
+The test follows TestVerificationTypes and TestVerificationSchema: it
+skips without ICEBERG_VERIFICATION_DIR, and transformsFixturesSkip lists
+cases iceberg-go does not pass yet. All 75 cases pass, so the map is
+empty.
+
+CI moves the iceberg-verification pin to a078c0f3, which carries the
+recomputed day, hour, month and year values, and adds the test to the
+fixtures step. TestReferenceTables, TestVerificationTypes and
+TestVerificationSchema still pass at the new pin.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",5f131afa7f7315fb4e84fc52d9b9ec56f73f3004,2787,false,,2,231,2,.github; transforms_verification_test.go

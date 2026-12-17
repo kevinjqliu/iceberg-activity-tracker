@@ -37234,3 +37234,140 @@ does not match the field, panicked in an `expect`.
 
 Serialization now returns the error from `try_into_json` instead, with
 the field and which default failed in its context.",f8407f42679c3f234d31e49dde41f65aea83c54d,3952,false,,2,81,14,crates
+apache/iceberg-rust,33c8d65a49272c2e932d2917a44463c80b79756b,33c8d65,Hyukjin Kwon,gurwls223@gmail.com,2026-12-16T18:33:15Z,GitHub,noreply@github.com,2026-12-16T18:33:15Z,fix(arrow): read variant columns from Parquet files without field ids (#3877),"* fix(arrow): read variant columns from Parquet files without field ids
+
+Files without field ids and without a name mapping are read by position,
+and that path rejected any projected column that is or contains a
+variant. The record batch transformer already validates the storage of
+every variant it reads, so drop the rejection. Top-level variants now
+read as Java reads them, and a variant nested in a struct reads as null,
+like the struct's other fields on this path.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test both projection orders and variants in lists and maps
+
+Read the top-level variant in both projection orders, so a position
+mix-up between the two columns would show up, and add tests for a
+variant inside a top-level list and a top-level map, which read their
+values on this path as they do in Java.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",958b425509d288e93837b08d89516e8422025890,3877,false,Isaac,1,223,33,crates
+apache/iceberg-rust,0c6e6b64a8963ca21d4646352a242771aa2dfa52,0c6e6b6,ump45nose,52391318+ump45nose@users.noreply.github.com,2026-12-16T18:40:11Z,GitHub,noreply@github.com,2026-12-16T18:40:11Z,fix(glue): give timestamptz and unknown columns a Glue type instead of failing (#3488),Co-authored-by: ump45nose <ump45nose@users.noreply.github.com>,33c8d65a49272c2e932d2917a44463c80b79756b,3488,false,ump45nose,1,50,19,crates
+apache/iceberg-rust,63319eb841573e886fc834d183da26b66f6326a3,63319eb,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-17T00:49:42Z,GitHub,noreply@github.com,2026-12-17T00:49:42Z,feat(rest): add a SigV4 auth manager and session (#3092),"* feat(rest): add a SigV4 auth manager and session
+
+* fix(rest): time out a stalled SigV4 credentials provider
+
+The credentials cache holds its lock while resolving, so a stalled
+provider, such as an STS call that never returns, blocked every request.
+Give up after 5 seconds, as the AWS SDK's cache does.
+
+A refresh starts before the cached credentials expire, so a failed one
+keeps using them until they do, and is retried only then.
+
+* fix(rest): let only a header.authorization property win over the token
+
+reqwest turns a URI's user info into a Basic Authorization header before
+the session runs, so skipping the Bearer token whenever the request
+already had an Authorization sent Basic instead of the configured token.
+Skip it only when header.authorization is set.
+
+* fix(rest): treat a blank default region as no region
+
+An empty AWS_REGION made the default region chain return an empty region,
+which signed with a scope like <date>//execute-api/aws4_request instead
+of failing with DataInvalid.
+
+* feat(rest): assume a context's client.assume-role.* role in SigV4 sessions
+
+A contextual session without static credentials now assumes the role a
+context names in client.assume-role.arn, with the context's other
+client.assume-role.* values merged over the catalog's, as Java merges
+them. The role replaces the catalog session's credentials, as context
+credentials do.
+
+Roles are cached by those values, since a contextual session is created
+for every request. An incomplete role is cached too, so its warning is
+logged once.",0c6e6b64a8963ca21d4646352a242771aa2dfa52,3092,false,,10,2240,65,Cargo.lock; crates
+apache/iceberg-rust,07c0c5ca86f1d0da7fb0f5f516bdf0f7d7080308,07c0c5c,Yash Verma,yashraj.dns@gmail.com,2026-12-17T06:59:04Z,GitHub,noreply@github.com,2026-12-17T06:59:04Z,feat(spec): Expose TableMetadata::refs (#3777),"* feat(spec): expose TableMetadata::refs
+
+* test(spec): remove redundant TableMetadata::refs getter test",63319eb841573e886fc834d183da26b66f6326a3,3777,false,,2,7,0,crates
+apache/iceberg-rust,1c138c271f8cb1f5594bbb121bc8287c3ca3e05c,1c138c2,AmosBunde,103738587+AmosBunde@users.noreply.github.com,2026-12-17T08:39:20Z,GitHub,noreply@github.com,2026-12-17T08:39:20Z,fix(spec): write view metadata lists in a stable order (#3954),"* fix(spec): write view metadata lists in a stable order
+
+View metadata keeps schemas and versions in hash maps and wrote them in
+iteration order, so the same view could produce a different metadata file
+on every write. Sort both by id, reusing the helper table metadata uses.
+
+* test(spec): write the view metadata order test with literal JSON",07c0c5ca86f1d0da7fb0f5f516bdf0f7d7080308,3954,false,,2,179,11,crates
+apache/iceberg-rust,6b60d48c72c7860eb17c890f853e3778e65064f3,6b60d48,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-17T10:35:38Z,GitHub,noreply@github.com,2026-12-17T10:35:38Z,feat(writer): honor write.metadata.metrics none and counts modes (#3934),"* feat(writer): honor write.metadata.metrics none and counts modes
+
+The Parquet writer ignored `write.metadata.metrics.default` and
+`write.metadata.metrics.column.<name>`, so a data file always recorded
+column sizes, value counts, null counts, NaN counts and bounds for every
+column.
+
+`ParquetWriterBuilder::from_table_properties` (and the add-files path)
+now read both properties like Java's `MetricsConfig`. A column in `none`
+mode records nothing, and a column in `counts` mode records everything
+but its bounds. `full` and `truncate(N)` record counts and bounds as
+before; bounds are not truncated yet. Invalid modes are ignored with a warning and
+unknown column names are ignored, as in Java. Position delete files use
+full metrics for file_path and pos and none for other columns, as in Java.
+
+Not covered: Java's automatic bounds for sort and partition source
+columns under `none`/`counts`, and truncation of string and binary
+bounds.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(writer): use the property macro for metrics modes
+
+Per review, declare metrics properties with the property macro and replace the NaN filter with a debug assertion and test.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): move MetricsMode to spec and make metrics properties typed
+
+Move metrics mode parsing into spec and use a typed default property per review.
+
+Generated-by: Claude Code (GPT-6.1 Terra, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): parse metrics properties into typed config
+
+Parse the default and column metrics modes together while keeping schema resolution at write time. Parameterize mode parsing tests so each case is reported independently.
+
+Generated-by: Claude Code (GPT-6.1 Terra)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): expose typed metrics properties
+
+Generate the public metrics configuration getter and keep schema resolution with MetricsModes. Document the resulting public API.
+
+Generated-by: Claude Code (GPT-6.1 Terra)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",1c138c271f8cb1f5594bbb121bc8287c3ca3e05c,3934,false,Isaac,6,719,9,crates
+apache/iceberg-rust,45a58ae258d7580231a5bce447c5a22db54019a9,45a58ae,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-17T12:16:59Z,GitHub,noreply@github.com,2026-12-17T12:16:59Z,fix(writer): write a nested equality field under its parent struct (#3835),"* fix(writer): write a nested equality field under its parent struct
+
+* Check equality field types in the projection walk
+
+Find the equality fields and check their types in one walk over the
+table schema, instead of a RecordBatchProjector that was only built to
+validate and then dropped. Field ids are read with
+try_get_field_id_from_metadata. Accepted ids, the delete schema and the
+errors are unchanged.
+
+Document that the delete columns follow table-schema order, and test
+it with unsorted ids. Also test the LargeBinary cast for a leaf under a
+struct.",6b60d48c72c7860eb17c890f853e3778e65064f3,3835,false,,5,430,65,crates
