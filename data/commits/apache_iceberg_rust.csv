@@ -37371,3 +37371,61 @@ errors are unchanged.
 Document that the delete columns follow table-schema order, and test
 it with unsorted ids. Also test the LargeBinary cast for a leaf under a
 struct.",6b60d48c72c7860eb17c890f853e3778e65064f3,3835,false,,5,430,65,crates
+apache/iceberg-rust,7688861117e709949e96e00ae8f97701a3cfbfa8,7688861,Liang-Chi Hsieh,viirya@gmail.com,2026-12-17T16:23:02Z,GitHub,noreply@github.com,2026-12-17T16:23:02Z,feat(scan): support scanning a branch or tag with TableScanBuilder::use_ref (#3691),"* feat(scan): support scanning a branch or tag with TableScanBuilder::use_ref
+
+Add `TableScanBuilder::use_ref`, matching Java's `SnapshotScan.useRef`.
+A tag reads with the schema its snapshot was written with; a branch,
+including `main`, reads with the table's current schema, as
+`SnapshotUtil.schemaFor(Table, String)` does. `build` returns an error
+for an unknown ref and when `snapshot_id` or `as_of_time` is also set.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(scan): write every snapshot with an older schema so the main branch case checks schema resolution
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* docs(scan): note that snapshot_id and as_of_time conflict with use_ref
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(scan): build the ref test table with Table::into_builder
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",45a58ae258d7580231a5bce447c5a22db54019a9,3691,false,Isaac,2,175,14,crates
+apache/iceberg-rust,521a1139380b950fa7a2a33513f22b56cc39062e,521a113,Danny C Jones,daniel.carl@live.com,2026-12-17T23:58:59Z,GitHub,noreply@github.com,2026-12-17T23:58:59Z,fix(spec): keep next-row-id within spec's long range (#3951),"fix(spec): keep next-row-id within the long range
+
+The spec stores next-row-id as a long, but TableMetadataBuilder::add_snapshot
+and ManifestListWriter only checked that the sum fits a u64. A commit could
+write a next-row-id above i64::MAX that a reader following the spec cannot
+read back.
+
+Refuse a sum above i64::MAX in both places. The errors say the new row ID
+would exceed the maximum of the spec's long type and carry the counts as
+error context.",7688861117e709949e96e00ae8f97701a3cfbfa8,3951,false,,3,97,6,crates
+apache/iceberg-rust,ba66f1db17489202e14b6e983f4f5dddf48ead50,ba66f1d,Liang-Chi Hsieh,viirya@gmail.com,2026-12-18T01:46:34Z,GitHub,noreply@github.com,2026-12-18T01:46:34Z,fix(transaction): reject adding a column under a column deleted in the same schema update (#3678),"* fix(transaction): reject adding a column under a column deleted in the same schema update
+
+UpdateSchemaAction accepted a nested addition whose target struct is
+inside a column deleted by the same update, then dropped it when
+rebuilding the schema, losing its assigned field ID. Reject it at
+commit time, as Iceberg Java's SchemaUpdate does. The whole deleted
+subtree is checked, so deleting a list or map field (or an ancestor
+struct) and adding into its element, value, or nested struct is
+rejected too.
+
+With these additions rejected, the name-mapping workaround that
+skipped them is no longer needed and is removed.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(transaction): cover adding under a struct inside a deleted struct
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",521a1139380b950fa7a2a33513f22b56cc39062e,3678,false,Isaac,1,189,43,crates
+apache/iceberg-rust,36bcb09ab46d26bf5c04831386ee790c94af53cf,36bcb09,Shawn Chang,schang@apache.org,2026-12-18T04:31:41Z,GitHub,noreply@github.com,2026-12-18T04:31:41Z,feat!: nest commit error kinds under `ErrorKind::Commit` (#3869),feat!: nest commit error kinds under ErrorKind::Commit,ba66f1db17489202e14b6e983f4f5dddf48ead50,3869,false,,11,176,67,crates

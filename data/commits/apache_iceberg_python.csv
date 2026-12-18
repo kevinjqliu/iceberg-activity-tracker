@@ -12614,3 +12614,176 @@ subclass attributes such as `engine` were lost. Return `Self` and use the
 context manager for the catalogs in the SQL catalog tests.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",67cfa7cad825ad8546d12a4524048eaa313eb5d1,4868,false,Claude Opus 5.5,2,168,203,pyiceberg; tests
+apache/iceberg-python,c6968496d1eaf386ebf4c053c26b13aa5c9f853a,c696849,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-17T17:45:06Z,GitHub,noreply@github.com,2026-12-17T17:45:06Z,Support row filters on nanosecond timestamp columns (#4828),"* Support row filters on nanosecond timestamp columns
+
+Binding a predicate on a timestamp_ns or timestamptz_ns column raised
+""Cannot convert StringLiteral into timestamp_ns"". Convert string, long
+and timestamp literals to nanoseconds, and accept nanosecond literals
+when projecting onto year, month, day and hour partitions.
+
+As in Java, a long is read as microseconds, and a value that does not
+fit in a 64-bit nanosecond timestamp raises.
+
+Picks up the work from #3853.
+
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Parametrize the nanosecond literal tests
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Alex Stephen <1325798+rambleraptor@users.noreply.github.com>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",7733a1ad5e8a0aea3d9d3811e419f8a4343d9248,4828,false,Alex Stephen; Claude Opus 5.5,7,244,3,pyiceberg; tests
+apache/iceberg-python,d118fcd57e0f4673ace946b4f91beedd69aa2f7b,d118fcd,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-17T17:45:30Z,GitHub,noreply@github.com,2026-12-17T17:45:30Z,Tests: Cover a position delete before the latest snapshot on retry (#4829),"In 0.12.0, a retried overwrite only checked for new delete files from the
+latest snapshot onwards, so it missed a position delete that was followed
+by another commit and brought the deleted rows back. #4333 fixed this as
+a side effect, but no test pinned the sequence number.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",c6968496d1eaf386ebf4c053c26b13aa5c9f853a,4829,false,Claude Opus 5.5,1,28,0,tests
+apache/iceberg-python,2f8b9d40b9bc672ffcf7cffde6e8da79a1366901,2f8b9d4,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-17T17:52:38Z,GitHub,noreply@github.com,2026-12-17T17:52:38Z,"Reject non-null defaults for unknown, geometry and geography (#4830)","* Reject non-null defaults for unknown, geometry and geography
+
+The spec requires these types to default to null. A geometry or geography
+write-default was accepted, and the schema then failed to serialize to
+JSON with a NotImplementedError. Loading one raised the same error.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Parametrize the non-null default test
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",d118fcd57e0f4673ace946b4f91beedd69aa2f7b,4830,false,Claude Opus 5.5,2,28,1,pyiceberg; tests
+apache/iceberg-python,c6ec03cda4e292dfbeb6c7ed93617012e61a75d7,c6ec03c,Dhruv Gupta,41189498+DG47@users.noreply.github.com,2026-12-17T17:57:10Z,GitHub,noreply@github.com,2026-12-17T17:57:10Z,Hive: refuse non-Iceberg tables on staged create and rename (#4832),"* Refuse a non-Iceberg Hive table in create_table_transaction and rename_table
+
+table_exists() is False for a Hive table that is not an Iceberg table,
+since load_table raises NoSuchIcebergTableError, a NoSuchTableError.
+create_table_transaction then staged the table and only failed at
+commit, after the data files were written, and rename_table onto such
+a table raised NoSuchNamespaceError from the metastore's
+InvalidOperationException.
+
+create_table_transaction now checks the metastore for any table with
+the name, and rename_table maps the metastore's ""new table ... already
+exists"" to TableAlreadyExistsError, as Java's HiveCatalog does.
+
+* Give the rename test an Iceberg source table and move it clear of #4747
+
+* Fix the table name typo in the create_table_transaction test",2f8b9d40b9bc672ffcf7cffde6e8da79a1366901,4832,false,,2,77,0,pyiceberg; tests
+apache/iceberg-python,83693388d9115501ad85919214cf8d41aaa2b7b3,8369338,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-17T18:19:50Z,GitHub,noreply@github.com,2026-12-17T18:19:50Z,CLI: Add expire-snapshots command (#4845),"* CLI: Add expire-snapshots command
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Test: Rename CLI expire-snapshots test module to avoid pytest collision
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Docs/Test: Address review feedback on expire-snapshots CLI
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* CLI/Docs: Address nits on _IsoDateTime and --older-than timezone
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* CLI: Use context manager for expire_snapshots
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+---------
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>",c6ec03cda4e292dfbeb6c7ed93617012e61a75d7,4845,false,,3,302,14,mkdocs; pyiceberg; tests
+apache/iceberg-python,2eb01cbd0ddc29d834b811d3577f617f1c7422d9,2eb01cb,Arka Prabha,arka9135@gmail.com,2026-12-17T18:23:36Z,GitHub,noreply@github.com,2026-12-17T18:23:36Z,IO: Support file URIs with a drive letter on Windows (#4849),"* IO: Support file URIs with a drive letter on Windows
+
+PyArrowFileIO resolved file:///C:/path to /C:/path, which Windows rejects,
+so a warehouse given as Path.as_uri() could not be used. Drop the slash
+before the drive letter.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Tests: Parametrize the Windows file URI test
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",83693388d9115501ad85919214cf8d41aaa2b7b3,4849,false,Claude Opus 5.5,2,31,0,pyiceberg; tests
+apache/iceberg-python,5564996ef5751e681703cb026dad2162658a639a,5564996,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-17T18:26:17Z,GitHub,noreply@github.com,2026-12-17T18:26:17Z,Avro: Accept object-form null branch in union schemas (#4851),"Avro allows the null branch of a union to be written as {""type"": ""null""}
+instead of ""null"". DuckDB and avro-c write this form, and Java's
+AvroSchemaUtil.isOptionSchema accepts it. Treat it as the null branch
+when converting Avro schemas.
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+Co-authored-by: Tishj <t_b@live.nl>",2eb01cbd0ddc29d834b811d3577f617f1c7422d9,4851,false,Tishj,3,26,3,pyiceberg; tests
+apache/iceberg-python,7392815b7620a5bfab3ce8d3c1c13426308b4ede,7392815,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-17T18:30:57Z,GitHub,noreply@github.com,2026-12-17T18:30:57Z,Core: Reject non-finite float and double default values (#4852),"* Core: Reject non-finite float and double default values
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Reject huge integer float and double defaults with ValueError
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+---------
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>",5564996ef5751e681703cb026dad2162658a639a,4852,false,,2,28,2,pyiceberg; tests
+apache/iceberg-python,ecedc2cba5c689793ebce52d3a0a05d3dc72781e,ecedc2c,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-17T18:39:32Z,GitHub,noreply@github.com,2026-12-17T18:39:32Z,Keep data files in purge_table when gc.enabled is false (#4857),"purge_table deleted every data file of the table without checking
+gc.enabled. With the property set to false the files can belong to
+another table, as with tables made by Spark's snapshot procedure, so
+purging deleted the other table's data. Java's dropTableData only
+deletes data files when gc.enabled is true and removes manifests,
+manifest lists and metadata either way. Do the same.",7392815b7620a5bfab3ce8d3c1c13426308b4ede,4857,false,,4,40,1,mkdocs; pyiceberg; tests
+apache/iceberg-python,d2dc8949354efc93677d700f1bd6affedeb4460e,d2dc894,Yuya Ebihara,ebyhry@gmail.com,2026-12-17T18:39:49Z,GitHub,noreply@github.com,2026-12-17T18:39:49Z,Reject `expire_snapshots` when `gc.enabled` is false (#4859),"* Keep data files in purge_table when gc.enabled is false
+
+purge_table deleted every data file of the table without checking
+gc.enabled. With the property set to false the files can belong to
+another table, as with tables made by Spark's snapshot procedure, so
+purging deleted the other table's data. Java's dropTableData only
+deletes data files when gc.enabled is true and removes manifests,
+manifest lists and metadata either way. Do the same.
+
+* Reject expire_snapshots when gc.enabled is false
+
+---------
+
+Co-authored-by: Harshvardhan Rajpurohit <harshvardhanrajpurohit11@gmail.com>",ecedc2cba5c689793ebce52d3a0a05d3dc72781e,4859,false,Harshvardhan Rajpurohit,3,18,5,mkdocs; pyiceberg; tests
+apache/iceberg-python,13da634d2bd92162b9dd72e088c2277571966659,13da634,Yuya Ebihara,ebyhry@gmail.com,2026-12-17T18:50:18Z,GitHub,noreply@github.com,2026-12-17T18:50:18Z,Core: Add write.manifest.compression-codec table property (#4870),"Match Java, which uses it for manifests instead of write.avro.compression-codec.
+Falling back to write.avro.compression-codec is deprecated.",d2dc8949354efc93677d700f1bd6affedeb4460e,4870,false,,5,57,8,mkdocs; pyiceberg; tests
+apache/iceberg-python,e58c2213e254123195bb4dffb15bd3fdcd58c225,e58c221,Harshvardhan Rajpurohit,harshvardhanrajpurohit11@gmail.com,2026-12-17T18:51:24Z,GitHub,noreply@github.com,2026-12-17T18:51:24Z,Treat a missing NaN count as unknown in the strict metrics evaluator (#4861),"Files added with add_files and files written by 0.12.0 or older have no
+NaN count for their float and double columns, and Parquet leaves NaN out
+of the bounds. The strict evaluator read the missing count as no NaN, so
+delete dropped the whole file and its NaN rows even when the filter did
+not match them.",13da634d2bd92162b9dd72e088c2277571966659,4861,false,,3,71,8,pyiceberg; tests
+apache/iceberg-python,bd05406470e1c06272d843c1ad2281a6a9793161,bd05406,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-12-17T21:12:00Z,GitHub,noreply@github.com,2026-12-17T21:12:00Z,Build: Re-enable the invalid-argument-type ty rule (#4827),"* Build: Re-enable the invalid-argument-type ty rule
+
+* Build: Fix mypy errors from to_bytes return type
+
+* Build: Address review on invalid-argument-type fixes
+
+* Build: Fix invalid-argument-type error from merged typing changes",e58c2213e254123195bb4dffb15bd3fdcd58c225,4827,false,,22,178,105,pyiceberg; pyproject.toml; tests
+apache/iceberg-python,f9043b11389509ac8802b2a72adabc34e968bdf6,f9043b1,Daniel van Strien,davanstrien@users.noreply.github.com,2026-12-17T21:40:36Z,GitHub,noreply@github.com,2026-12-17T21:40:36Z,Docs: mention Hugging Face Storage Buckets in FileIO configuration (#4878),"* Docs: mention Hugging Face Storage Buckets in FileIO configuration
+
+* Enhance Hugging Face configuration documentation
+
+Updated configuration documentation for Hugging Face settings and provided installation example for Iceberg warehouse.
+
+Co-authored-by: Copilot Autofix powered by AI <175728472+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Copilot Autofix powered by AI <175728472+Copilot@users.noreply.github.com>",bd05406470e1c06272d843c1ad2281a6a9793161,4878,false,Copilot Autofix powered by AI,1,19,4,mkdocs
+apache/iceberg-python,9bf61e0d3b1207abc87f96bc058f7a246e1e2391,9bf61e0,Yuya Ebihara,ebyhry@gmail.com,2026-12-17T21:55:36Z,GitHub,noreply@github.com,2026-12-17T21:55:36Z,Add set_max_ref_age_ms to ManageSnapshots (#4821),,f9043b11389509ac8802b2a72adabc34e968bdf6,4821,false,,3,70,0,mkdocs; pyiceberg; tests
+apache/iceberg-python,862fe1d9d586b04becb1225de55f92f966a5c409,862fe1d,Yuya Ebihara,ebyhry@gmail.com,2026-12-18T07:12:16Z,GitHub,noreply@github.com,2026-12-18T07:12:16Z,REST: Support the referenced-by query parameter (#4872),"* REST: Support the referenced-by query parameter
+
+Lets servers authorize tables and views loaded through a view chain.
+
+* fixup! REST: Support the referenced-by query parameter
+
+* fixup! REST: Support the referenced-by query parameter",9bf61e0d3b1207abc87f96bc058f7a246e1e2391,4872,false,,3,128,8,mkdocs; pyiceberg; tests
+apache/iceberg-python,d12c61324c20ae13dda428cf1bf75196c5b1064b,d12c613,Xiangju Zhu,68637701+zxj0302@users.noreply.github.com,2026-12-18T07:12:30Z,GitHub,noreply@github.com,2026-12-18T07:12:30Z,Core: Optimize Avro BinaryEncoder and int-keyed MapWriter (#4871),"* Core: Optimize Avro BinaryEncoder and int-keyed MapWriter
+
+* Extract _append_varint helper in BinaryEncoder",862fe1d9d586b04becb1225de55f92f966a5c409,4871,false,,4,230,8,pyiceberg; tests
+apache/iceberg-python,2ba9e5e5e9f82c31ef05f52829be7f68559c48ae,2ba9e5e,Prince Nzamuwe,princenzmw@gmail.com,2026-12-18T08:06:13Z,GitHub,noreply@github.com,2026-12-18T08:06:13Z,Build: Use builtins.type for as_bound return annotations (#4888),,d12c61324c20ae13dda428cf1bf75196c5b1064b,4888,false,,1,21,20,pyiceberg
