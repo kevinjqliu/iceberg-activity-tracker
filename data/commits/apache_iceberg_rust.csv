@@ -37430,3 +37430,59 @@ Co-authored-by: Isaac <no-reply@databricks.com>
 Co-authored-by: Isaac <no-reply@databricks.com>",521a1139380b950fa7a2a33513f22b56cc39062e,3678,false,Isaac,1,189,43,crates
 apache/iceberg-rust,36bcb09ab46d26bf5c04831386ee790c94af53cf,36bcb09,Shawn Chang,schang@apache.org,2026-12-18T04:31:41Z,GitHub,noreply@github.com,2026-12-18T04:31:41Z,feat!: nest commit error kinds under `ErrorKind::Commit` (#3869),feat!: nest commit error kinds under ErrorKind::Commit,ba66f1db17489202e14b6e983f4f5dddf48ead50,3869,false,,11,176,67,crates
 apache/iceberg-rust,83c66dd54f33676ab113205e24ade1d98cf67901,83c66dd,Szehon Ho,szehon.apache@gmail.com,2026-12-18T22:35:43Z,GitHub,noreply@github.com,2026-12-18T22:35:43Z,fix(transaction): support merging snapshots across partition specs (#3950),,36bcb09ab46d26bf5c04831386ee790c94af53cf,3950,false,,3,316,120,crates
+apache/iceberg-rust,2e017b426f04c80d3afcfcfcf6aea15c11cf27bf,2e017b4,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-20T21:22:18Z,GitHub,noreply@github.com,2026-12-20T21:22:18Z,fix(spec): bind a void partition field whose source column was dropped (#3919),"* fix(spec): bind a void partition field whose source column was dropped
+
+* test(spec): add_unbound_field accepts a void field whose source was dropped",83c66dd54f33676ab113205e24ade1d98cf67901,3919,false,,3,273,18,crates
+apache/iceberg-rust,9e57bb6309b5e050b2a005c4ebe3a05f17bb34e7,9e57bb6,brgr-s,stephan@vakamo.com,2026-12-20T22:18:35Z,GitHub,noreply@github.com,2026-12-20T22:18:35Z,perf(deletes): apply equality deletes via a hashed key set inside the parquet RowFilter (#2961),"* perf(deletes): apply equality deletes via a hashed key set inside the parquet RowFilter
+
+Upstream-candidate version, based on apache/main. Does not include the fixes
+from #2873 and #2630; see local/eq-deletes.md.
+
+* Improve allocations in hash probe
+
+* Add tests, comments and slightly improve merging (take biggest group as
+base)
+
+* Not a typo typo fix
+
+* reword comment
+
+* value of missing key columns by standard projection rules
+
+* fix(deletes): convert equality-delete key columns to the table schema
+
+The probe reads its key columns through RecordBatchTransformer and with
+the delete set's types, so uuid columns and INT(16) columns match their
+delete keys.
+
+* fix(arrow): take equality delete column types from the table schema
+
+The delete set takes its column types from the table schema pruned to
+the equality fields, so a uuid key has one type with or without the
+Parquet UUID annotation.
+
+* refactor(reader): share the missing-field lookup with the scan residual
+
+residual_for_missing_fields builds its row from missing_field_values.
+
+* perf(deletes): hash equality-delete keys with FNV over their literals
+
+The key set of an equality-delete set is an FnvHashSet, and EqDeleteKey
+hashes only the literals of its values. Equality still compares whole
+Datums, so the same rows match.
+
+* fix(deletes): convert cached equality-delete keys to the task's schema
+
+A reader keeps loaded equality-delete sets across tasks. When a later
+task's schema promoted a key column, the set's keys are converted to the
+new types before they are probed.
+
+* test(reader): pin the order of equality-delete key columns
+
+A multi-column delete on a table whose schema lists the key columns in
+another order than the data file stores them.",2e017b426f04c80d3afcfcfcf6aea15c11cf27bf,2961,false,,7,2023,389,crates
+apache/iceberg-rust,8b8600604f493912f438aa432d19256ad3123022,8b86006,David Banquet,42814054+David-Banquet@users.noreply.github.com,2026-12-21T09:25:52Z,GitHub,noreply@github.com,2026-12-21T09:25:52Z,feat(glue): make warehouse optional when loading the catalog (#3477),"The Glue catalog only uses the warehouse to derive the location of a new table whose
+namespace has no location. Like the Java catalog, loading no longer requires it, and
+create_table fails with DataInvalid only when neither is set.
+
+Closes #941",9e57bb6309b5e050b2a005c4ebe3a05f17bb34e7,3477,false,,2,38,28,crates
