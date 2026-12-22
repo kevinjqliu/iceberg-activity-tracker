@@ -37486,3 +37486,22 @@ namespace has no location. Like the Java catalog, loading no longer requires it,
 create_table fails with DataInvalid only when neither is set.
 
 Closes #941",9e57bb6309b5e050b2a005c4ebe3a05f17bb34e7,3477,false,,2,38,28,crates
+apache/iceberg-rust,2c5fb4080f71a0df1e9e920526c08e5de737e31d,2c5fb40,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-22T03:30:37Z,GitHub,noreply@github.com,2026-12-22T03:30:37Z,feat(rest): enable SigV4 authentication from catalog properties (#2660),"* feat(rest): select SigV4 through catalog configuration
+
+* fix(rest): start the SigV4 credentials load timeout when a request arrives
+
+Each request's 5 seconds started only once it held the lock, so with a
+stalled provider the k-th of k queued requests failed after about k
+times 5 seconds. Start them when the request arrives, as the AWS SDK's
+identity cache does, so they all fail at 5 seconds.
+
+* docs(rest): note that a context role without a region keeps the catalog credentials
+
+* fix(rest): match Java's handling of the legacy SigV4 switch
+
+Keep `rest.sigv4-enabled` crate-private, as Java does, and warn that it
+is deprecated whenever it is set, not only when it is true. The missing
+`sigv4` feature error now names the crate that has it, for users who
+depend only on the catalog loader.
+
+* fix(rest): refine SigV4 delegate error message and drop redundant test",8b8600604f493912f438aa432d19256ad3123022,2660,false,,5,302,29,crates

@@ -12980,3 +12980,86 @@ apache/iceberg-python,eb77c97dd5d443f311a4ebcbd70b7bc447af2422,eb77c97,Yuya Ebih
 apache/iceberg-python,4398ccdbcb4275f016155fb05318a8a11764a8ab,4398ccd,Yuya Ebihara,ebyhry@gmail.com,2026-12-21T11:10:33Z,GitHub,noreply@github.com,2026-12-21T11:10:33Z,Batch null count queries in write integration tests (#4956),Each test ran two Spark count jobs per column. Compute all counts in one aggregation.,eb77c97dd5d443f311a4ebcbd70b7bc447af2422,4956,false,,3,64,54,tests
 apache/iceberg-python,1cae9dcef938c567e74393b8b01d95e848a05f88,1cae9dc,ksaiharshavinay,133778784+ksaiharshavinay@users.noreply.github.com,2026-12-21T11:10:43Z,GitHub,noreply@github.com,2026-12-21T11:10:43Z,Core: Infer empty string instead of null for identity string partitions in Hive-style paths (#4954),,4398ccdbcb4275f016155fb05318a8a11764a8ab,4954,false,,2,30,1,pyiceberg; tests
 apache/iceberg-python,2f2a53370e87ecce96b64c4dd0cfb381db2ae9e9,2f2a533,akashdeep62992-star,akashdeep62992@gmail.com,2026-12-21T11:10:56Z,GitHub,noreply@github.com,2026-12-21T11:10:56Z,Keep default values of new columns in union_by_name (#4952),,1cae9dcef938c567e74393b8b01d95e848a05f88,4952,false,,2,60,7,pyiceberg; tests
+apache/iceberg-python,f8cffc6a6271c9e38d611e268601744b9746a2a4,f8cffc6,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-21T16:17:11Z,GitHub,noreply@github.com,2026-12-21T16:17:11Z,Core: Disallow promotion between string and binary (#4850),"* Core: Normalize Parquet string/binary stats bounds to Iceberg type
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Use pytest parametrize for None string/binary stats bounds test
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Revert Parquet string/binary statistics normalization
+
+String and binary promotion is being disallowed because it is not in the
+Iceberg spec, so add_files no longer needs to convert stats bounds between
+the two types.
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+* Disallow string and binary type promotion
+
+The Iceberg spec only allows int to long, float to double and decimal
+precision widening, and Java's TypeUtil.isPromotionAllowed follows it.
+promote() no longer accepts string <-> binary, so update_column,
+union_by_name, append and add_files reject the change unless
+allow_incompatible_changes is set.
+
+Tables already changed between string and binary must stay readable, so
+the Parquet read path still casts those columns to the table type.
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>
+
+---------
+
+Signed-off-by: Greg Lum <greg.lum@pm.me>",2f2a53370e87ecce96b64c4dd0cfb381db2ae9e9,4850,false,,9,57,68,pyiceberg; tests
+apache/iceberg-python,2e5384704d4a7f6a5c1f0b61503d95943b7bfc95,2e53847,Yuya Ebihara,ebyhry@gmail.com,2026-12-21T16:17:42Z,GitHub,noreply@github.com,2026-12-21T16:17:42Z,Use in-memory SQLite for sql_without_rowcount test catalog (#4958),"The file-backed database made each test ~10x slower on Windows CI
+(~155s of the 357s unit test run).",f8cffc6a6271c9e38d611e268601744b9746a2a4,4958,false,,1,1,1,tests
+apache/iceberg-python,7b0de62fe148104833954db68b0d616b2ae722d9,7b0de62,Yuya Ebihara,ebyhry@gmail.com,2026-12-21T16:28:16Z,GitHub,noreply@github.com,2026-12-21T16:28:16Z,Support views in SqlCatalog (#4892),"* Support view_exists in SqlCatalog
+
+* Support create_view in SqlCatalog
+
+* Support load_view in SqlCatalog
+
+* Support list_views in SqlCatalog
+
+* Support drop_view in SqlCatalog
+
+* Support rename_view in SqlCatalog
+
+* Support register_view in SqlCatalog
+
+* fixup! Support create_view in SqlCatalog
+
+* fixup! Support drop_view in SqlCatalog
+
+* fixup! Support create_view in SqlCatalog
+
+* fixup! Support create_view in SqlCatalog
+
+* fixup! Support list_views in SqlCatalog
+
+* fixup! Support register_view in SqlCatalog
+
+* fixup! Support load_view in SqlCatalog",2e5384704d4a7f6a5c1f0b61503d95943b7bfc95,4892,false,,6,533,14,pyiceberg; tests
+apache/iceberg-python,2df008ab096e5c9fd8d2a9a1435c1e0eba9b9cc3,2df008a,Yuya Ebihara,ebyhry@gmail.com,2026-12-22T08:51:10Z,GitHub,noreply@github.com,2026-12-22T08:51:10Z,Support jdbc.strict-mode in SqlCatalog (#4895),"* Support jdbc.strict-mode in SqlCatalog
+
+Defaults to false like Java. InMemoryCatalog stays strict.
+
+* fixup! Support jdbc.strict-mode in SqlCatalog
+
+* fixup! Support jdbc.strict-mode in SqlCatalog",7b0de62fe148104833954db68b0d616b2ae722d9,4895,false,,6,79,13,mkdocs; pyiceberg; tests
+apache/iceberg-python,9f2bb0459de04d9e63ea51cf4d68ca964faa7b85,9f2bb04,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-22T09:21:10Z,GitHub,noreply@github.com,2026-12-22T09:21:10Z,Bump docutils from 0.23 to 0.23.1 (#4967),"Bumps [docutils](https://github.com/rtfd/recommonmark) from 0.23 to 0.23.1.
+- [Changelog](https://github.com/readthedocs/recommonmark/blob/master/CHANGELOG.md)
+- [Commits](https://github.com/rtfd/recommonmark/commits)
+
+---
+updated-dependencies:
+- dependency-name: docutils
+  dependency-version: 0.23.1
+  dependency-type: direct:development
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2df008ab096e5c9fd8d2a9a1435c1e0eba9b9cc3,4967,false,dependabot[bot],1,3,3,uv.lock
+apache/iceberg-python,0c95908c02c3e3668a62dc50373a31cbea5925a9,0c95908,Yuya Ebihara,ebyhry@gmail.com,2026-12-22T10:34:52Z,GitHub,noreply@github.com,2026-12-22T10:34:52Z,Fix unrecognized relative link warnings in docs build (#4966),,9f2bb0459de04d9e63ea51cf4d68ca964faa7b85,4966,false,,2,2,1,mkdocs
+apache/iceberg-python,18e020d55d1ba1950130ca0770a505be2bdcd262,18e020d,Yuya Ebihara,ebyhry@gmail.com,2026-12-22T10:35:03Z,GitHub,noreply@github.com,2026-12-22T10:35:03Z,Build: Enable ruff PERF and FURB rules (#4968),,0c95908c02c3e3668a62dc50373a31cbea5925a9,4968,false,,18,72,72,pyiceberg; pyproject.toml; tests
