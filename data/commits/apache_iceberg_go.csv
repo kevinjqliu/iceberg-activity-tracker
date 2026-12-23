@@ -40087,3 +40087,283 @@ updated-dependencies:
 
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",65a4a24631752dbacd2afb4f05321b4bc268b913,2943,false,dependabot[bot],1,2,2,.github
+apache/iceberg-go,e14eaf610759ae56c97870aa18a8ebaa9e047462,e14eaf6,Minh Vu,vuhoangminh97@gmail.com,2026-12-23T10:05:13Z,GitHub,noreply@github.com,2026-12-23T10:05:13Z,fix(catalog/rest): classify lost commit responses as unknown (#2553),"* fix(catalog/rest): classify lost commit responses as unknown
+
+* test(catalog/rest): distinguish pre-dispatch cancellation from unknown commits
+
+* fix(catalog/rest): handle retry dial failures conservatively
+
+* fix(catalog/rest): classify unreadable commit responses
+
+* fix(catalog/rest): classify only sent commits as unknown
+
+* style(catalog/rest): satisfy commit test lint
+
+* fix(catalog/rest): preserve commit response retry handling
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>",23d97a45cb521cfea158ced552b608c4ae704748,2553,false,,5,358,14,catalog; website
+apache/iceberg-go,4eb99b84208935f97d25c19b7cb8dddace127516,4eb99b8,Harrison Crosse,harrison@crosse.dev,2026-12-23T10:07:15Z,GitHub,noreply@github.com,2026-12-23T10:07:15Z,fix(table): refresh base table after failed partial-progress rewrite batch (#2914),"* fix(table): refresh base table after failed partial-progress rewrite batch
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(table): note post-conflict refresh stop on MaxFailedCommits
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* test(table): pin result.Table snapshot ID on failed partial-progress refresh
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",e14eaf610759ae56c97870aa18a8ebaa9e047462,2914,false,,2,196,10,table
+apache/iceberg-go,406ec38241a72101be4c9d2c71fad3edc6743c08,406ec38,Vu,europeantimlapses@gmail.com,2026-12-23T10:07:40Z,GitHub,noreply@github.com,2026-12-23T10:07:40Z,fix(table): validate deletion-vector partitions during scans and rewrites (#2600),"* fix(table): validate deletion vector partitions during scan planning
+
+* test(table): reject mismatched deletion vector partitions in scans
+
+* style(table): format deletion vector partition tests
+
+* fix(table): match DV partitions after integer promotion
+
+* fix(table): match DV partitions after float promotion
+
+* fix(table): match old DV after float partition rewrite
+
+* fix(table): match historical DV partitions after column drop
+
+* style(table): use integer range in DV partition checks
+
+* refactor(table): keep partition promotion specific to DV matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover DV partition mismatches in changelog scans
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): reject mismatched DV partitions in copy-on-write deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover promoted DV partitions in changelog and rewrites
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* docs: add unreleased compatibility note
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover DV matching across promotions and typed partition values
+
+* refactor(table): centralize deletion vector matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): resolve deletion-vector specs during matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): preserve deletion vector partition matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",4eb99b84208935f97d25c19b7cb8dddace127516,2600,false,Minh Vu,11,944,76,table; website
+apache/iceberg-go,711b2fbe082ed20037406f6e7f4fd6831960e22a,711b2fb,Connor,services+github@sallustfire.com,2026-12-23T10:07:56Z,GitHub,noreply@github.com,2026-12-23T10:07:56Z,fix(catalog/rest): report why a token request failed (#2942),"* fix(catalog/rest): report why a token request failed
+
+A failed token request can return an error with no text, leaving nothing
+to diagnose. It happens when oauth2.RetrieveError has no error fields:
+always for Google service account keys, and for any server or proxy that
+does not reply with an OAuth error.
+
+Report the OAuth error from the response body, or else the HTTP status.
+Other bodies stay out of the error because they can echo the client
+secret sent in the request.
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>
+
+* fix(catalog/rest): report a token error body with any OAuth field set
+
+Treat the body like the RetrieveError fields, so a description from a
+server that omits the error code is still reported. Also cover a non-JSON
+body from a proxy.
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>
+
+---------
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>",406ec38241a72101be4c9d2c71fad3edc6743c08,2942,false,,3,86,5,catalog
+apache/iceberg-go,ba51baa2d9540652213a0c57f30087fe9f52a974,ba51baa,Vu,europeantimlapses@gmail.com,2026-12-23T10:08:11Z,GitHub,noreply@github.com,2026-12-23T10:08:11Z,perf(manifest): reuse deflate buffers while reading entries (#2644),"* perf(manifest): reuse deflate buffers while reading entries
+
+Reuse inflater state and buffers within each manifest reader. Preserve the block size limit and release a large buffer after a much smaller block.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* docs(manifest): clarify decoder ownership for deflate reuse
+
+* test(manifest): verify deflate fixture spans multiple blocks
+
+* test(manifest): cover deflate reuse across blocks and recovery
+
+* style(test): normalize spacing between test functions
+
+* style(manifest): use integer ranges in deflate tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* docs(manifest): clarify deflate codec ownership
+
+Check codec cleanup errors in the deflate tests.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(manifest): assert buffer release after truncated blocks
+
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",711b2fbe082ed20037406f6e7f4fd6831960e22a,2644,false,Minh Vu,3,300,6,manifest.go; manifest_deflate.go; manifest_deflate_test.go
+apache/iceberg-go,f4fce4e0d8e6d4493030e4a01867ff8cc5669812,f4fce4e,Vu,europeantimlapses@gmail.com,2026-12-23T10:08:39Z,GitHub,noreply@github.com,2026-12-23T10:08:39Z,fix(table): merge v2 position deletes into first v3 DV (#2624),"* fix(table): preserve v2 position deletes in first v3 DV
+
+* test(table): cover v3 upgrade delete edge cases
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): skip empty v3 position delete conversions
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): remove superseded file-scoped position deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* style(table): fix lint warnings in v3 delete conversion
+
+* refactor(table): call combined DV and legacy position seeds existing deletes
+
+* docs(table): explain legacy position delete removal retry behavior
+
+* test(table): keep existing DV when repeat delete finds no new rows
+
+* style: fix golangci-lint findings
+
+* test(table): protect untouched legacy deletes and DVs across multi-file delete
+
+* docs(table): explain v2-to-v3 delete migration and commit conflicts
+
+* docs(release): document preservation of legacy deletes after v3 upgrade
+
+* docs(table): clarify delete seeding, supersession and record invariants
+
+* refactor(table): isolate supersession of legacy deletes and prior DVs
+
+* test(table): reuse partitioned append helper and clarify DV docs
+
+* style(table): format merge-on-read tests
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): supersede deletes by replacement DV target
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): retain DV paths after Arrow batch release
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): read existing DVs before scanning merge-on-read rows
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover branch and equality deletes during DV upgrade
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): replan legacy position-delete replacement after conflict
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover legacy delete positions after new v3 DV positions
+
+* test(table): keep legacy deletes when a matched file has no new deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): retain legacy deletes without path metadata
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover a delete that merges both v2 and v3 deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): track streamed position-delete paths only for v2
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): retain deletes without replacement vectors
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",ba51baa2d9540652213a0c57f30087fe9f52a974,2624,false,Minh Vu,8,861,158,table; website
+apache/iceberg-go,3a04f97e7d271940faee7c2949eb393a302833e3,3a04f97,Vu,europeantimlapses@gmail.com,2026-12-23T10:09:39Z,GitHub,noreply@github.com,2026-12-23T10:09:39Z,perf(table): reuse Arrow batches when all rows pass the filter (#2650),"* perf(table): reuse Arrow batches when all rows pass the filter
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): space the all-pass return
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): handle sliced all-pass Arrow masks
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* test(table): check Arrow filter mask validation and streaming reuse
+
+* style(table): format Arrow filter tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* test(table): improve Arrow filter diagnostics and cleanup
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): tighten Arrow filter fast-path coverage
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): close Arrow mask validation test
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",f4fce4e0d8e6d4493030e4a01867ff8cc5669812,2650,false,Vu; Minh Vu,2,133,0,table
+apache/iceberg-go,aed570023565ccb069341ea68ec37ec88293c3f1,aed5700,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-23T10:13:30Z,GitHub,noreply@github.com,2026-12-23T10:13:30Z,fix(table): reject a column named like a partition field of another column (#2947),"* fix(table): reject a column named like a partition field of another column
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs: scope the partition field name note to catalogs other than REST
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",3a04f97e7d271940faee7c2949eb393a302833e3,2947,false,,3,142,2,table; website

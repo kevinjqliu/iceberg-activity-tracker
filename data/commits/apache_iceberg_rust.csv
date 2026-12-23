@@ -37505,3 +37505,172 @@ is deprecated whenever it is set, not only when it is true. The missing
 depend only on the catalog loader.
 
 * fix(rest): refine SigV4 delegate error message and drop redundant test",8b8600604f493912f438aa432d19256ad3123022,2660,false,,5,302,29,crates
+apache/iceberg-rust,3a08b62082d9f061141dd2cac4aec470710ceb87,3a08b62,Shawn Chang,schang@apache.org,2026-12-23T07:34:46Z,GitHub,noreply@github.com,2026-12-23T07:34:46Z,feat(transaction): clean up uncommitted metadata files after commit (#3938),"* feat(transaction): clean up uncommitted metadata files after commit
+
+When the retry loop ends, Transaction::commit classifies the result as
+Committed, Failed or Unknown and calls every action's cleanup with it.
+An update_table call that succeeded, or failed with a kind other than
+CatalogCommitConflicts, may have applied the commit; if any call did, a
+failed transaction is Unknown and deletes nothing.
+
+Snapshot producers record the manifests and manifest lists they write
+and delete those the terminal result does not reference.
+
+Closes #3417.
+
+* refactor(transaction): let the last attempt decide the commit status
+
+Drop the may_have_committed flag from Transaction. An attempt whose
+update_table call returned anything other than a CatalogCommitConflicts
+error may have been applied, so it is no longer retried; do_commit says
+so in its error, and commit classifies the last attempt alone.
+
+* refactor(transaction): carry the CommitStatus in each attempt's error
+
+AttemptError now holds the CommitStatus set where each failure happens:
+Failed for a refresh or replay error and for a conflict, Unknown for any
+other update_table error or unloadable returned metadata. commit only
+reads it. Rename replay_actions to refresh_and_apply, and test that a
+retryable load_table error is retried.
+
+* test(transaction): keep one test per cleanup behavior; revert RFC edits
+
+Drop cleanup tests that repeat a rule already checked end to end or that
+the merging producer shares with the simple one, merge near-identical
+cases, restore rebase_onto_concurrent_commit, and remove the test-only
+OwnedArtifacts::paths accessor. RFC-0003 is back to its main form.
+
+* feat(transaction): run commit cleanup in the background
+
+Transaction::commit spawns the cleanup on the table's IO runtime and
+returns without waiting for it. Nothing is spawned when the outcome is
+unknown. A private commit_and_spawn_cleanup returns the handle so tests
+can await it.
+
+* test(transaction): cover merging producer cleanup after a rewrite across attempts
+
+* test(transaction): label commit cleanup test cases with their replies
+
+* refactor(transaction): split cleanup spawn out of commit
+
+commit runs the retry loop over do_commit and hands the result to
+spawn_cleanup, which spawns the cleanup unless the outcome is Unknown.
+The commit_and_spawn_cleanup wrapper is gone; tests call commit on a
+table with its own runtime and wait until no task is alive on it.
+
+* fix(transaction): retry any attempt whose error is retryable
+
+The retry loop reads only Error::retryable; the update_table # Errors
+contract marks an error retryable only when the commit was definitely
+not applied. Cleanup still follows the last attempt's status.
+
+* refactor(transaction): derive the commit status from the final result
+
+Remove AttemptError: do_commit returns Result<Table>, and commit maps the
+final result to Committed, Failed (a Commit(Conflict) error) or Unknown
+(any other error).
+
+* refactor(transaction): fold refresh_and_apply back into do_commit
+
+do_commit is again the same as on main.
+
+* test(transaction): commit returns before cleanup deletes finish
+
+* test(transaction): use rstest cases for cleanup tests; log failed cleanup deletes at debug
+
+The four case loops in the new cleanup tests become named rstest cases
+with the same inputs and asserts. A failed delete_stream during cleanup
+is logged at debug, since catalogs that do not let clients delete would
+make warn noisy.
+
+* fix(transaction): await commit cleanup before returning
+
+commit runs every action's cleanup inline once the result is known,
+unless the status is Unknown, and returns afterwards. spawn_cleanup and
+the test that pinned the background behavior are removed; the test
+helper no longer needs a runtime of its own to wait for cleanup.
+
+* perf(transaction): run the actions' cleanups concurrently
+
+commit joins every action's cleanup future with join_all and returns
+once all of them have finished.
+
+* perf(transaction): run each action's cleanup as a task on the IO runtime
+
+commit spawns one cleanup task per action on the table's IO runtime and
+joins them before returning; each handle aborts on drop, so no task
+outlives commit.",2c5fb4080f71a0df1e9e920526c08e5de737e31d,3938,false,,6,653,62,crates
+apache/iceberg-rust,5348e32488ba2276b15265d705f28ee2991b3cda,5348e32,alexjbuck,alexjbuck@gmail.com,2026-12-23T09:58:26Z,GitHub,noreply@github.com,2026-12-23T09:58:26Z,feat(transaction): add ManageSnapshotsAction for snapshot tags (#3886),"* feat(transaction): add ManageSnapshotsAction for snapshot tags
+
+Add `Transaction::manage_snapshots()`, which creates, replaces and removes
+tags and sets a ref's max age. It follows Java's
+`UpdateSnapshotReferencesOperation`: operations are replayed on a copy of
+the table's refs when the transaction commits, and only refs that changed
+produce a `SetSnapshotRef` or `RemoveSnapshotRef`, each guarded by a
+`RefSnapshotIdMatch` requirement.
+
+A tag's target is a `SnapshotTarget`, either a snapshot id or a ref that is
+resolved at commit. Actions apply in order, so a tag on `main` queued after
+a fast append tags the appended snapshot in the same catalog commit.
+
+Part of #1939. Branch operations are left for a follow-up.
+
+Co-authored-by: hippalus <habiphakan.isler@gmail.com>
+
+* test(transaction): cover two ManageSnapshotsAction on one ref
+
+Assert the updates and requirements sent when two actions change the same
+tag in one transaction. Document which table SnapshotTarget::Ref resolves
+against, which refs a commit asserts, and that the action also edits ref
+retention.
+
+---------
+
+Co-authored-by: hippalus <habiphakan.isler@gmail.com>",3a08b62082d9f061141dd2cac4aec470710ceb87,3886,false,hippalus,4,946,0,crates
+apache/iceberg-rust,af26ca577ca6faa7b4dd1f3f1105695246ea5ef7,af26ca5,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-23T10:13:15Z,GitHub,noreply@github.com,2026-12-23T10:13:15Z,perf(bench): add a manifest decode benchmark (#3992),"* perf(bench): add a manifest decode benchmark
+
+Add crates/iceberg/benches/manifest_decode.rs, the crate's first
+criterion benchmark. It decodes manifests and manifest lists of 1, 10,
+100, 1,000 and 10,000 entries through both the serde readers
+(Manifest::parse_avro, ManifestList::parse_with_version) and the Arrow
+readers (read_manifest_entries, read_manifest_list).
+
+The fixture has 12 columns with full stats and an identity partition,
+written by ManifestWriter (deflate) into an in-memory FileIO. Setup
+asserts that both readers return every entry, so a broken fixture fails
+instead of benchmarking an empty decode.
+
+criterion 0.8 is added as a workspace dev-dependency; the library and
+its public API are unchanged.
+
+Based on the benchmark Matt Butrovich posted on #3936.
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* Fix CI failures
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: skip bench targets in the default nextest run
+
+The manifest decode bench builds its fixtures per case under nextest, which
+added ~140s to the test job. Clippy and check_standalone still compile it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* perf(bench): split manifest decode benchmark and keep fixture bounds ordered
+
+Split into manifest and manifest_list benchmarks with avro/arrow groups, exclude result drop from timings,
+limit make nextest to non-bench targets and run the benchmark once in CI.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",5348e32488ba2276b15265d705f28ee2991b3cda,3992,false,Matt Butrovich; Isaac,6,437,2,.github; Cargo.lock; Cargo.toml; Makefile; crates
