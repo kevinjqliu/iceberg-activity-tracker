@@ -13360,3 +13360,453 @@ Co-authored-by: Isaac <no-reply@databricks.com>",f51f0272856ff22d2d789db2b13a3a0
 apache/iceberg-python,e4505fe8cbd19bc81ec7c72e61d6c64d40ea99f9,e4505fe,Yuya Ebihara,ebyhry@gmail.com,2026-12-23T07:44:16Z,GitHub,noreply@github.com,2026-12-23T07:44:16Z,"Build: Enable ruff PT001, PT003, PT022 rules (#4985)",,11a6907e6d24dbaec0f480da92cadd0a1ca1efbf,4985,false,,11,31,29,pyproject.toml; tests
 apache/iceberg-python,15e6be6bc37d20d54d7995355616ad02c0c2d4bf,15e6be6,Yuya Ebihara,ebyhry@gmail.com,2026-12-23T07:44:42Z,GitHub,noreply@github.com,2026-12-23T07:44:42Z,Build: Enable ruff PT014 rule (#4981),,e4505fe8cbd19bc81ec7c72e61d6c64d40ea99f9,4981,false,,6,4,15,pyproject.toml; tests
 apache/iceberg-python,c2bd139633b172c4101292aa3c8a29de7271531f,c2bd139,Prince Nzamuwe,princenzmw@gmail.com,2026-12-23T08:53:11Z,GitHub,noreply@github.com,2026-12-23T08:53:11Z,Build: Enable ruff RSE and FLY rules (#4984),Co-authored-by: Fokko Driesprong <fokko@apache.org>,15e6be6bc37d20d54d7995355616ad02c0c2d4bf,4984,false,Fokko Driesprong,6,9,7,pyiceberg; pyproject.toml; tests
+apache/iceberg-python,f2fdfaf01be0ee94df3c675df49fff3190e6a4d3,f2fdfaf,chenjian2664,chenjian2664@gmail.com,2026-12-23T13:39:16Z,GitHub,noreply@github.com,2026-12-23T13:39:16Z,Delete statistics files in purge_table (#4996),"MetastoreCatalog.purge_table removed the data files, manifests, manifest
+lists and metadata files of a table, but left its statistics and
+partition statistics files in storage. Java's CatalogUtil.dropTableData
+deletes both, so purge_table now does the same.",c2bd139633b172c4101292aa3c8a29de7271531f,4996,false,,2,35,0,pyiceberg; tests
+apache/iceberg-python,97beaef64452c5108876ae4aa2448bc6f740f380,97beaef,chenjian2664,chenjian2664@gmail.com,2026-12-23T13:39:27Z,GitHub,noreply@github.com,2026-12-23T13:39:27Z,REST: Remove unused `_remove_catalog_name_from_table_request_identifier` (#4995),"REST: Remove unused _remove_catalog_name_from_table_request_identifier
+
+commit_table stopped calling it in #1112, and #963 removed support for
+catalog names in table identifiers.",f2fdfaf01be0ee94df3c675df49fff3190e6a4d3,4995,false,,1,0,11,pyiceberg
+apache/iceberg-python,28e0b4d0758ecb3da1a4218408919512a2abdc77,28e0b4d,Yuya Ebihara,ebyhry@gmail.com,2026-12-23T13:45:44Z,GitHub,noreply@github.com,2026-12-23T13:45:44Z,Reject trailing text in decimal and fixed type strings (#4994),"* Reject trailing text in decimal and fixed type strings
+
+* fixup! Reject trailing text in decimal and fixed type strings",97beaef64452c5108876ae4aa2448bc6f740f380,4994,false,,6,14,6,pyiceberg; tests
+apache/iceberg-python,87682cb08b82d6cc3c8f8041c8126445b60cd0b7,87682cb,Yuya Ebihara,ebyhry@gmail.com,2026-12-23T13:47:06Z,GitHub,noreply@github.com,2026-12-23T13:47:06Z,Allow whitespace in decimal type parameters (#4992),Co-authored-by: Sung Yun (CODE SIGNING KEY) <sungwy@apache.org>,28e0b4d0758ecb3da1a4218408919512a2abdc77,4992,false,Sung Yun (CODE SIGNING KEY),2,7,1,pyiceberg; tests
+apache/iceberg-python,15462d33c1bd0222ed4d0a82560ff30e24f52060,15462d3,Rajdeep Bandyopadhaya,111486082+rxxj25@users.noreply.github.com,2026-12-23T13:55:03Z,GitHub,noreply@github.com,2026-12-23T13:55:03Z,Expressions: Keep infinite float literals through JSON serialization (#4989),"* Expressions: Keep infinite float literals through JSON serialization
+
+Infinite float and double literals serialized to null, which cannot be read
+back. Write them as ""Infinity"" and ""-Infinity"", as Java does, and bind those
+strings to float columns as infinity instead of an out-of-range value.
+
+* Handle huge exponents in float strings and fix test annotation",87682cb08b82d6cc3c8f8041c8126445b60cd0b7,4989,false,,3,57,1,pyiceberg; tests
+apache/iceberg-python,de9ca38e6308120f3c32ae3810a51775d78112e2,de9ca38,SreeCharan Desu,sreecharan309@gmail.com,2026-12-23T13:55:34Z,GitHub,noreply@github.com,2026-12-23T13:55:34Z,Core: Update write_default in union_by_name for existing columns (#4988),"union_by_name left the write_default of an existing column unchanged when the incoming schema carried a different one. Apply it through update_column's default-value path, as already done for doc and type changes.",15462d33c1bd0222ed4d0a82560ff30e24f52060,4988,false,,2,35,2,pyiceberg; tests
+apache/iceberg-python,571582d09c33c3f48090f85726fa33053943416f,571582d,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-23T14:00:05Z,GitHub,noreply@github.com,2026-12-23T14:00:05Z,Reject table metadata whose main branch is not the current snapshot (#4927),"Java's TableMetadata.validateRefs rejects metadata whose main branch
+does not point to current-snapshot-id, and metadata with a main branch
+but no current snapshot. PyIceberg accepted both, and then read the
+current snapshot while writing on top of the main branch. construct_refs
+now raises ValidationError in both cases, with Java's messages.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",de9ca38e6308120f3c32ae3810a51775d78112e2,4927,false,Claude Opus 5.5,3,48,5,pyiceberg; tests
+apache/iceberg-python,766937258d860a83865db6dc804c93d965e692b9,7669372,Yuya Ebihara,ebyhry@gmail.com,2026-12-23T14:08:13Z,GitHub,noreply@github.com,2026-12-23T14:08:13Z,Reject unknown geography edge algorithms (#4993),"* Reject unknown geography edge algorithms
+
+* fixup! Reject unknown geography edge algorithms",571582d09c33c3f48090f85726fa33053943416f,4993,false,,4,25,25,pyiceberg; tests
+apache/iceberg-python,d3cbe4389eab3bcb6b9b5da8313f43834358c4c8,d3cbe43,akashdeep62992-star,akashdeep62992@gmail.com,2026-12-23T14:10:26Z,GitHub,noreply@github.com,2026-12-23T14:10:26Z,BigQuery: Raise NoSuchTableError when dropping a missing table (#4986),,766937258d860a83865db6dc804c93d965e692b9,4986,false,,2,12,1,pyiceberg; tests
+apache/iceberg-python,bbd99560a96e440340a2e5c61332c551e556833d,bbd9956,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-23T15:12:59Z,GitHub,noreply@github.com,2026-12-23T15:12:59Z,Avro: Accept Java's compression codec names in any case (#4917),"* Avro: Accept Java's compression codec names in any case
+
+write.manifest.compression-codec and write.avro.compression-codec took
+only lowercase names, and not ""uncompressed"", which Java documents for
+write.avro.compression-codec. A table with such a setting, valid in
+Java, failed every PyIceberg write with ""Unsupported codec"". Like
+Java's Avro writer, the codec name is now matched case-insensitively and
+""uncompressed"" writes the Avro null codec.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Avro: Match only the Iceberg codec names case-insensitively
+
+Like Java's Avro.WriteBuilder.Context.toCodec, only gzip, zstd, snappy
+and uncompressed are matched case-insensitively. The Avro names deflate,
+null, bzip2 and zstandard stay case-sensitive, so a name like DEFLATE is
+still rejected as on main.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Avro: Fold the Iceberg codec names into the mapping
+
+Add snappy to CODEC_MAPPING_ICEBERG_TO_AVRO so its keys are the Iceberg
+names, drop the separate name set, and make the helper private. Also
+merge the nested with statements in the test, which ruff SIM117 flags
+on current main.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",d3cbe4389eab3bcb6b9b5da8313f43834358c4c8,4917,false,Claude Opus 5.5; Claude Fable 5.2; Fokko Driesprong; Isaac,5,68,12,mkdocs; pyiceberg; tests
+apache/iceberg-python,ff13d759d15667bec678607cd224c71e36e65306,ff13d75,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-23T16:15:48Z,GitHub,noreply@github.com,2026-12-23T16:15:48Z,Round down and filter nanosecond timestamps as the scan returns them (#4646),"* Round nanosecond timestamps down when downcasting to microseconds
+
+The unsafe cast truncates toward zero, so a value before 1970 with a sub-microsecond part moved one microsecond later. Java floors INT96 timestamps.
+
+* Compare downcast nanosecond timestamps in row filters
+
+The row filter ran on the file's nanoseconds before the scan downcast them to microseconds, so a filter on an INT96 timestamp or a time64[ns] column matched rows whose returned value does not satisfy it. The filter now applies the same downcast as the projection.
+
+* Cover In/NotIn and time-zone-aware nanosecond columns in the downcast filter test
+
+* Default downcast_ns_types to EMPTY_DICT
+
+* Fix type checker errors in _floor_ns_timestamp_to_us
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",bbd99560a96e440340a2e5c61332c551e556833d,4646,false,Isaac; Fokko Driesprong,2,212,7,pyiceberg; tests
+apache/iceberg-python,c5c7a3551584a7381f1a7d6eecc53188f961dd5a,c5c7a35,Noritaka Sekiyama,noritaka.sekiyama@databricks.com,2026-12-23T17:40:15Z,GitHub,noreply@github.com,2026-12-23T17:40:15Z,Support writing V3 manifests and manifest lists (#3624),"* Support writing V3 manifests and manifest lists
+
+Add ManifestWriterV3 and ManifestListWriterV3, rebased onto main, which
+now binds every record to the V3 layout. The manifest list writer
+assigns first-row-id to data manifests that lack one, clears it on
+delete manifests as Java does, and works on a fresh record so the
+caller's manifest files are never mutated. The snapshot producer passes
+the table's next-row-id to the V3 manifest list writer.
+
+Closes #3620
+
+Generated-by: Claude Code
+
+* Default first-row-id when V3 metadata has no next-row-id
+
+Table metadata can be loaded without next-row-id, which made the V3
+manifest list writer fail with ""First-row-id is required for V3 tables"".
+Fall back to the initial row ID, as the metadata update for the new
+snapshot already does.
+
+Generated-by: Claude Code
+
+* Drop first_row_id from the V3 manifest writer
+
+Nothing passes it yet, and an ADDED entry in such a manifest would inherit
+the value on read and could collide with existing row IDs. It can come back
+with a guard when rewrite manifests needs it. The tests now write the file
+with an explicit first_row_id as an EXISTING entry, as the spec requires,
+and note that the DV test only round-trips fields.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ff13d759d15667bec678607cd224c71e36e65306,3624,false,Isaac,4,439,5,pyiceberg; tests
+apache/iceberg-python,e215f350b938a0756f97ddcc4324ff713fcaf4e5,e215f35,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-23T17:46:41Z,GitHub,noreply@github.com,2026-12-23T17:46:41Z,Writing v3 Table Metadata  (#3551),"* V3 Table metadata writing support
+
+* Add next-row-id default and Spark integration test
+
+* Test encryption-keys round-trip through V3 metadata JSON
+
+model_dump_json is now the write path for V3 metadata, so cover that
+encryption keys survive serializing and re-parsing.
+
+* Default TableMetadataV3.next_row_id and add Hive metadata rewrite test",c5c7a3551584a7381f1a7d6eecc53188f961dd5a,3551,false,,4,118,17,pyiceberg; tests
+apache/iceberg-python,068f3ad30ef288dcf68bd07344d6c5f348a3da8b,068f3ad,Shashank Yadav,65058495+shashank11yadav@users.noreply.github.com,2026-12-23T17:47:37Z,GitHub,noreply@github.com,2026-12-23T17:47:37Z,Catalog: refuse non-Iceberg tables in create_table_transaction (#5001),"MetastoreCatalog.create_table_transaction used table_exists() to check
+whether the name is taken. For Glue and DynamoDB, load_table raises
+NoSuchIcebergTableError for a non-Iceberg table of that name, which
+table_exists() reports as absent. The staged create then went ahead. On
+Glue it only failed at commit, after the data files were written.
+DynamoDbCatalog.commit_table is not implemented.
+
+Call load_table directly and treat NoSuchIcebergTableError as ""name
+taken"", so TableAlreadyExistsError is raised up front.",e215f350b938a0756f97ddcc4324ff713fcaf4e5,5001,false,,2,33,1,pyiceberg; tests
+apache/iceberg-python,fa99fe10c0f8e67b2175f89fa574502d40701269,fa99fe1,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-23T17:48:01Z,GitHub,noreply@github.com,2026-12-23T17:48:01Z,Read date and timestamp bounds from the raw Parquet statistics (#4979),"* Read date and timestamp bounds from the raw Parquet statistics
+
+Bounds of date, time and timestamp columns came from PyArrow's
+statistics.min/max, which box them into Python date and datetime
+objects that only hold years 1 to 9999, so writes and add_files failed
+with OverflowError. Read min_raw/max_raw in the Iceberg unit instead.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Combine nested with statements (ruff SIM117)
+
+main enabled ruff's SIM rules in #4972, and SIM117 flags this nested with
+statement, so CI's lint step would fail on it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test TIME(MILLIS) bounds
+
+ebyhr pointed out in review that none of the new cases reach the milliseconds
+scaling for TimeType, so skipping it would keep every test green while the bounds
+come out 1000 times too small. Add his TIME(MILLIS) case.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",068f3ad30ef288dcf68bd07344d6c5f348a3da8b,4979,false,Isaac,3,137,0,pyiceberg; tests
+apache/iceberg-python,759b01f8869bbe0016799b3078872c854c3d1ef4,759b01f,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-23T17:53:23Z,GitHub,noreply@github.com,2026-12-23T17:53:23Z,Widen small dictionary indices before writing (#5004),"pandas gives each categorical int8 or int16 indices into its own categories. When an append combined batches
+with different categories, the partition split's combine_chunks failed, or the Parquet writer stored the narrow
+index type for a dictionary it could not address, so scans of the committed file raised. _keep_dictionary now
+widens dictionary indices narrower than 32 bits to int32 when the input types are normalized.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",fa99fe10c0f8e67b2175f89fa574502d40701269,5004,false,Isaac,2,80,5,pyiceberg; tests
+apache/iceberg-python,5e1c63e11ab181b1072230231c45c8d1aa883830,5e1c63e,Brijesh Dubey,33416023+brijeshd16@users.noreply.github.com,2026-12-23T17:54:53Z,GitHub,noreply@github.com,2026-12-23T17:54:53Z,REST: Resend referenced-by on Table.refresh() (#4891),"* REST: Resend referenced-by on Table.refresh()
+
+* Simplify referenced_by branch in Table.refresh",759b01f8869bbe0016799b3078872c854c3d1ef4,4891,false,,4,68,6,mkdocs; pyiceberg; tests
+apache/iceberg-python,ed24ff037f7ed50e93d58e75e89298dcc263c129,ed24ff0,Sowmya Nagaraj,sowmyanagaraj1027@gmail.com,2026-12-23T17:56:06Z,GitHub,noreply@github.com,2026-12-23T17:56:06Z,HiveCatalog: ugi property is passed to set_ugi in the wrong shape (#4761),"* hive_ugi
+
+* pr comments
+
+* test case
+
+* lint",5e1c63e11ab181b1072230231c45c8d1aa883830,4761,false,,3,44,3,mkdocs; pyiceberg; tests
+apache/iceberg-python,e850bd6a2884063ebfba6dc459ad9fb1b773f05f,e850bd6,Sowmya Nagaraj,sowmyanagaraj1027@gmail.com,2026-12-23T17:56:19Z,GitHub,noreply@github.com,2026-12-23T17:56:19Z,Hive: Validate the table is an Iceberg table before renaming it (#4747),"* Hive: Validate the table is an Iceberg table before renaming it
+
+rename_table renamed the table in the Hive Metastore before checking it is an
+Iceberg table, so for a plain Hive table it renamed it and then raised. Check
+table_type before altering the table, like Java's HiveCatalog#renameTableOrView.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* pr comments
+
+* pr comments
+
+* ci
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",ed24ff037f7ed50e93d58e75e89298dcc263c129,4747,false,Claude Opus 5.5,2,44,3,pyiceberg; tests
+apache/iceberg-python,4d3557ee5466597c1b9016483e63767567106ba5,4d3557e,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-23T17:56:31Z,GitHub,noreply@github.com,2026-12-23T17:56:31Z,REST: Use a configured requests.Session in OAuth2TokenProvider (#4969),"* REST: Route OAuth2TokenProvider through a configured requests.Session
+
+* Fix mypy unreachable statements in OAuth2 session tests
+
+* Guard auth_manager.close() for custom auth managers without close()
+
+* Pass catalog token Session to OAuth2AuthManager and match Java POST retry policy
+
+* Test unkeyed catalog POST retries on 429 and 503 with Retry-After",e850bd6a2884063ebfba6dc459ad9fb1b773f05f,4969,false,,4,258,26,pyiceberg; tests
+apache/iceberg-python,8b8e4aae1d8e83c43fdf5b5b8b43b4a9b6249763,8b8e4aa,Anurag Singh,anuragsingh2313@gmail.com,2026-12-23T17:56:44Z,GitHub,noreply@github.com,2026-12-23T17:56:44Z,Glue: keep a table description set outside PyIceberg (#4705),"Glue's UpdateTable replaces the whole table entry, so a description set
+in the Glue console or by another engine was dropped on the next commit
+when the table properties had no Description key.
+
+Keep the existing Glue description unless the previous table properties
+had a Description that the commit removed.",4d3557ee5466597c1b9016483e63767567106ba5,4705,false,,2,70,0,pyiceberg; tests
+apache/iceberg-python,2232ff4d87d6ac3ea7429eaed576d5797da873db,2232ff4,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-23T18:00:58Z,GitHub,noreply@github.com,2026-12-23T18:00:58Z,Keep the snapshots that branch retention keeps in expire_snapshots().older_than (#4934),"* Keep the snapshots that branch retention keeps in expire_snapshots().older_than
+
+older_than expired every snapshot older than its cutoff except the
+heads of branches and tags. Like Java's RemoveSnapshots, it now keeps
+the snapshots that each branch's retention policy keeps: its
+min-snapshots-to-keep most recent ancestors, and its ancestors newer
+than its max-snapshot-age-ms. A branch without min-snapshots-to-keep
+uses the table property history.expire.min-snapshots-to-keep.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Address review: drop or 0, move DAY_MS, reword retention docs
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+* Use the local snapshot IDs in expire_snapshots tests after the merge with main
+
+Main replaced the module-level HEAD_SNAPSHOT, TAGGED_SNAPSHOT and
+KEEP_SNAPSHOT constants with local variables, but the merge kept
+references to the old names, which failed ruff and mypy.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",8b8e4aae1d8e83c43fdf5b5b8b43b4a9b6249763,4934,false,Claude Opus 5.5,3,144,6,mkdocs; pyiceberg; tests
+apache/iceberg-python,83a813e8d736e1d20b9f2c34cc47a4af3e47c233,83a813e,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-23T18:06:11Z,GitHub,noreply@github.com,2026-12-23T18:06:11Z,Glue: Parse glue.max-retries as an integer (#5005),"* Glue: Parse glue.max-retries as an integer
+
+Values from .pyiceberg.yaml and PYICEBERG_CATALOG__ variables are
+strings, and GlueCatalog passed glue.max-retries to botocore as is, so
+load_catalog raised TypeError. Parse it with property_as_int, as
+rest.client.max-retries is, keeping the default of 10.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Satisfy ruff RUF rules
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",2232ff4d87d6ac3ea7429eaed576d5797da873db,5005,false,Isaac,2,44,3,pyiceberg; tests
+apache/iceberg-python,1b8b11e3a7eec39c9b920f52f31c54d1359f97ff,1b8b11e,akashdeep62992-star,akashdeep62992@gmail.com,2026-12-23T18:14:45Z,GitHub,noreply@github.com,2026-12-23T18:14:45Z,BigQuery: Do not drop views or non-Iceberg tables in drop_table (#4997),"BigQuery tables.delete also deletes views and native tables, so drop_table
+could delete a BigQuery object that is not an Iceberg table. Check the table
+first, like the Java BigQueryMetastoreClientImpl.delete, and raise
+NoSuchIcebergTableError when it is not an Iceberg table.",83a813e8d736e1d20b9f2c34cc47a4af3e47c233,4997,false,,2,100,2,pyiceberg; tests
+apache/iceberg-python,7207aa81edced6c79d0cc04fd4fb6152908aa07b,7207aa8,Anurag Singh,anuragsingh2313@gmail.com,2026-12-23T19:30:00Z,GitHub,noreply@github.com,2026-12-23T19:30:00Z,feat(io): accept the Java ADLS connection string endpoints (#4609),"* io: accept the Java ADLS connection string endpoints
+
+Java keys adls.connection-string.<host> by the location host, and the value is the endpoint for that host, not an Azure connection string. Resolve it per location and pass the endpoint to adlfs as account_host.
+
+* io: reject unsupported ADLS connection string endpoints
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",1b8b11e3a7eec39c9b920f52f31c54d1359f97ff,4609,false,Fokko Driesprong; Isaac,3,89,18,mkdocs; pyiceberg; tests
+apache/iceberg-python,87fcf2bfb8d8bf1be60fc779586bfe97a7157447,87fcf2b,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-23T20:37:52Z,GitHub,noreply@github.com,2026-12-23T20:37:52Z,Share the structure-keeping part of the Arrow type visitors (#5008),"Move schema, struct, field, list and map from _ConvertViewTypes into a base class,
+_ConvertPrimitiveTypes, so _ConvertViewTypes and _ConvertToStorageTypes override only
+primitive. A new test pins the structure both keep. Follow-up to #4358.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7207aa81edced6c79d0cc04fd4fb6152908aa07b,5008,false,Isaac,2,33,7,pyiceberg; tests
+apache/iceberg-python,d5f740033e06bfe4e6ac87ddf3cb7ec5f9e0eeff,d5f7400,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-23T20:59:37Z,GitHub,noreply@github.com,2026-12-23T20:59:37Z,Bump Pydantic to >=2.13 and simplify model validators (#4896),"* Bump Pydantic to >=2.13 and simplify model validators
+
+* Keep TableMetadataV1.sort_orders empty under model_construct
+
+* Preserve sibling validation errors in IdIn and default null SortField values
+
+* Bump pydantic floor to >=2.13.2, guard IdIn info.data, and drop SerializableBooleanExpression
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",87fcf2bfb8d8bf1be60fc779586bfe97a7157447,4896,false,Fokko Driesprong; Isaac,18,388,425,pyiceberg; pyproject.toml; tests; uv.lock
+apache/iceberg-python,2ab325da569b99aea49c855c2c2f0af43dbbc4ea,2ab325d,ayush,ayushkumarsaha32@gmail.com,2026-12-23T21:02:28Z,GitHub,noreply@github.com,2026-12-23T21:02:28Z,Core: Match Java float identity partition strings (#4999),"* Match Java float identity partition strings
+
+Format FloatType and DoubleType identity values with Java-compatible strings so partition paths match across implementations.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+* Handle float overflow and decimal context
+
+Cast finite values outside float32 range to signed infinity and isolate shortest-decimal calculations from process-wide decimal precision.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+* Address float formatting review nits
+
+Cover widened Arrow float32 values, document the JDK 19+ shortest-format behavior, and use one loop for the partition path cases.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+---------
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",d5f740033e06bfe4e6ac87ddf3cb7ec5f9e0eeff,4999,false,Copilot,3,133,1,pyiceberg; tests
+apache/iceberg-python,2a0c27cb1c180500704eab0295155c1ec8a7ac85,2a0c27c,Cauã Vitor,herobrinenoutch@gmail.com,2026-12-23T21:09:25Z,GitHub,noreply@github.com,2026-12-23T21:09:25Z,Fix inspect tables when a partition field reuses the name of a removed one (#5006),"On V2 tables, the partition column had two fields with the same name, so
+the values of one field were shown under both, or PyArrow raised an error
+when the types differ. Rename the older field like a V1 table does.
+
+
+Claude-Session: https://claude.ai/code/session_012FvLifvfR4zea5BrzMBJs6
+
+Co-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",2ab325da569b99aea49c855c2c2f0af43dbbc4ea,5006,false,Claude Opus 5.6,3,76,6,pyiceberg; tests
+apache/iceberg-python,c1e29655fd5e0647bd6933c84520b05de4aff679,c1e2965,Cauã Vitor,herobrinenoutch@gmail.com,2026-12-23T21:09:43Z,GitHub,noreply@github.com,2026-12-23T21:09:43Z,Fix writes after dropping the source column of a removed partition field (#5002),"A V1 table keeps a removed partition field in its spec with a void
+transform. Writes looked up the source column of that field, so they
+failed once the column was dropped from the schema.
+
+
+Claude-Session: https://claude.ai/code/session_012FvLifvfR4zea5BrzMBJs6
+
+Co-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",2a0c27cb1c180500704eab0295155c1ec8a7ac85,5002,false,Claude Opus 5.6,3,48,2,pyiceberg; tests
+apache/iceberg-python,d3895afdcdc82f0bcbcd9181b698b66962335042,d3895af,ksaiharshavinay,133778784+ksaiharshavinay@users.noreply.github.com,2026-12-23T22:17:57Z,GitHub,noreply@github.com,2026-12-23T22:17:57Z,Fix upsert treating NaN rows as changed (#4618) (#4622),"* Fix upsert treating NaN rows as changed (#4618)
+
+pc.equal never matches NaN to NaN, so _values_differ reported a row as changed whenever a float column held NaN on both sides, and re-upserting identical data rewrote the row and committed two snapshots. Treat two NaNs in a floating-point column as equal, the same way two nulls are already treated.
+
+* Pin null-to-NaN and NaN-to-null transitions in upsert tests (#4618)
+
+* Core: Fix ty errors in upsert NaN comparison
+
+The merge queue run failed ty check with invalid-argument-type on
+pc.fill_null(pc.is_nan(...), False): the pyarrow stubs type is_nan
+as returning a scalar/array/expression union and False does not
+satisfy the coalesce type variable bound. Cast both arguments the
+same way main casts fill_null(pc.equal(...), cast(Any, False)), and
+cast equal in the following pc.or_ for its overloads. Typing only,
+no runtime change.",c1e29655fd5e0647bd6933c84520b05de4aff679,4622,false,,2,55,2,pyiceberg; tests
+apache/iceberg-python,f03eef111d0861cb3b650c7ec3ad6f02d3801fe8,f03eef1,dawit,35230675+dawit0905@users.noreply.github.com,2026-12-23T22:58:28Z,GitHub,noreply@github.com,2026-12-23T22:58:28Z,Check partition names against the schema a commit is applied to (#4780),"* Check partition names against the schema a commit is applied to
+
+UpdateSpec and UpdateSchema check partition names against the metadata
+their handle loaded, and neither commit asserts what the other change
+touches, so a stale handle could commit a partition field and a column
+of the same name, which Java then cannot load. Check the names where
+Java's TableMetadata.Builder does: a newly added spec against the
+current schema, and every spec against a schema set as current.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+
+* Combine nested with statements flagged by SIM117
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Trigger CI
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",d3895afdcdc82f0bcbcd9181b698b66962335042,4780,false,Isaac; Fokko Driesprong,3,98,2,pyiceberg; tests
+apache/iceberg-python,72def0398e6d8a293183ceb88675ebe3fb462c42,72def03,Faisal Sharif,143749181+faisal37990@users.noreply.github.com,2026-12-23T23:04:18Z,GitHub,noreply@github.com,2026-12-23T23:04:18Z,Drop deleted-only parent manifests in _OverwriteFiles (#4631),"Drop deleted-only manifests from parent snapshot in _OverwriteFiles
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",f03eef111d0861cb3b650c7ec3ad6f02d3801fe8,4631,false,Fokko Driesprong; Isaac,2,108,2,pyiceberg; tests
+apache/iceberg-python,10b36ead00fe7cb9c100159501b260f827e911fd,10b36ea,Sowmya Nagaraj,sowmyanagaraj1027@gmail.com,2026-12-23T23:07:19Z,GitHub,noreply@github.com,2026-12-23T23:07:19Z,Re-enable the missing-union-attribute ty rule   (#4824),"* initial commit
+
+* gaurd tighten
+
+* pr comments
+
+* pr
+
+* merge conflicts and CI
+
+* ci
+
+* runtime attribute
+
+* typecheck
+
+---------
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",72def0398e6d8a293183ceb88675ebe3fb462c42,4824,false,Fokko Driesprong,13,82,49,pyiceberg; pyproject.toml; tests
+apache/iceberg-python,ee2dbd1ef9ec3ebc6c5823cff15c5435bad2c679,ee2dbd1,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-23T23:30:44Z,GitHub,noreply@github.com,2026-12-23T23:30:44Z,List the nested leaf columns in readable_metrics (#5012),"* List the nested leaf columns in readable_metrics
+
+readable_metrics in inspect.entries() and the files tables came from the top-level
+fields, so struct, list and map columns showed all-null metrics and their leaves were
+missing. Build it from every primitive field, keyed by full name and sorted by name,
+like Java's MetricsUtil.readableMetricsSchema.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Update wording
+
+Co-authored-by: Yuya Ebihara <ebyhry@gmail.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Yuya Ebihara <ebyhry@gmail.com>",10b36ead00fe7cb9c100159501b260f827e911fd,5012,false,Isaac; Yuya Ebihara; Fokko Driesprong,3,81,29,pyiceberg; tests
+apache/iceberg-python,34289b2cd635223891d677028459c756a93cc078,34289b2,Prince Nzamuwe,princenzmw@gmail.com,2026-12-24T06:44:21Z,GitHub,noreply@github.com,2026-12-24T06:44:21Z,Build: Enable ruff PT030 and PT031 rules (#5015),,ee2dbd1ef9ec3ebc6c5823cff15c5435bad2c679,5015,false,,4,9,8,pyproject.toml; tests
+apache/iceberg-python,351498baf136d284bc1d5ea10ff77c34f7654a6f,351498b,ksaiharshavinay,133778784+ksaiharshavinay@users.noreply.github.com,2026-12-24T06:45:07Z,GitHub,noreply@github.com,2026-12-24T06:45:07Z,Core: Keep In/NotIn literals when given a generator (#5010),"* Core: Keep In/NotIn literals when given a generator
+
+In.__new__ and NotIn.__new__ materialize the literals to decide whether the predicate collapses, then SetPredicate.__init__ iterated the same object again. A generator was exhausted by then, so In with a generator silently became an empty predicate binding to AlwaysFalse, and NotIn to AlwaysTrue. Keep the set built in __new__ on the instance and reuse it in __init__ for one-shot iterators.
+
+* Core: Fix mypy annotation error in In/NotIn iterator test
+
+mypy cannot infer the element type of (i for i in []); use iter([]) for the empty one-shot case, which covers the same collapse to AlwaysTrue.",34289b2cd635223891d677028459c756a93cc078,5010,false,,2,33,5,pyiceberg; tests
+apache/iceberg-python,11f41ad269bd7af064f55a45b12ea2b10681659b,11f41ad,akashdeep62992-star,akashdeep62992@gmail.com,2026-12-24T09:24:48Z,GitHub,noreply@github.com,2026-12-24T09:24:48Z,PyArrow: Read geometry and geography columns stored as binary (#5023),"Without geoarrow-types, PyArrow reads the Parquet GEOMETRY and GEOGRAPHY columns as plain binary, and the scan failed with ""Cannot promote binary to geometry"". Project binary to the geospatial types when reading, as the values are WKB in both cases. promote() and the write path are unchanged.",351498baf136d284bc1d5ea10ff77c34f7654a6f,5023,false,,3,183,3,mkdocs; pyiceberg; tests
+apache/iceberg-python,c3664c4ec0ec1c97ab281b4dc194edddc992249c,c3664c4,Yuya Ebihara,ebyhry@gmail.com,2026-12-24T09:29:41Z,GitHub,noreply@github.com,2026-12-24T09:29:41Z,Support purge_table in HiveCatalog (#5017),,11f41ad269bd7af064f55a45b12ea2b10681659b,5017,false,,3,14,10,pyiceberg; tests
+apache/iceberg-python,44af077d950411d17a170c3a169c50f6f8a6a057,44af077,Noritaka Sekiyama,noritaka.sekiyama@databricks.com,2026-12-24T09:40:16Z,GitHub,noreply@github.com,2026-12-24T09:40:16Z,Upgrade the format version when set_properties sets format-version (#4777),"* Upgrade the format version when set_properties sets format-version
+
+Setting the format-version property stored it as a plain table property
+without changing the table's format version. Route it to
+upgrade_table_version instead, as Java's TableMetadata.replaceProperties
+does, and reject values that are not integers.
+
+Generated-by: Claude Code
+
+* Address review: reject empty format-version and commit the upgrade once
+
+An empty or None format-version was dropped silently while other
+non-integer values raised; reject it as Java does. Stage the format
+upgrade and the remaining properties together, so an autocommit
+transaction makes one catalog commit instead of two.
+
+Generated-by: Claude Code
+
+* Address review: take an int format version and test through a real catalog
+
+The format-version helper takes an int, so set_properties no longer needs a
+cast. The single-commit test now checks the metadata log of an in-memory
+catalog instead of mocking commit_transaction, and a new test covers a
+downgrade through set_properties.
+
+Generated-by: Claude Code
+
+* Close the catalog in the set_properties commit test
+
+The test created an in-memory catalog without closing it, so its sqlite
+connection raised a ResourceWarning on Python 3.13 that failed whichever
+test was running when it was collected. Use the catalog fixture, which
+closes it.
+
+Generated-by: Claude Code",c3664c4ec0ec1c97ab281b4dc194edddc992249c,4777,false,,2,72,4,pyiceberg; tests

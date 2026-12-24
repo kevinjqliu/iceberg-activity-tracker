@@ -10858,3 +10858,44 @@ explicit snapshots=all parameter, so only send snapshots=refs when
 requested.",2b437403b58a80b127e91e0f6991544f8e194c3d,1252,false,,2,22,4,src
 apache/iceberg-cpp,8332a267d7ec8bc96eb4ffe83d071af4004ba47c,8332a26,Gang Wu,ustcwg@gmail.com,2026-12-21T20:18:03+08:00,GitHub,noreply@github.com,2026-12-21T20:18:03+08:00,fix(scan): use the current schema when a snapshot has no schema ID (#1267),,7f3c214131bb274f8db56837e765678c02499cb2,1267,false,,2,26,1,src
 apache/iceberg-cpp,0730fd155170ba131711caecfd6a38b160078c97,0730fd1,Manu Zhang,OwenZhang1990@gmail.com,2026-12-21T22:08:43+08:00,GitHub,noreply@github.com,2026-12-21T22:08:43+08:00,chore: bump version to 0.6.0-SNAPSHOT (#1266),,8332a267d7ec8bc96eb4ffe83d071af4004ba47c,1266,false,,2,2,2,CMakeLists.txt; cmake_modules
+apache/iceberg-cpp,d39207af5933098497b7b580834b3c511f53fb71,d39207a,Manu Zhang,OwenZhang1990@gmail.com,2026-12-23T23:30:39+08:00,GitHub,noreply@github.com,2026-12-23T23:30:39+08:00,fix(metadata): require a table UUID starting with format v2 (#1230),"### Rationale for this change
+
+The Iceberg spec requires a table UUID starting in v2. Iceberg C++ could still load v2 and v3 metadata with an omitted or null `table-uuid`.
+
+### What changes are included in this PR?
+
+Shared table metadata validation enforces the UUID requirement. A v1 table without a UUID can still load. When it upgrades, the builder records `assign-uuid` before `upgrade-format-version` so the catalog receives both updates.
+
+### How were these changes tested?
+
+Regression tests cover omitted and null UUIDs in on-disk metadata across v1–v3, UUIDv7 generation on creation and upgrade, and retention of an existing UUIDv4 during an upgrade. All 343 tests in `table_test` and the applicable pre-commit hooks passed locally. GitHub skipped the checks on the current draft head.
+
+### Are there any user-facing changes?
+
+Reading or writing v2 and v3 metadata requires a table UUID. Automatically assigned table UUIDs use UUIDv7.
+
+### Was AI used for this PR?
+
+Codex assisted with implementation and testing and reviewed the changes.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",0730fd155170ba131711caecfd6a38b160078c97,1230,false,,4,68,6,src
+apache/iceberg-cpp,94cc03044451060eb5c36a7912cd37d50145cfae,94cc030,Manu Zhang,OwenZhang1990@gmail.com,2026-12-23T23:42:30+08:00,GitHub,noreply@github.com,2026-12-23T23:42:30+08:00,docs: clarify testing guidance in PR template (#1275),,d39207af5933098497b7b580834b3c511f53fb71,1275,false,,1,5,0,.github
+apache/iceberg-cpp,8ae3a11edae8e8a7cc841040323e29c09155b26a,8ae3a11,YangJie,yangjie01@baidu.com,2026-12-23T10:54:56-05:00,GitHub,noreply@github.com,2026-12-23T23:54:56+08:00,fix(expression): preserve transform predicates on identity partitions (#1239),"Transform::Project and Transform::ProjectStrict dispatched identity
+partition fields straight to IdentityProject without the Term::Kind::
+kTransform guard the bucket/truncate/temporal branches have, so a row
+filter on a transform of a source column (e.g. truncate(i,10) = 10)
+was rewritten as a predicate on the raw partition value i. The
+inclusive projection then skipped partitions that contain matching rows
+(truncate(i,10)=10 wrongly constrained i==10, dropping i=11..19), and
+the strict projection accepted files whose rows do not all match.
+Guard the identity branches like their siblings: project only when the
+term's transform is also identity, otherwise no projection (inclusive
+keeps all partitions, strict contributes nothing).
+
+Note: Iceberg Java's Identity.project has the same unguarded rewrite on
+main; this fix is a deliberate divergence, not a port. Matching
+transforms (identity(identity(x))) still project via RemoveTransform,
+which is byte-identical to IdentityProject for that case.",94cc03044451060eb5c36a7912cd37d50145cfae,1239,false,,8,161,115,src

@@ -37674,3 +37674,82 @@ Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
 
 Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
 Co-authored-by: Isaac <no-reply@databricks.com>",5348e32488ba2276b15265d705f28ee2991b3cda,3992,false,Matt Butrovich; Isaac,6,437,2,.github; Cargo.lock; Cargo.toml; Makefile; crates
+apache/iceberg-rust,a267869ddde650d76c62f7692a488ec20a04b505,a267869,NingLin Liu,x07514475479@gmail.com,2026-12-23T13:18:30Z,GitHub,noreply@github.com,2026-12-23T13:18:30Z,fix(rest): send spec-id 0 in create_table when the partition spec has none (#3530),"* fix(rest): send spec-id 0 in create_table when the partition spec has none
+
+* ci: re-run checks now that the ASF allowlist check is fixed on main
+
+* test(rest): update create_table spec-id test to the current session catalog API
+
+---------
+
+Co-authored-by: NingLin Liu <224592858+ninglinLiu@users.noreply.github.com>
+Co-authored-by: blackmwk <257669749+blackmwk@users.noreply.github.com>",af26ca577ca6faa7b4dd1f3f1105695246ea5ef7,3530,false,NingLin Liu; blackmwk,1,64,1,crates
+apache/iceberg-rust,63ceaa4117f38f999b7029d76e29ecfb547c6aa6,63ceaa4,Shu Kutsuzawa,cappyzawa@gmail.com,2026-12-23T15:10:44Z,GitHub,noreply@github.com,2026-12-23T15:10:44Z,fix(reader): skip unused page index preloads (#3357),"* fix(reader): skip page indexes for scan tasks without predicates or deletes
+
+A scan task decided whether it needed the page index, but the decision
+never reached the metadata read: the column and offset index policies
+were applied after it and defaulted to true, so every task loaded and
+decoded both indexes. Row selection is disabled by default precisely
+because parsing the page index can cost more than it saves.
+
+The page index is only used through a row selection, which a task
+without a predicate or deletes never builds, so such a task now skips
+both indexes. Tasks with a predicate or deletes keep loading both,
+since Parquet also uses the offset index to fetch only the selected
+pages. The page index flag, which the later policies always overrode,
+is removed so the decision lives in one place.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* fix(reader): skip column indexes when row selection is disabled
+
+Column indexes are unused when page-level row selection is disabled. Disable their preload for those tasks while preserving the offset index policy, and verify index I/O and scan results with both row selection settings.
+
+Co-authored-by: Codex <noreply@openai.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* test(reader): expect opens without a predicate to skip page indexes
+
+The open_progress tests pinned the bytes an open reads with the page
+indexes included. A scan task without a predicate no longer preloads
+them, so each open now reads 33 bytes less, the column and offset index
+lengths of the test file.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* fix(reader): skip column indexes for positional deletes alone
+
+Positional deletes select rows by position without consulting column
+statistics. Only preload column indexes when row selection is enabled
+and a scan predicate or equality delete can use them. Cover the preload
+policies for positional, equality, and mixed deletes in a table-driven test.
+
+Co-authored-by: Codex <noreply@openai.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+---------
+
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Codex <noreply@openai.com>",a267869ddde650d76c62f7692a488ec20a04b505,3357,false,Claude; Codex,3,167,17,crates
+apache/iceberg-rust,892e78ad1e3dbcff273407594f3323170c1ab346,892e78a,Samarth Jaiswal,101511954+SAMARTHJAISWAL@users.noreply.github.com,2026-12-24T00:58:12Z,GitHub,noreply@github.com,2026-12-24T00:58:12Z,fix(spec): reject a required field of type unknown when parsing a schema (#4015),"* fix(spec): reject a required field of type unknown when parsing a schema
+
+* test(spec): cover unknown map keys and optional unknown container fields",63ceaa4117f38f999b7029d76e29ecfb547c6aa6,4015,false,,2,94,3,crates
+apache/iceberg-rust,8393bbc0ddd56b92be48be7b53a757c47e9a848a,8393bbc,Akshat Lakhera,akshatlnct2024@gmail.com,2026-12-24T08:39:00Z,GitHub,noreply@github.com,2026-12-24T08:39:00Z,perf(encryption): encrypt full blocks directly from AesGcmFileWrite input (#3985),"* perf(encryption): encrypt full blocks directly from AesGcmFileWrite input
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>
+
+* Cover the drain path in the poisoned write test and check full blocks skip the buffer
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>
+
+---------
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>",892e78ad1e3dbcff273407594f3323170c1ab346,3985,false,,1,88,7,crates
+apache/iceberg-rust,acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,acfdc7f,watermelon,162115380+hieuvu0611@users.noreply.github.com,2026-12-24T09:45:01Z,GitHub,noreply@github.com,2026-12-24T09:45:01Z,fix(arrow): collect row filter fields from residual predicate (#4041),"* fix(arrow): collect row filter fields from residual predicate
+
+Resolve the row filter projection from the predicate after folding missing fields so dropped nested leaves cannot shift the column indices. Cover the wrong-row and panic cases reported in #3941.
+
+* test(arrow): clarify folded row filter regression cases",8393bbc0ddd56b92be48be7b53a757c47e9a848a,4041,false,,2,95,3,crates
