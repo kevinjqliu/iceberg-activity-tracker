@@ -10899,3 +10899,41 @@ Note: Iceberg Java's Identity.project has the same unguarded rewrite on
 main; this fix is a deliberate divergence, not a port. Matching
 transforms (identity(identity(x))) still project via RemoveTransform,
 which is byte-identical to IdentityProject for that case.",94cc03044451060eb5c36a7912cd37d50145cfae,1239,false,,8,161,115,src
+apache/iceberg-cpp,65a1c4436577f502511a6d141784b4a4f31687ba,65a1c44,Gang Wu,ustcwg@gmail.com,2026-12-24T22:57:30+08:00,GitHub,noreply@github.com,2026-12-24T22:57:30+08:00,feat(cli): add a basic iceberg-cli tool (#1274),,8ae3a11edae8e8a7cc841040323e29c09155b26a,1274,false,,16,1216,3,.github; CMakeLists.txt; README.md; tools
+apache/iceberg-cpp,ed57d4f8d6f7416ce5481c54f0c5c56386b84176,ed57d4f,Hyeonho Kim,jwalag87@gmail.com,2026-12-25T15:17:49+09:00,GitHub,noreply@github.com,2026-12-25T14:17:49+08:00,fix: allow missing field id when version is 1 and partition specs (#1272),"### Rationale for this change
+
+### What changes are included in this PR?
+
+In the v1, partition-specs can exist and field-id is optional. But current implementation ignore that field-id is optional in the v1. So my changes makes field-id is optional.
+
+As spec said, I assigned empty field-id starting from 1000.
+
+Additionally, I added validation of assigning field-id. current implementation doesn't.
+
+We can't distinguish field-id is valid or not. We can't decide what is valid between assigned field-id and. stored field-id. So I propose all partition specs has spec-id or all empty is valid.
+
+ref: [spec](https://iceberg.apache.org/spec/#partition-specs)
+
+#### Alternatives Considered
+
+I considered adding new field ""allow_field_id_missing"" to ""PartitionSpecFromJson"" like already did.
+But it is easy to misused. Because ""PartitionSpecFromJson"" is used other place. And later other place can use this.
+
+### How were these changes tested?
+
+Adding new test cases.
+
+### Are there any user-facing changes?
+
+Yes, When v1 partition spec has no field-id, it is ok after merged.
+
+### Was AI used for this PR?
+
+Opus 5.6.
+
+Finding source code, review code and review design how to fix. generate test code and comments.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",65a1c4436577f502511a6d141784b4a4f31687ba,1272,false,,2,206,31,src

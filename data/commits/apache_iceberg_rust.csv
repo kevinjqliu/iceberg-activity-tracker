@@ -37753,3 +37753,38 @@ apache/iceberg-rust,acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,acfdc7f,watermelon,
 Resolve the row filter projection from the predicate after folding missing fields so dropped nested leaves cannot shift the column indices. Cover the wrong-row and panic cases reported in #3941.
 
 * test(arrow): clarify folded row filter regression cases",8393bbc0ddd56b92be48be7b53a757c47e9a848a,4041,false,,2,95,3,crates
+apache/iceberg-rust,8fde49e2e22c20866c4104605422f9fc555d306e,8fde49e,Xander,zander181@googlemail.com,2026-12-24T14:41:29Z,GitHub,noreply@github.com,2026-12-24T14:41:29Z,feat(python): add AES-GCM and AGS1 stream encryption bindings (#3780),"* feat(python): add AES-GCM and AGS1 stream encryption bindings
+
+Exposes AesGcmCipher and whole-file encrypt_ags1/decrypt_ags1 in
+pyiceberg_core.encryption, so PyIceberg can use the Rust implementations.
+
+* perf(python): write AGS1 plaintext to the encrypting writer in 1 MiB chunks
+
+AesGcmFileWrite drains each block from the front of its buffer, so
+handing it a whole file in one write moved the rest of the file once per
+block.
+
+* feat(python): add AesGcmFileReader for range reads of AGS1 streams
+
+Wraps AesGcmFileRead over a seekable Python stream, so a reader such as
+a deletion vector lookup decrypts and authenticates only the blocks it
+reads instead of the whole file.
+
+* perf(python): borrow the Python bytes in encrypt_ags1 and decrypt_ags1
+
+Wraps the input in Bytes::from_owner instead of copying it, which
+removes a full copy of the stream when decrypting. BufferRead now
+converts offsets with usize::try_from, so a range a 32-bit target cannot
+address is rejected instead of truncated.
+
+* fix(python): handle short and bytearray reads in AesGcmFileReader
+
+Raw streams and pyarrow files can return fewer bytes than asked for, so
+reads now loop until the range is full or the stream ends. Each read is
+taken as PyBackedBytes, so bytearray works and a full single read is not
+copied, and a None from a non-blocking stream raises a clear error.
+
+* refactor(python): name the AGS1 block size in encrypt_ags1
+
+Says why the plaintext is written one block at a time, since a single
+write of the whole file looks equivalent and no test would catch it.",acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,3780,false,,4,577,1,Cargo.lock; bindings
