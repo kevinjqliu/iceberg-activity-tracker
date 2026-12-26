@@ -10937,3 +10937,20 @@ Finding source code, review code and review design how to fix. generate test cod
 
 - [x] Human (PR author)
 - [x] AI",65a1c4436577f502511a6d141784b4a4f31687ba,1272,false,,2,206,31,src
+apache/iceberg-cpp,4681c91ebe058193fb067555514aa086910533ed,4681c91,YangJie,yangjie01@baidu.com,2026-12-26T04:25:30-05:00,GitHub,noreply@github.com,2026-12-26T17:25:30+08:00,fix(metadata): keep the partition spec when replaying a staged create (#1279),"### Rationale for this change
+
+A partitioned table created through `StageCreateTable` and `Commit()` ends up unpartitioned, with no error. When a create transaction starts, `ChangesForCreate` keeps the table's spec only if its spec id is not the initial id, but a new table's spec always has the initial id, so it is always replaced with `PartitionSpec::Unpartitioned()`. Every catalog's staged create goes through this path, and the REST catalog sends the unpartitioned spec to the server.
+
+Closes #1278.
+
+### What changes are included in this PR?
+
+`ChangesForCreate` now keeps the spec when `!spec->IsUnpartitioned()`, matching Java's [`RESTSessionCatalog.createChanges`](https://github.com/apache/iceberg/blob/main/core/src/main/java/org/apache/iceberg/rest/RESTSessionCatalog.java), which checks `spec.isPartitioned()`. A spec made only of void transforms still becomes unpartitioned, as before and as in Java.
+
+### How were these changes tested?
+
+`InMemoryCatalogTest.StageCreatePartitionedTable` stages a table partitioned by `bucket(8, x)`, commits it, reloads it, and checks that the committed spec equals the requested one (spec id, source id, field id, name and transform) and that `last_partition_id` is 1000. On main the reloaded spec is unpartitioned and `last_partition_id` is 999.
+
+### Are there any user-facing changes?
+
+Staged creates now keep the requested partition spec. Tables already created this way are not changed.",ed57d4f8d6f7416ce5481c54f0c5c56386b84176,1279,false,,2,27,1,src
