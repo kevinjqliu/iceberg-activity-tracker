@@ -10954,3 +10954,106 @@ Closes #1278.
 ### Are there any user-facing changes?
 
 Staged creates now keep the requested partition spec. Tables already created this way are not changed.",ed57d4f8d6f7416ce5481c54f0c5c56386b84176,1279,false,,2,27,1,src
+apache/iceberg-cpp,5557a37c32d8e480edf5a908b89dd8fc2a0da75f,5557a37,wzhuo,wngzhuo@gmail.com,2026-12-26T23:21:56+08:00,GitHub,noreply@github.com,2026-12-26T23:21:56+08:00,fix: check fail-any-delete on filtered deleted files (#1258),"FailAnyDelete() pushed the strict-delete flag into both manifest filter managers,
+so the check ran while scanning entries. A manifest whose filtering result was
+cached from an earlier apply attempt skips ShouldDelete(), which could miss a
+deletion after the flag was enabled. The error also reported a partition path
+instead of the files Java reports.
+
+Keep the flag on MergingSnapshotUpdate and validate the data and delete managers'
+deleted-file sets after both FilterManifests() calls, before writing or merging
+manifests. Format locations deduplicated in first-seen order and use Java's
+distinct messages for data files and delete files. The manager-level
+FailAnyDelete() API remains for direct unit tests.
+
+Remove the ReplacePartitions translation that rewrote the error into a
+partition-conflict message; Java surfaces the delete error unchanged.",4681c91ebe058193fb067555514aa086910533ed,1258,false,,6,68,38,src
+apache/iceberg-cpp,8b40316427d81cc849956566810162059619717f,8b40316,Xinli Shang,xinlishang@gmail.com,2026-12-27T00:28:12+09:00,GitHub,noreply@github.com,2026-12-26T23:28:12+08:00,feat(encryption): add EncryptingFileIO (#1207),"EncryptingFileIO is the FileIO of an encrypted table: the catalog's
+FileIO paired with the table's EncryptionManager. Plain calls pass
+through unchanged (unencrypted files, and Parquet files, which are
+encrypted natively). AES GCM Stream files are handled as follows:
+
+- ForFile(io, key_metadata) / ForKeyMetadata(key_metadata): a decrypting
+  view for a file whose key metadata is known (manifests, Avro data
+  files, Puffin files). It wraps the raw file in an EncryptedInputFile
+  and decrypts it through EncryptionManager::Decrypt.
+- NewEncryptingOutputFile(path): wraps a new output file through
+  EncryptionManager::Encrypt and returns the EncryptedOutputFile, whose
+  key metadata the caller records once writing is complete. This mirrors
+  Java's EncryptingFileIO.newEncryptingOutputFile.
+
+The Arrow I/O adapter unwraps an EncryptingFileIO for plain reads and
+writes, so Arrow file systems keep their fast path.",5557a37c32d8e480edf5a908b89dd8fc2a0da75f,1207,false,,11,711,5,.github; src
+apache/iceberg-cpp,89d4cf91a6d574c576b16c7a46b7a86188cbed8c,89d4cf9,YangJie,yangjie01@baidu.com,2026-12-26T11:16:38-05:00,GitHub,noreply@github.com,2026-12-27T00:16:38+08:00,fix(catalog): return AlreadyExists when registering a duplicate table (#1282),,8b40316427d81cc849956566810162059619717f,1282,false,,2,24,4,src
+apache/iceberg-cpp,d33007c0c6d6e67b6f233f8c0aeb655328345eb4,d33007c,Gang Wu,ustcwg@gmail.com,2026-12-27T08:09:38+08:00,GitHub,noreply@github.com,2026-12-27T08:09:38+08:00,refactor(encryption)!: simplify the EncryptingFileIO API (#1285),"Follow-up to #1207. Validate both arguments in Combine and keep the
+downcast local to the Arrow adapter.",89d4cf91a6d574c576b16c7a46b7a86188cbed8c,1285,false,,5,70,66,src
+apache/iceberg-cpp,657fcd568424fcb11376fd1c9bbb5ff9fbcc70b8,657fcd5,Junwang Zhao,zhjwpku@gmail.com,2026-12-27T08:15:48+08:00,GitHub,noreply@github.com,2026-12-27T08:15:48+08:00,feat(rest): retry transient HTTP failures in the REST client (#1060),"feat(rest): retry transient HTTP failures in the REST client (#1060)
+
+A transient HTTP failure currently fails a REST catalog operation on the
+first attempt. Retrying a commit or a delete blindly can also hide an
+unknown outcome or remove a table recreated under the same name.
+
+Authenticate once and reuse the same request across synchronous
+cpr::Session attempts. Keep the existing connection and per-attempt
+timeout behavior.
+
+- GET and HEAD retry HTTP 408, 429, 500, 502, 503 and 504, and retry
+  recoverable I/O failures that occur before the final response headers
+  are complete.
+- POST retries only HTTP 429. A 503 with Retry-After still reaches the
+  error handler as an unknown commit outcome.
+- DELETE and form POSTs run once. OAuth token refresh manages its own
+  retries.
+- Status retries honor Retry-After or use exponential backoff with
+  jitter. I/O retries have no delay. Rejected proxy CONNECT responses
+  are not retried.
+
+Read rest.client.max-retries and rest.client.user-agent from catalog
+properties. The default retry limit is 5. Reject a table UUID change
+when refreshing metadata so a commit retry cannot apply updates to a
+replacement table.",d33007c0c6d6e67b6f233f8c0aeb655328345eb4,1060,false,,17,1286,356,mkdocs; src
+apache/iceberg-cpp,284e2e6bbb231aca6b6ce6d1a222aa988edc9f26,284e2e6,wzhuo,wngzhuo@gmail.com,2026-12-27T17:15:24+08:00,GitHub,noreply@github.com,2026-12-27T17:15:24+08:00,perf: read the parent manifest list once per Apply (#1269),Share a SnapshotReader between data and delete filtering and pass manifest spans instead of temporary vectors of pointers. Verify that required-delete validation still runs with an empty manifest span.,657fcd568424fcb11376fd1c9bbb5ff9fbcc70b8,1269,false,,5,73,82,src
+apache/iceberg-cpp,b8a874770966ffcbaed726dd3a1147b84c7a0a42,b8a8747,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T17:41:35+08:00,GitHub,noreply@github.com,2026-12-27T17:41:35+08:00,chore(deps): bump the codeql-action group with 2 updates (#1288),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.6 to 4.39.7
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)
+
+Updates `github/codeql-action/analyze` from 4.39.6 to 4.39.7
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",284e2e6bbb231aca6b6ce6d1a222aa988edc9f26,1288,false,dependabot[bot],1,2,2,.github
+apache/iceberg-cpp,48d30fad49a388a50003f804a0d77cc030ff5511,48d30fa,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T17:42:10+08:00,GitHub,noreply@github.com,2026-12-27T17:42:10+08:00,chore(deps): bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.7 (#1289),"chore(deps): bump apache/infrastructure-actions/allowlist-check
+
+Bumps [apache/infrastructure-actions/allowlist-check](https://github.com/apache/infrastructure-actions) from 1.0.4 to 1.0.7.
+- [Commits](https://github.com/apache/infrastructure-actions/compare/47b297bbe90f580139129bee531bd84bd95b7f5d...1d6e74b9ba1fabe9acbb7d3746d5b511692e60a3)
+
+---
+updated-dependencies:
+- dependency-name: apache/infrastructure-actions/allowlist-check
+  dependency-version: 1.0.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",b8a874770966ffcbaed726dd3a1147b84c7a0a42,1289,false,dependabot[bot],1,1,1,.github
