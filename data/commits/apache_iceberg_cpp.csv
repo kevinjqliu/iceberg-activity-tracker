@@ -11057,3 +11057,55 @@ updated-dependencies:
 
 Signed-off-by: dependabot[bot] <support@github.com>
 Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",b8a874770966ffcbaed726dd3a1147b84c7a0a42,1289,false,dependabot[bot],1,1,1,.github
+apache/iceberg-cpp,b06b5f8cb111d142ad44c51645ac9e52ade772ab,b06b5f8,Manu Zhang,OwenZhang1990@gmail.com,2026-12-27T23:16:13+08:00,GitHub,noreply@github.com,2026-12-27T23:16:13+08:00,fix(manifest): decode UUID and fixed partition values (#1287),,48d30fad49a388a50003f804a0d77cc030ff5511,1287,false,,2,46,0,src
+apache/iceberg-cpp,0c6cbbdd986758328ff2e68cce242b70abbd5d05,0c6cbbd,wzhuo,wngzhuo@gmail.com,2026-12-28T00:00:51+08:00,GitHub,noreply@github.com,2026-12-28T00:00:51+08:00,refactor: extract ReachableFileUtil from ExpireSnapshots (#1214),"Move the logic that locates files reachable from table metadata into a
+standalone ReachableFileUtil, so later maintenance actions can reuse it.
+The refactor preserves the existing cleanup behavior.
+
+Add ReachableFileUtil with:
+- MetadataFileLocations, ManifestListLocations and StatisticsFilesLocations
+  to collect the metadata, manifest list and statistics files of a table.
+  MetadataFileLocations can follow the metadata log into previous metadata
+  files when recursive is set.
+- ReachableManifests and ManifestsForSnapshots to read manifest lists and
+  deduplicate the manifests they reference by path.
+- LiveFileLocations and LiveFileLocationsForManifests to read the live
+  data and delete file paths of manifests, resolving each manifest's own
+  partition spec instead of building a map of all specs.
+
+ExpireSnapshots' reachable cleanup now reads manifests and live files
+through ReachableFileUtil, and its incremental cleanup resolves a single
+partition spec per manifest instead of all specs.",b06b5f8cb111d142ad44c51645ac9e52ade772ab,1214,false,,7,563,51,src
+apache/iceberg-cpp,e95ca6d2503df8953a53fe328a888d2465b21fc4,e95ca6d,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T10:48:57+09:00,GitHub,noreply@github.com,2026-12-28T09:48:57+08:00,Build: Bump apache/infrastructure-actions/allowlist-check to 1.0.8 (#1296),,0c6cbbdd986758328ff2e68cce242b70abbd5d05,1296,false,,1,1,1,.github
+apache/iceberg-cpp,42bc77feb1e437fce94c50a648f8d805990b4724,42bc77f,Manu Zhang,OwenZhang1990@gmail.com,2026-12-28T17:35:02+08:00,GitHub,noreply@github.com,2026-12-28T17:35:02+08:00,fix(avro): consume null union branches in the direct decoder (#1284),"Advance the resolving decoder past a null union branch before reading
+the next field. Cover a nullable name followed by a required ID using
+a complete name mapping in both reader modes.
+
+Co-authored-by: Codex <codex@openai.com>",e95ca6d2503df8953a53fe328a888d2465b21fc4,1284,false,Codex,2,33,0,src
+apache/iceberg-cpp,36f45921f8a20c49737cb8dfe995acd04c3469f2,36f4592,Manu Zhang,OwenZhang1990@gmail.com,2026-12-28T17:49:42+08:00,GitHub,noreply@github.com,2026-12-28T17:49:42+08:00,fix(avro): preserve map encodings when applying name mappings (#1283),"### Rationale for this change
+
+The Avro reader can reject a map in a file without field IDs even when the name mapping is complete. Rebuilding the schema adds a duplicate string key to native maps and drops the `map` logical type from arrays of key-value records.
+
+### What changes are included in this PR?
+
+- For native maps, keep the string key that Avro creates, add only the value node and store `key-id` and `value-id` together where projection reads them.
+- For array-backed maps, preserve the logical type so projection recognizes the entries as key-value pairs.
+
+### How were these changes tested?
+
+- `ApplyNameMappingToMap` and `ApplyNameMappingToArrayBackedMap` verify the rebuilt schemas and project both encodings.
+- `ReadNestedFieldsWithNameMappingWithoutFieldIds` reads populated and empty maps alongside structs and lists with both reader implementations.
+- `RejectMapWithUnmappedKeyOrValue` and `RejectArrayBackedMapWithUnmappedValue` check that a projected map with an incomplete child mapping still fails.
+
+### Are there any user-facing changes?
+
+Scans can read both map encodings from imported Avro files with complete name mappings.
+
+### Was AI used for this PR?
+
+Yes. AI generated the initial code. Codex helped revise it, write regression tests, run validation and draft this description.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",42bc77feb1e437fce94c50a648f8d805990b4724,1283,false,,3,273,15,src

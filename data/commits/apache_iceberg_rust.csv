@@ -37788,3 +37788,73 @@ copied, and a None from a non-blocking stream raises a clear error.
 
 Says why the plaintext is written one block at a time, since a single
 write of the whole file looks equivalent and no test would catch it.",acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,3780,false,,4,577,1,Cargo.lock; bindings
+apache/iceberg-rust,6813055ac6b0c9386d100f2a65a8d06d3f6be4a7,6813055,Xander,zander181@googlemail.com,2026-12-27T23:58:43Z,GitHub,noreply@github.com,2026-12-27T23:58:43Z,feat(transaction): add ReplaceTableAction for REPLACE TABLE (#3778),"* feat(transaction): add ReplaceTableAction for REPLACE TABLE
+
+Replaces the schema, partition spec and sort order through
+build_replacement and asserts the base it replaced, including main, so
+the first-requirement rule drops the main assertion of the append that
+adds the new contents. staged_table gives writers the replaced schema
+and spec. A retry recomputes the replacement against the refreshed table
+and fails without retrying if the table was recreated or the ids would
+differ from the staged table.
+
+Part of #3056.
+
+* refactor: move the replacement layout check into a function
+
+* feat(transaction): commit the staged replacement on retry, as Java does
+
+Retries send the replacement computed against the transaction's table
+instead of recomputing it, so concurrent column drops no longer change
+its ids. Like Java, it resets main, the current schema, default spec and
+default sort order when the staged changes leave them out, and fails if
+the last assigned column or partition ids moved. Unlike Java, it also
+fails when the catalog would renumber the staged spec or sort order.
+
+* test: assert replace table outcomes one at a time
+
+* docs: say which case each replace table guard catches
+
+* fix: return the Result of Table::with_metadata from staged_table
+
+* feat(transaction): reject a replace that is not the first action
+
+Applying ReplaceTableAction to a transaction that already has actions now
+returns PreconditionFailed instead of committing a broken table or failing
+with a misleading conflict.
+
+* test: cover the forced default spec and sort order resets in replace table
+
+* fix: build replace table on main after Table::with_metadata and commit error kinds changed
+
+Builds the staged table through Table::into_builder, and raises
+ErrorKind::Commit(CommitErrorKind::Conflict) instead of the removed
+CatalogCommitConflicts.
+
+* test: check which main ref removals replace table commits
+
+* fix: report replace table guard failures as PreconditionFailed
+
+The recreated-table, new-ids and renumbered-layout checks fail before the
+catalog is asked to commit, so they are failed preconditions rather than
+catalog commit conflicts.
+
+* test: cover a real replace table retry and a v2 table
+
+A MockCatalog rejects the first commit and refreshes to a table that has
+main, so the retry re-derives the replacement. The history test now also
+runs on a v2 table.
+
+* feat(transaction): start a table replace with Transaction::replace
+
+The replace is now built with ReplaceTableAction::new and turned into a
+transaction with Transaction::replace, which takes the table from the
+action and makes the replace its only action. Nothing can come before it
+and the action can't be committed to another table's transaction, so the
+apply-time check and Transaction::replace_table go away.
+
+* chore: retrigger CI",8fde49e2e22c20866c4104605422f9fc555d306e,3778,false,,5,834,3,crates
+apache/iceberg-rust,862553e427ab7f0fd604b4e1238e65cc28a505d6,862553e,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T08:23:00Z,GitHub,noreply@github.com,2026-12-28T08:23:00Z,chore(deps): Bump apache/infrastructure-actions/allowlist-check from 1.0.0 to 1.0.8 (#4063),,6813055ac6b0c9386d100f2a65a8d06d3f6be4a7,4063,false,,1,1,1,.github
+apache/iceberg-rust,86c808f9c889eca55732aad5060f11e81c5c0298,86c808f,Christian,christian@vakamo.com,2026-12-28T11:16:15Z,GitHub,noreply@github.com,2026-12-28T11:16:15Z,feat(spec): add with_timestamp_ms to Snapshot and ViewVersion (#4022),"* feat(spec): add with_timestamp_ms to Snapshot and ViewVersion
+
+* docs(spec): say when to set the timestamp",862553e427ab7f0fd604b4e1238e65cc28a505d6,4022,false,,3,82,0,crates
