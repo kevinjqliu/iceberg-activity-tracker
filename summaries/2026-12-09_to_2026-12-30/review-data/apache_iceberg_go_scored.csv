@@ -1,0 +1,2059 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-go,406ec38241a72101be4c9d2c71fad3edc6743c08,406ec38,Vu,europeantimlapses@gmail.com,2026-12-23T10:07:40Z,GitHub,noreply@github.com,2026-12-23T10:07:40Z,fix(table): validate deletion-vector partitions during scans and rewrites (#2600),"* fix(table): validate deletion vector partitions during scan planning
+
+* test(table): reject mismatched deletion vector partitions in scans
+
+* style(table): format deletion vector partition tests
+
+* fix(table): match DV partitions after integer promotion
+
+* fix(table): match DV partitions after float promotion
+
+* fix(table): match old DV after float partition rewrite
+
+* fix(table): match historical DV partitions after column drop
+
+* style(table): use integer range in DV partition checks
+
+* refactor(table): keep partition promotion specific to DV matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover DV partition mismatches in changelog scans
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): reject mismatched DV partitions in copy-on-write deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover promoted DV partitions in changelog and rewrites
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* docs: add unreleased compatibility note
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover DV matching across promotions and typed partition values
+
+* refactor(table): centralize deletion vector matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): resolve deletion-vector specs during matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): preserve deletion vector partition matching
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",4eb99b84208935f97d25c19b7cb8dddace127516,2600,false,Minh Vu,11,944,76,table; website,119,9,128,"base; fix; important area: table; strategic: copy-on-write, deletion vector; summary signal: copy-on-write, deletion vector, deletion-vector; deletion vector signal; medium file count; large churn; multi-area change; co-authored; correctness signal; has PR number; LanceDB similarity 0.30",Kafka Connect: fix table UUID check,- fix(table): validate deletion-vector partitions during scans and rewrites (#2600) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,f5378723ed70e4ec7955cddbb7bac45b3f9475c3,f537872,Samani G. Gikandi,samani@gojulas.com,2026-12-10T17:25:31Z,GitHub,noreply@github.com,2026-12-10T17:25:31Z,feat(table): adds support for nested sort keys on the write path (#2660),"* feat(table): adds support for nested sort keys on the write path
+
+This diff adds support for writing to tables that define sort keys from
+nested struct fields.
+
+Previously attempting to write to a table with such a sort order defined
+would error. With this diff:
+
+* Tables whose sort keys are all top-level fields use arrow-go directly,
+  same as before.
+* Tables with any sort key on a nested field hoist each sort source into
+  a top-level column of a zero-copy batch, sort that with arrow-go's
+  kernel, and take the original batch's rows in the resulting order. A
+  struct child's validity ignores its parents', so a source under a
+  struct with nulls gets a new validity bitmap (the AND of its own and
+  every enclosing struct's); its other buffers are shared.
+* This implementation is entirely internal to the table package so we
+  should be able to swap it out later.
+* Sources under lists or maps are rejected w/ `ErrInvalidArgument`
+  as they are not allowed by the Iceberg spec.
+* We now set `FloatTotalOrder` on arrow's sort keys so top-level float
+  keys match the Iceberg spec's float order, same as the row comparator
+  used by sort compaction. Previously, arrow placed NaN next to nulls
+  and treated -0 as equal to 0, so tables w/ a top-level float sort key
+  now write rows w/ NaN or -0 keys in a different order. This is also
+  faster: a 64K-row float64 batch w/o nulls sorts in ~2.0 ms instead of
+  ~18.5 ms.
+
+Other Notes:
+
+* Long term we should add support to arrow-go. I am working on that (see
+  apache/arrow-go#1337) and plan to follow up w/ a change removing the
+  hoisting step if/when I get that landed.
+* Bonus: sort compaction now supports nested sort keys, via the row
+  comparator (introduced with #2345).
+* I've added `BenchmarkAppendSorted`. Appending 1M rows: top-level keys
+  run as fast as before, and a nested float64 key takes ~439 ms vs
+  ~398 ms unsorted.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* test(table): adds benchmarks comparing nested sort key strategies
+
+This diff adds the benchmarks used to choose hoisting for nested sort
+keys on the write path:
+
+* `BenchmarkSortRecordBatch` compares the row comparator w/ arrow-go's
+  sort kernel on one int64, nullable int64, float64 or string key.
+* `BenchmarkSortRecordBatchNested` sorts by a key nested in a struct,
+  w/ and w/o null parent structs, using the row comparator and
+  hoisting, against the same values in a top-level column.
+
+Other Notes:
+
+* On a 64K-row batch, a nested key sorts within ~3% of the same values
+  in a top-level column. Against the row comparator, hoisting is 46-90%
+  faster for int64/float64 keys and 15-41% faster for string keys, and
+  allocates 5-11% less.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* Revert ""test(table): adds benchmarks comparing nested sort key strategies""
+
+This reverts commit 9906bc8e7db8234029571be663915abef89eb787.
+
+These benchmarks were used to pick an approach. I'm leaving them in the
+history for posterity.
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+* fixup! feat(table): adds support for nested sort keys on the write path
+
+---------
+
+Signed-off-by: Samani G. Gikandi <samani@gojulas.com>",d5705a2031333a6e22f4602413d01fe0b616a3a0,2660,false,,11,1615,76,table; website,101,9,110,base; feature/api verb; important area: table; strategic: compaction; summary signal: compaction; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.30,Fix incorrect partition bounds calculation in manifest on deletion,- feat(table): adds support for nested sort keys on the write path (#2660) (Thanks Samani G. Gikandi!)
+apache/iceberg-go,2e380c214fffc42e931cb7c9cc1c04cc2d703fa7,2e380c2,Vu,europeantimlapses@gmail.com,2026-12-14T20:10:39Z,GitHub,noreply@github.com,2026-12-14T20:10:39Z,fix(table): reject compaction with incomplete v3 row lineage (#2663),"* fix(table): reject compaction with incomplete v3 row lineage
+
+* fix(table): preserve row lineage when compaction races an upgrade
+
+Check all groups before an atomic rewrite starts. Reject worker results and commit retries that would overwrite row IDs first assigned after the plan.
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* fix(table): preserve sequences on the first v3 compaction
+
+Legacy snapshots already carry data sequence numbers. Preserve those values in rewritten rows and let the first v3 snapshot assign row IDs.
+
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+
+* fix(table): require lineage-aware v3 compaction results
+
+A metadata-only upgrade can leave the parent unchanged while a v2 worker writes files without lineage columns. Carry lineage preservation in the worker result and validate it before staging a v3 rewrite.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): validate the lineage used by compaction workers
+
+* fix(table): preserve v3 lineage across compaction batches
+
+Check the target manifest lineage before atomic rewrites write data. Fill in first row IDs assigned by the first partial-progress batch for the remaining legacy tasks.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): keep compaction on its validated parent
+
+Hold the transaction lock from the parent check through manifest writing and staging so a rewrite cannot discard row IDs assigned by a staged append.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): keep WriteOption configuration comparable
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): reject worker results missing source row lineage
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): reject worker results with stale data sequence numbers
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): centralize compaction row lineage checks
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): keep replay lineage checks with source validation
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <europeantimelapses@gmail.com>",e0a3bd63a66e544f98cc964d4ff448656052ad81,2663,false,Minh Vu; Vu,8,837,71,table; website,95,6,101,"base; fix; important area: table; strategic: compaction, manifest, row lineage, v3; summary signal: compaction; medium file count; medium churn; multi-area change; co-authored; correctness signal; has PR number; LanceDB similarity 0.20",AWS: Merge catalog properties with properties prefixed with client.credentials-provider. <Thomas Powell>,- fix(table): reject compaction with incomplete v3 row lineage (#2663) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,ba51baa2d9540652213a0c57f30087fe9f52a974,ba51baa,Vu,europeantimlapses@gmail.com,2026-12-23T10:08:11Z,GitHub,noreply@github.com,2026-12-23T10:08:11Z,perf(manifest): reuse deflate buffers while reading entries (#2644),"* perf(manifest): reuse deflate buffers while reading entries
+
+Reuse inflater state and buffers within each manifest reader. Preserve the block size limit and release a large buffer after a much smaller block.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* docs(manifest): clarify decoder ownership for deflate reuse
+
+* test(manifest): verify deflate fixture spans multiple blocks
+
+* test(manifest): cover deflate reuse across blocks and recovery
+
+* style(test): normalize spacing between test functions
+
+* style(manifest): use integer ranges in deflate tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* docs(manifest): clarify deflate codec ownership
+
+Check codec cleanup errors in the deflate tests.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(manifest): assert buffer release after truncated blocks
+
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Vu <europeantimelapses@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",711b2fbe082ed20037406f6e7f4fd6831960e22a,2644,false,Minh Vu,3,300,6,manifest.go; manifest_deflate.go; manifest_deflate_test.go,91,7,98,base; important area: manifest; strategic: manifest; medium churn; multi-area change; co-authored; release/security/notice signal; correctness signal; has PR number; LanceDB similarity 0.22,Core: v4 table metadata location should be optional,- perf(manifest): reuse deflate buffers while reading entries (#2644) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,f4fce4e0d8e6d4493030e4a01867ff8cc5669812,f4fce4e,Vu,europeantimlapses@gmail.com,2026-12-23T10:08:39Z,GitHub,noreply@github.com,2026-12-23T10:08:39Z,fix(table): merge v2 position deletes into first v3 DV (#2624),"* fix(table): preserve v2 position deletes in first v3 DV
+
+* test(table): cover v3 upgrade delete edge cases
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): skip empty v3 position delete conversions
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): remove superseded file-scoped position deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* style(table): fix lint warnings in v3 delete conversion
+
+* refactor(table): call combined DV and legacy position seeds existing deletes
+
+* docs(table): explain legacy position delete removal retry behavior
+
+* test(table): keep existing DV when repeat delete finds no new rows
+
+* style: fix golangci-lint findings
+
+* test(table): protect untouched legacy deletes and DVs across multi-file delete
+
+* docs(table): explain v2-to-v3 delete migration and commit conflicts
+
+* docs(release): document preservation of legacy deletes after v3 upgrade
+
+* docs(table): clarify delete seeding, supersession and record invariants
+
+* refactor(table): isolate supersession of legacy deletes and prior DVs
+
+* test(table): reuse partitioned append helper and clarify DV docs
+
+* style(table): format merge-on-read tests
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): supersede deletes by replacement DV target
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): retain DV paths after Arrow batch release
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): read existing DVs before scanning merge-on-read rows
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover branch and equality deletes during DV upgrade
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): replan legacy position-delete replacement after conflict
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover legacy delete positions after new v3 DV positions
+
+* test(table): keep legacy deletes when a matched file has no new deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): retain legacy deletes without path metadata
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): cover a delete that merges both v2 and v3 deletes
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* refactor(table): track streamed position-delete paths only for v2
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): retain deletes without replacement vectors
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",ba51baa2d9540652213a0c57f30087fe9f52a974,2624,false,Minh Vu,8,861,158,table; website,87,10,97,"base; fix; important area: table; strategic: v3, variant; medium file count; large churn; multi-area change; co-authored; correctness signal; has PR number; LanceDB similarity 0.32",Kafka Connect: fix table UUID check,- fix(table): merge v2 position deletes into first v3 DV (#2624) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,85330788e10f0f48851c07992625642e69db9977,8533078,iceberg-capybara,vuhoangminh97@proton.me,2026-12-24T09:44:13Z,GitHub,noreply@github.com,2026-12-24T09:44:13Z,fix(table): validate compaction from the planning snapshot (#2680),"* fix(table): validate compaction from the planning snapshot
+
+Carry the planning snapshot through compaction so a rewrite cannot publish rows deleted after its inputs were read.
+
+Signed-off-by: Chimney Cake <359376012+kurtoskalac@users.noreply.github.com>
+
+* docs: describe snapshot selection for REST remote scans
+
+Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+
+* fix(table): stage compaction after manifest writes
+
+Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+
+* fix(table): retry compaction when snapshot history advances
+
+Report a moved metadata revision as a commit conflict and record rejected partial-progress groups. Take the initial rewrite view under the transaction lock and scope full-history retries to rewrites and expiration.
+
+Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+
+* docs(table): clarify manifest entry filter flags
+
+Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+
+* fix: address compaction review comments
+
+---------
+
+Signed-off-by: Chimney Cake <359376012+kurtoskalac@users.noreply.github.com>
+Signed-off-by: Kurtorkalacs <359376012+kurtoskalac@users.noreply.github.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Chimney Cake <359376012+kurtoskalac@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",1018d43fb8d62a3895882602366c7b0ee63659f0,2680,false,Chimney Cake; Minh Vu,17,1544,222,codec; table; website,87,8,95,"base; fix; important area: table; strategic: compaction, manifest; summary signal: compaction; medium file count; large churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.28",Kafka Connect: fix table UUID check,"- fix(table): validate compaction from the planning snapshot (#2680) (Thanks iceberg-capybara, Chimney Cake, and Minh Vu!)"
+apache/iceberg-go,b667c3fea3d9f1547ddc919a4d0834cae83c0256,b667c3f,Digvijay,digvijay.vaghela@yahoo.com,2026-12-14T19:00:30Z,GitHub,noreply@github.com,2026-12-14T19:00:30Z,perf(table): skip changelog data manifests outside added deletes (#2842),"* perf(table): skip changelog data manifests outside added deletes
+
+Deleted-row planning opened every live data manifest the partition
+filter kept whenever a snapshot added deletes. Skip a manifest whose
+spec and partition summaries cannot hold those deletes. An unpartitioned
+equality delete still reads the full set, and a path-scoped delete with
+no partition values still reads every manifest of its spec.
+
+Fixes #2370
+
+Signed-off-by: Digvijay <digvijay.vaghela@yahoo.com>
+
+* test(table): cover a position delete that names no data file
+
+Changelog pruning was only exercised for a position delete that named a
+file. A delete that does not name one is the case the manifest skip has
+to narrow, and it still leaves the other partition's manifest unread.
+The comment also records that a missing spec is kept and that more than
+inPredicateLimit partitions keeps every manifest of that spec.
+
+Signed-off-by: Digvijay <digvijay.vaghela@yahoo.com>
+
+* fix(table): match path-named changelog deletes outside pruned manifests
+
+A position delete or deletion vector that names a data file is matched
+by that path, not by its partition. A delete written before #2521 can
+carry a different partition than its file, so the file can sit in a
+manifest the partition pruning skipped. When a named file is not among
+the kept manifests, read every manifest the scan filter keeps, so the
+delete is still matched or rejected exactly as before this change.
+
+Also drop the unreachable missing-spec branch in the manifest loop and
+the partial-tuple check, which the fallback and the evaluator now cover.
+
+Signed-off-by: Digvijay <digvijay.vaghela@yahoo.com>
+
+---------
+
+Signed-off-by: Digvijay <digvijay.vaghela@yahoo.com>",cb5aba65c6c0b34ee09b4ca6e07a5590280f253b,2842,false,,2,487,8,table,83,8,91,"base; important area: table; strategic: deletion vector, manifest; summary signal: deletion vector; deletion vector signal; medium churn; has PR number; LanceDB similarity 0.25","API, Core: Add overwrite-aware table registration",- perf(table): skip changelog data manifests outside added deletes (#2842) (Thanks Digvijay!)
+apache/iceberg-go,7a97c3052b108d924913b13706babaf49a706be6,7a97c30,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:43:12Z,GitHub,noreply@github.com,2026-12-10T17:43:12Z,perf(table): morselize Parquet row groups in unordered compaction scans (#2822),"* perf(table): morselize Parquet row groups in unordered compaction scans
+
+Expand multi-row-group Parquet files into internal row-group morsels across
+the bounded unordered scan worker pool used by bin-pack compaction, keeping
+whole-file FileScanTasks untouched for compaction replacement and delete
+cleanup.
+
+Each Parquet file is prepared once (metadata, schema, filters, deletes, and
+row-group pruning with exact file-relative row offsets), and workers reuse
+their open Parquet reader across consecutive morsels of the same file.
+Ordered scans, non-Parquet files, and WithCompactionScanConcurrency(1) remain
+unchanged.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): preserve column parallelism when selected row groups are fewer than workers
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): restore Props.Parallel after GetRowGroupRecords and deduplicate row-group pruning checks
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",60c32284120f9c92824ec694ecebdaecbd4c3f69,2822,false,,8,2914,373,table,83,7,90,base; important area: table; strategic: compaction; summary signal: compaction; medium file count; large churn; correctness signal; has PR number; LanceDB similarity 0.22,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- perf(table): morselize Parquet row groups in unordered compaction scans (#2822) (Thanks Harrison Crosse!)
+apache/iceberg-go,5834f71c2f746fb99bf1d02f666304648667bbff,5834f71,Minh Vu,vuhoangminh97@gmail.com,2026-12-15T21:39:25Z,GitHub,noreply@github.com,2026-12-15T21:39:25Z,fix(table): reject snapshots missing manifest sources (#2563),"* fix(table): reject snapshots without a manifest source
+
+* test(table): align fixtures with manifest validation
+
+* test(cmd): add manifest lists to snapshot fixtures
+
+* test(cmd): write manifest list for files output
+
+* test(cmd): pass context when writing manifest fixture
+
+* fix(table): validate manifest sources in deferred snapshot parsing
+
+* test(table): preserve empty v1 manifests on snapshot round trip
+
+* test(inspect): default missing snapshot manifest sources in fixtures
+
+* test(cli): isolate snapshot manifest list fixture
+
+* docs: move snapshot note to unreleased section",654063180fc17ab7a6c67a3f72552b7905fcfb9c,2563,false,,13,233,19,cmd; table; website,80,8,88,base; fix; important area: table; strategic: manifest; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.28,Core: v4 table metadata location should be optional,- fix(table): reject snapshots missing manifest sources (#2563) (Thanks Minh Vu!)
+apache/iceberg-go,20aa71c441b0329db158271d2a84b587508f7aac,20aa71c,Tanmay Rauth,t_rauth@apple.com,2026-12-23T17:44:44Z,GitHub,noreply@github.com,2026-12-23T17:44:44Z,feat(cli): add compute-stats command (#1929) (#2921),"* feat(cli): add compute-stats command
+
+Add an iceberg compute-stats subcommand that computes NDV statistics for a
+snapshot, writes them as a Puffin statistics file, and reports the
+per-column estimates in text or JSON. Supports --snapshot-id and repeatable
+--column. The snapshot is resolved before committing so a commit retry
+cannot change which snapshot is reported.
+
+Signed-off-by: Tanmay Rauth <t_rauth@apple.com>
+
+* fix(cli): reject non-positive --snapshot-id in compute-stats
+
+WriteStatistics treats snapshot ID 0 as the current snapshot, so an
+explicit 0 committed statistics and then failed to report them. Reject
+non-positive IDs before loading the table, keep the ParseInt cause on an
+invalid ndv, and note in --column help that a run replaces the
+snapshot's statistics.
+
+Signed-off-by: Tanmay Rauth <t_rauth@apple.com>
+
+---------
+
+Signed-off-by: Tanmay Rauth <t_rauth@apple.com>",96e8feaa96b2eca6dc4ab776dc814f8130520200,2921,false,,5,676,0,cmd,80,6,86,base; feature/api verb; important area: cli; strategic: puffin; medium file count; medium churn; has PR number; LanceDB similarity 0.18,Spec: Add v4 content stats representation,- feat(cli): add compute-stats command (#1929) (#2921) (Thanks Tanmay Rauth!)
+apache/iceberg-go,e14eaf610759ae56c97870aa18a8ebaa9e047462,e14eaf6,Minh Vu,vuhoangminh97@gmail.com,2026-12-23T10:05:13Z,GitHub,noreply@github.com,2026-12-23T10:05:13Z,fix(catalog/rest): classify lost commit responses as unknown (#2553),"* fix(catalog/rest): classify lost commit responses as unknown
+
+* test(catalog/rest): distinguish pre-dispatch cancellation from unknown commits
+
+* fix(catalog/rest): handle retry dial failures conservatively
+
+* fix(catalog/rest): classify unreadable commit responses
+
+* fix(catalog/rest): classify only sent commits as unknown
+
+* style(catalog/rest): satisfy commit test lint
+
+* fix(catalog/rest): preserve commit response retry handling
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>",23d97a45cb521cfea158ced552b608c4ae704748,2553,false,,5,358,14,catalog; website,80,6,86,"base; fix; important area: catalog, rest; strategic: catalog; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.19",Spark: Enable remote scan planning with REST catalog <Eduard Tudenhoefner>,- fix(catalog/rest): classify lost commit responses as unknown (#2553) (Thanks Minh Vu!)
+apache/iceberg-go,65a4a24631752dbacd2afb4f05321b4bc268b913,65a4a24,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-20T21:24:10Z,GitHub,noreply@github.com,2026-12-20T21:24:10Z,fix(table): commit a copy-on-write delete that rewrites files as overwrite (#2929),"* fix(table): commit a copy-on-write delete that rewrites files as overwrite
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* Address review: add a compatibility note and v3 test rows, reuse test helpers
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* Move the snapshot operation test into cow_delete_conflict_test.go
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",923a63f31c8ade4297c34db18960bac0ff71dc1d,2929,false,,4,42,3,table; website,72,7,79,"base; fix; important area: table; strategic: copy-on-write, v3; summary signal: copy-on-write; multi-area change; has PR number; LanceDB similarity 0.24","Core, Hive: Detect if a view already exists when registering a table",- fix(table): commit a copy-on-write delete that rewrites files as overwrite (#2929) (Thanks riverandeye!)
+apache/iceberg-go,7d009a7f2feeb21135bab08c4698694e1ede4c1a,7d009a7,Minh Vu,vuhoangminh97@gmail.com,2026-12-11T18:24:55Z,GitHub,noreply@github.com,2026-12-11T18:24:55Z,fix(table): require manifest lists for new v2/v3 snapshots (#2567),"* fix(table): require manifest lists for new v2/v3 snapshots
+
+* test(table): cover required v2/v3 manifest lists and v1 compatibility
+
+* fix(table): scope manifest-list validation to v2 and v3
+
+* test(table): populate required snapshot manifest lists
+
+* test(table): use readable manifest lists in snapshots
+
+* fix(table): reject v1 snapshots without a manifest source
+
+* test(table): cover empty v1 manifest array across metadata round trip
+
+* test(table): write retry fixture manifest lists through table IO
+
+* test(table): write empty scanner manifest lists through table IO",12d9637d88e2af8275f7e24005e6948d8c78e76a,2567,false,,20,226,32,catalog; cmd; table,72,7,79,"base; fix; important area: table; strategic: manifest, v3; large file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.25",Control merge schema evolution via table property in Spark 4.1,- fix(table): require manifest lists for new v2/v3 snapshots (#2567) (Thanks Minh Vu!)
+apache/iceberg-go,575f3d7a1bd392346a32c5384ee8e89531a304d4,575f3d7,iceberg-capybara,vuhoangminh97@proton.me,2026-12-15T18:12:10Z,GitHub,noreply@github.com,2026-12-15T18:12:10Z,fix(table)!: inherit row IDs for v3 data file imports (#2916),"* fix(table)!: inherit row IDs for v3 data file imports
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: document v3 row ID inheritance
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",4255f68c2da8ef5bdc6fe6d250cad22ac0228d80,2916,false,Minh Vu,12,251,63,data_file_codec.go; manifest.go; manifest_test.go; table; website,71,7,78,base; fix; important area: table; strategic: v3; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,"Data, Spark, Flink: Add TCK for File Format API",- fix(table)!: inherit row IDs for v3 data file imports (#2916) (Thanks iceberg-capybara and Minh Vu!)
+apache/iceberg-go,563b1968fce9de2159a49437b52d783c28df6361,563b196,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-09T18:13:43Z,GitHub,noreply@github.com,2026-12-09T18:13:43Z,fix(table): widen narrow Arrow integers for Iceberg long partitions (#2863),"## Rationale for this change
+
+Closes issue 2668.
+
+Arrow `Int8`, `Int16`, `Int32`, `Uint8`, and `Uint16` columns pass schema validation for an Iceberg `long` column through `int`-to-`long` promotion, just like `Uint32` from PR 2658. Because `getArrowValueAsIcebergValue` still returned `int32` for those five types, bound `long` transforms (`bucket` and `truncate`) panicked on their `int64` type assertion, `identity` partitions recorded `int32` instead of `int64`, and the NDV sketch literal fallback hashed 4-byte `int32` bytes instead of 8-byte `long` bytes.
+
+## What changes are included in this PR?
+
+Widen Arrow `Int8`, `Int16`, `Int32`, `Uint8`, and `Uint16` values to `int64` in `getArrowValueAsIcebergValue` when `sourceType` is `iceberg.Int64Type`, keeping `int32` for Iceberg `int` columns. Signed values sign-extend and unsigned values zero-extend so they behave identically to Arrow `Int64` inputs, matching the Iceberg spec's 64-bit bucket hashing and single-value serialization rules and Iceberg Java's `BucketLong` / `TruncateLong`.
+
+## Are these changes tested?
+
+Added regression tests covering `Int8`, `Int16`, `Int32`, `Uint8`, and `Uint16` across boundary values (including `-1` for sign extension) for both `long` and `int` source columns:
+
+- Value conversion, literal binary serialization, and `identity`, `bucket(16)`, and `truncate(10)` partition extraction compared against Arrow `Int64` inputs.
+- NDV Theta sketch fallback serialization parity between narrow Arrow integer batches and `Int64` batches for `long` columns.
+- End-to-end `WriteRecords` (fanout and clustered writers), commit, and filtered scan round-trip for `identity`, `bucket(16)`, and `truncate(10)` partitioned `long` tables.
+
+## Are there any user-facing changes?
+
+No public API changes. Partitioned writes to `long` columns with narrow Arrow integer inputs now succeed and produce the same partition values as `Int64` inputs.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>",d6014d94a97e3292dcd1b44dc2735be2ceb1cc2c,2863,false,,2,422,5,table,71,7,78,"base; fix; important area: table; strategic: clustered, round-trip; summary signal: clustered, round-trip; medium churn; has PR number; LanceDB similarity 0.22",Kafka Connect: fix table UUID check,- fix(table): widen narrow Arrow integers for Iceberg long partitions (#2863) (Thanks 龙骑士k!)
+apache/iceberg-go,96e8feaa96b2eca6dc4ab776dc814f8130520200,96e8fea,Neelesh Salian,nssalian@users.noreply.github.com,2026-12-23T17:44:12Z,GitHub,noreply@github.com,2026-12-23T17:44:12Z,feat(mumbling): add an internal Mumbling bitmap reader (#1750),"* feat(mumbling): add an internal Mumbling bitmap reader
+
+Adds a read-only Go reader for the Mumbling compressed bitmap, the
+bounded-size bitmap format for V4 manifest deletion vectors
+(format/mumbling-spec.md, version 1). It lives in internal/mumbling,
+like iceberg-cpp's internal header and Java's package-private
+MumblingBitmap, until a V4 manifest reader needs it.
+
+New checks the header, decodes the PFOR-encoded descriptor array and
+checks that every container fits in the buffer, so Contains cannot fail
+and a Bitmap is safe for concurrent use. Input that Java and iceberg-cpp
+reject returns an error: an unsupported version, header values above
+the spec caps, descriptors with reserved type bits, PFOR bit widths
+above 8, out-of-range exception offsets and truncated buffers. A dense
+descriptor with low bits set is read as dense, as the spec requires.
+
+Tests cover the spec's worked examples, 130 PFOR vectors and 6 bitmaps
+written by the Java implementation, one case per validation, and a
+fuzz target. Benchmarks cover New and Contains.
+
+* docs(mumbling): note that New trusts sparse order and header cardinality
+
+Like the Java reader, New does not check that sparse positions are
+ascending or that the header cardinality matches the containers.
+
+* fix(mumbling): reject PFOR chunk headers the spec rules out
+
+decodeChunk now rejects bit widths that sum above 8, exceptions in a
+chunk with 8-bit primary values, and more exceptions than values, as
+iceberg-cpp does. A descriptor above 255 gets its own error message.
+
+The New doc comment says callers must not modify data while the Bitmap
+is in use, and the New benchmark checks its error without testify
+inside the timed loop.",6c564bc69172752ab65d4d00e11930483353046a,1750,false,,8,1076,0,internal,69,8,77,"base; feature/api verb; strategic: deletion vector, manifest, v4; medium file count; large churn; has PR number; LanceDB similarity 0.27",Core: Simplify handling of the current planId in client side of remote planning <Eduard Tudenhoefner>,- feat(mumbling): add an internal Mumbling bitmap reader (#1750) (Thanks Neelesh Salian!)
+apache/iceberg-go,4c086a90b5b29404fe1c8cfa25e64f06a30f82c3,4c086a9,Anurag Singh,anuragsingh2313@gmail.com,2026-12-23T15:13:43Z,GitHub,noreply@github.com,2026-12-23T15:13:43Z,fix(table): read the base table under the transaction lock in write paths (#2884),"fix(table): plan write paths on a locked base table and metadata copy
+
+ExpireSnapshots replaces t.tbl and t.meta under t.mx, while write paths
+and several builder methods read them unlocked. Add planningTransaction to
+capture the base table and a clone of the staged metadata under one lock,
+and publishPlanning to merge staged updates, requirements, validators and
+replay state back under the lock.
+
+Route transaction write paths, RowDelta, DynamicPartitionOverwrite,
+RewriteManifests, cherry-pick, path rewrites, equality-delete writes,
+partition statistics, position-delete rewrites, dangling-delete planning,
+snapshot-ref operations and schema/spec builders through the locked copy.
+Make baseRefSnapshotID lock-safe. Exercise Append and SetLocation next to
+ExpireSnapshots in the lock test.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>",7f2a36325eaa4f65196b5bcc3f06d2fb957fce23,2884,false,,20,417,247,table,67,9,76,"base; fix; important area: table; strategic: manifest, partition statistics; large file count; medium churn; has PR number; LanceDB similarity 0.31",Kafka Connect: fix table UUID check,- fix(table): read the base table under the transaction lock in write paths (#2884) (Thanks Anurag Singh!)
+apache/iceberg-go,e0c035000f2e90aa84c5b633eab0c54e2b31b5a0,e0c0350,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:40:01Z,GitHub,noreply@github.com,2026-12-15T18:40:01Z,perf(table): parallelize deleteExpiredFiles and skip retained manifest scan on metadata-only expirations (#2911),"Load retained and expired manifest lists, expired-only manifest entries,
+and retained manifest live-file checks concurrently through a bounded
+errgroup helper, deduplicating manifests and candidate paths incrementally
+to keep memory proportional to unique paths. Track metadata-only paths
+separately from candidate data/delete/statistics files so metadata-only
+expirations skip scanning retained manifests while preserving live-file
+and cross-role Puffin DV protection across all retained manifests.
+
+Also check context cancellation immediately before physical deletion and
+inside the per-key fallback loop, skip per-key Remove fallback after a
+canceled BulkRemovableIO.DeleteFiles call, and preserve non-nil
+BulkRemovableIO errors when the reported deleted slice covers all
+requested paths.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",2bc663cf504c29b5610292d2d3123a069c1c04fd,2911,false,,3,960,106,table,67,8,75,"base; important area: table; strategic: manifest, puffin; large churn; correctness signal; has PR number; LanceDB similarity 0.27",Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- perf(table): parallelize deleteExpiredFiles and skip retained manifest scan on metadata-only expirations (#2911) (Thanks Harrison Crosse!)
+apache/iceberg-go,2bc663cf504c29b5610292d2d3123a069c1c04fd,2bc663c,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:38:45Z,GitHub,noreply@github.com,2026-12-15T18:38:45Z,perf(table): borrow partition maps in scan projection and maintenance paths (#2903),"* perf(table): borrow partition maps in equality-delete matching and scan projection
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): remove unused matchEqualityDeletesToData
+
+Delete matchEqualityDeletesToData along with its tests and benchmark,
+since scans have matched equality deletes through equalityDeleteIndex
+since #1752. Add a non-identity sub-benchmark to
+BenchmarkIdentityPartitionConstants.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(table): clone binary values in identityPartitionConstants
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",4b308dd5f05fea25484178ae3fa4a603a78e8b40,2903,false,,7,107,120,table,67,7,74,base; important area: table; strategic: maintenance; summary signal: maintenance; medium file count; medium churn; has PR number; LanceDB similarity 0.23,Spark: Support writing shredded variant in Iceberg-Spark,- perf(table): borrow partition maps in scan projection and maintenance paths (#2903) (Thanks Harrison Crosse!)
+apache/iceberg-go,60c32284120f9c92824ec694ecebdaecbd4c3f69,60c3228,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:41:06Z,GitHub,noreply@github.com,2026-12-10T17:41:06Z,feat(table): add Parquet reader streaming and preallocation properties (#2827),"* feat(table): add Parquet reader streaming and preallocation properties
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): share Parquet reader property parsing between validation and construction
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(website): clarify Parquet buffered-stream cost and boolean values
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",f5378723ed70e4ec7955cddbb7bac45b3f9475c3,2827,false,,9,838,33,table; website,65,7,72,base; feature/api verb; important area: table; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.23,Docs: Add informational properties section for table comment,- feat(table): add Parquet reader streaming and preallocation properties (#2827) (Thanks Harrison Crosse!)
+apache/iceberg-go,eaf0db923ec64a8c84a4091e1781476bf5a372cc,eaf0db9,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-09T18:06:24Z,GitHub,noreply@github.com,2026-12-09T18:06:24Z,fix: normalize string temporal defaults to canonical ISO-8601 (#2854),"* fix: normalize string temporal defaults to canonical ISO-8601
+
+## Rationale for this change
+
+Closes issue 2839.
+
+After PR 2717, `normalizeDefaults` converted typed and legacy numeric temporal defaults into canonical ISO-8601 strings, but kept string defaults as written. Because `NestedField.Equals` compares stored defaults with `reflect.DeepEqual`, two strings for the same instant with different offsets (`+01:00` or `Z` versus `+00:00`) or different fractional digits (`22:31:08.1` versus `22:31:08.100000`) compared unequal. As a result, schema comparisons failed on equivalent schemas, and schema updates such as `UnionByNameWith` or `UpdateColumn` emitted unnecessary changes.
+
+## What changes are included in this PR?
+
+String defaults for `date`, `time`, `timestamp`, `timestamptz`, `timestamp_ns`, and `timestamptz_ns` are now parsed via `StringLiteral.To` and formatted into the same canonical ISO-8601 string already used for typed values: UTC `+00:00` for zoned timestamps and fixed microsecond or nanosecond precision per type.
+
+- Normalization runs on schema creation (`NewSchema`), JSON decoding (`NestedField.UnmarshalJSON`), and JSON encoding (`NestedField.MarshalJSON`), so every path holds one in-memory and wire form.
+- Already-canonical strings return unchanged from `normalizedDefault`, avoiding extra copies of field slices and nested container types.
+- Unparseable strings and offset-shifted values outside years `0000` to `9999` (or outside the signed 64-bit nanosecond range) stay as read during `NewSchema` and `UnmarshalJSON`, then fail with `ErrInvalidArgument` during `MarshalJSON`.
+- Spec and Java comparison: Iceberg Spec Appendix D requires `+00:00` on write. Java's `SingleValueParser.toJson` writes `+00:00` and omits `.000000` on whole seconds, while `SingleValueParser.fromJson` rejects non-UTC offsets such as `+01:00`. `iceberg-go` intentionally accepts any offset supported by `StringLiteral.To` and normalizes it to fixed-precision `+00:00` UTC, so metadata from non-Java writers still loads, compares equal, and writes back in Java-compatible spec form.
+
+## Are these changes tested?
+
+- Schema normalization across all six temporal types: non-UTC and `Z` offsets, short or omitted fractional digits, epoch and `int64` nanosecond boundaries, nested structs without caller mutation, no-copy pointer reuse for already-canonical strings, and equality with typed defaults.
+- JSON decode/marshal round-trips: equivalent offset and precision spellings decode identically, satisfy `Schema.Equals`, and marshal to `+00:00` even for standalone `NestedField` values.
+- Invalid and out-of-range inputs: malformed strings, mismatched offsets, year-range shifts, and nanosecond overflow verified across both `initial-default` and `write-default`.
+- Schema evolution no-ops: `UpdateSchema.UnionByNameWith` and `UpdateColumn` emit zero updates when incoming temporal defaults match existing instants in a different spelling.
+
+## Are there any user-facing changes?
+
+- `NestedField.InitialDefault` and `NestedField.WriteDefault` for temporal columns now store canonical ISO-8601 strings after `NewSchema` or JSON unmarshaling rather than raw input spellings.
+- Marshaling a `NestedField` or `Schema` with an unparseable or out-of-range temporal string default now returns an error wrapping `ErrInvalidArgument` instead of writing it as JSON.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+* fix: keep unparseable string temporal defaults as written
+
+## Rationale for this change
+
+Closes issue 2839.
+
+After PR 2717, `normalizeDefaults` converted typed and legacy numeric temporal defaults into canonical ISO-8601 strings, but kept string defaults as written. Because `NestedField.Equals` compares stored defaults with `reflect.DeepEqual`, two strings for the same instant with different offsets (`+01:00` or `Z` versus `+00:00`) or different fractional digits (`22:31:08.1` versus `22:31:08.100000`) compared unequal. As a result, schema comparisons failed on equivalent schemas, and schema updates such as `UnionByNameWith` or `UpdateColumn` emitted unnecessary changes.
+
+## What changes are included in this PR?
+
+String defaults for `date`, `time`, `timestamp`, `timestamptz`, `timestamp_ns`, and `timestamptz_ns` are now parsed with `StringLiteral.To` and normalized to the canonical ISO-8601 form used for typed values: UTC `+00:00` for zoned timestamps and fixed microsecond or nanosecond precision per type.
+
+- Normalization runs on schema creation (`NewSchema`), JSON decoding (`NestedField.UnmarshalJSON`), and JSON encoding (`NestedField.MarshalJSON`). Already-canonical strings skip rewrites so nested container types are not copied.
+- Strings that `StringLiteral.To` cannot parse or whose UTC instant shifts outside `0000` to `9999` are kept as written on both load and write. Existing tables with Java-formatted extended-year defaults in current or historical schemas (including dropped columns) keep committing. Typed and legacy numeric defaults outside the supported range still fail on write with `ErrInvalidArgument`.
+- Spec and Java comparison: Iceberg Spec Appendix D requires `+00:00` on write. Java's `DateTimeUtil` and `SingleValueParser` write years outside `0000` to `9999` with a leading sign (`""+10000-01-01""`), omit `.000000` on whole seconds, and reject non-UTC offsets such as `+01:00` on read. Go's `time.Parse` only parses 4-digit non-negative years.
+
+## Are these changes tested?
+
+- Canonical normalization across all six temporal types: non-UTC and `Z` offsets, short or omitted fractional digits, epoch and `int64` nanosecond boundaries, nested structs without caller mutation, no-copy reuse for already-canonical strings, standalone `NestedField` marshaling, and equality with typed defaults.
+- Unparseable and out-of-range strings kept as written across `NewSchema`, `UnmarshalJSON`, and `MarshalJSON`: Java extended-year strings (`""+10000-01-01""`, `""-0001-01-01""`, `""+10000-01-01T00:00:00+00:00""`), offset shifts past `9999` or before `0000`, `int64` nanosecond overflow, and malformed strings.
+- Historical schema compatibility: table metadata still serializes and reloads cleanly after dropping a column whose historical schema holds `""+10000-01-01""`.
+- Schema evolution no-ops: `UpdateSchema.UnionByNameWith` and `UpdateColumn` emit zero updates when incoming temporal defaults match existing instants in a different spelling.
+
+## Are there any user-facing changes?
+
+- `NestedField.InitialDefault` and `NestedField.WriteDefault` for temporal columns now store and write canonical fixed-precision ISO-8601 strings (with UTC `+00:00` for zoned timestamps) for parseable in-range string inputs. Unparseable or out-of-range strings are kept as written. The unreleased compatibility note in `website/src/releases.md` documents this behavior.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+* test: pin extra fractional digit handling for temporal defaults
+
+## Rationale for this change
+
+Closes issue 2839.
+
+After PR 2717, `normalizeDefaults` converted typed and legacy numeric temporal defaults into canonical ISO-8601 strings, but kept string defaults as written. Because `NestedField.Equals` compares stored defaults with `reflect.DeepEqual`, two strings for the same instant with different offsets (`+01:00` or `Z` versus `+00:00`) or different fractional digits (`22:31:08.1` versus `22:31:08.100000`) compared unequal. As a result, schema comparisons failed on equivalent schemas, and schema updates such as `UnionByNameWith` or `UpdateColumn` emitted unnecessary changes.
+
+## What changes are included in this PR?
+
+String defaults for `date`, `time`, `timestamp`, `timestamptz`, `timestamp_ns`, and `timestamptz_ns` are now parsed with `StringLiteral.To` and normalized to the canonical ISO-8601 form used for typed values: UTC `+00:00` for zoned timestamps and fixed microsecond or nanosecond precision per type.
+
+- Normalization runs on schema creation (`NewSchema`), JSON decoding (`NestedField.UnmarshalJSON`), and JSON encoding (`NestedField.MarshalJSON`). Already-canonical strings skip rewrites so nested container types are not copied.
+- Fractional-second handling follows `StringLiteral.To`: timestamp strings with more fractional digits than the type holds (`timestamp`/`timestamptz` with more than 6 digits, `timestamp_ns`/`timestamptz_ns` with more than 9 digits) are truncated without rounding to the type's precision and written back that way, whereas `time` strings with more than 6 fractional digits are rejected by `StringLiteral.To` and kept as written.
+- Strings that `StringLiteral.To` cannot parse or whose UTC instant shifts outside `0000` to `9999` are kept as written on both load and write. Existing tables with Java-formatted extended-year defaults in current or historical schemas (including dropped columns) keep committing. Typed and legacy numeric defaults outside the supported range still fail on write with `ErrInvalidArgument`.
+- Spec and Java comparison: Iceberg Spec Appendix D requires `+00:00` on write. Java's `DateTimeUtil` and `SingleValueParser` write years outside `0000` to `9999` with a leading sign (`""+10000-01-01""`), omit `.000000` on whole seconds, and reject non-UTC offsets such as `+01:00` on read. Go's `time.Parse` only parses 4-digit non-negative years.
+
+## Are these changes tested?
+
+- Canonical normalization across all six temporal types: non-UTC and `Z` offsets, short or omitted fractional digits, epoch and `int64` nanosecond boundaries, nested structs without caller mutation, no-copy reuse for already-canonical strings, standalone `NestedField` marshaling, and equality with typed defaults.
+- Extra fractional digits across `StringLiteral.To`, `NewSchema`, `UnmarshalJSON`, and `MarshalJSON`: truncation without rounding for `timestamp`, `timestamptz`, `timestamp_ns`, and `timestamptz_ns`, contrasted with `time` strings over 6 fractional digits being kept as written.
+- Unparseable and out-of-range strings kept as written across `NewSchema`, `UnmarshalJSON`, and `MarshalJSON`: Java extended-year strings (`""+10000-01-01""`, `""-0001-01-01""`, `""+10000-01-01T00:00:00+00:00""`), offset shifts past `9999` or before `0000`, `int64` nanosecond overflow, and malformed strings.
+- Historical schema compatibility: table metadata still serializes and reloads cleanly after dropping a column whose historical schema holds `""+10000-01-01""`.
+- Schema evolution no-ops: `UpdateSchema.UnionByNameWith` and `UpdateColumn` emit zero updates when incoming temporal defaults match existing instants in a different spelling.
+
+## Are there any user-facing changes?
+
+- `NestedField.InitialDefault` and `NestedField.WriteDefault` for temporal columns now store and write canonical fixed-precision ISO-8601 strings (with UTC `+00:00` for zoned timestamps) for parseable in-range string inputs, truncating over-precision timestamp fractions to the column's precision. Unparseable or out-of-range strings are kept as written. The unreleased compatibility note in `website/src/releases.md` documents this behavior.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>
+
+---------
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>",e544dba07f48f46873e3245bc09f4fe8aec95143,2854,false,,6,494,15,defaults.go; defaults_test.go; table; types.go; types_test.go; website,65,7,72,base; fix; strategic: round-trip; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.23,Core: Add properties to InMemoryFileIO,- fix: normalize string temporal defaults to canonical ISO-8601 (#2854) (Thanks 龙骑士k!)
+apache/iceberg-go,93f3b0d8dd8046e670d839548fecdac930f7d415,93f3b0d,Akriti,akriti.shakya@datazip.io,2026-12-09T18:58:04Z,GitHub,noreply@github.com,2026-12-09T18:58:04Z,fix(table): allow moving nested columns added in the same UpdateSchema (#2872),"* resolve parent of added nested columns when moving them
+
+* handle deleting moving and newly added columns
+
+* deleting an ancestor of any moved/added column is blocked
+
+* drop out add and move col check
+
+* remove unnecessary testcases",2e78fa4e6d9074009a6d8e0aacecea56fdaae124,2872,false,,2,216,6,table,64,7,71,base; feature/api verb; fix; important area: table; medium churn; has PR number; LanceDB similarity 0.23,"Core, Hive: Detect if a view already exists when registering a table",- fix(table): allow moving nested columns added in the same UpdateSchema (#2872) (Thanks Akriti!)
+apache/iceberg-go,c24e7e32c426a57c4c562121c9629f7c86b35760,c24e7e3,Anurag Singh,anuragsingh2313@gmail.com,2026-12-24T09:45:37Z,GitHub,noreply@github.com,2026-12-24T09:45:37Z,feat(cmd/iceberg): pass catalog properties from config and CLI (#2880),"* feat(cmd/iceberg): pass catalog properties from config and CLI
+
+The config file only accepted a fixed set of REST fields, so settings such as rest.auth.type or header.* could not be set from the CLI. Add a properties map to each catalog entry and pass it through with rest.WithAdditionalProps, plus a --catalog-property flag for one-off overrides. Dedicated fields and flags keep precedence. Register the Google auth backend so rest.auth.type=google resolves from the CLI.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>
+
+* fix(config): keep CatalogConfig comparable
+
+Adding a properties map made CatalogConfig non-comparable, which is an incompatible change for callers that compare configurations by value. Store the properties behind a pointer to a CatalogProperties map so the decoded YAML shape is unchanged while the struct stays comparable.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>
+
+* fix(cmd/iceberg): make --catalog-property repeatable and reject non-REST use
+
+Parse each --catalog-property occurrence as a single key=value pair instead of splitting on commas, so values such as header.Accept=a,b can be passed. Return an error when properties or --catalog-property are set for a non-REST catalog instead of silently ignoring them.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>
+
+* fix(cmd/iceberg): address catalog properties review follow-ups
+
+Skip file properties when --catalog is set explicitly, add the googleauth import comment, and cover dedicated --warehouse/--token flags overriding the same keys in properties.
+
+* fix(cmd/iceberg): keep matching catalog properties and scope precedence
+
+* style(cmd/iceberg): satisfy nlreturn in dedicated flags test
+
+* fix(cmd/iceberg): honor scope property unless --scope is explicit
+
+* fix(rest): keep client scope over server default scope
+
+* docs: note REST client scope precedence
+
+* fix(cli): honor dedicated URI and scope settings
+
+---------
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>
+Co-authored-by: Andrei Tserakhau <laskoviymishka@gmail.com>",85330788e10f0f48851c07992625642e69db9977,2880,false,Andrei Tserakhau,9,448,25,catalog; cmd; config; website,63,7,70,"base; important area: cmd; strategic: catalog, occ; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.22",Add idempotency adapter and E2E coverage,- feat(cmd/iceberg): pass catalog properties from config and CLI (#2880) (Thanks Anurag Singh and Andrei Tserakhau!)
+apache/iceberg-go,2e78fa4e6d9074009a6d8e0aacecea56fdaae124,2e78fa4,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-09T18:52:42Z,GitHub,noreply@github.com,2026-12-09T18:52:42Z,perf(table): read only the filter columns in the copy-on-write row check (#2825),"* perf(table): read only the filter columns in the copy-on-write row check
+
+When the rewrite of a file preserves row lineage, the check for rows to
+drop read every column of the file with no row-group pruning. A file
+that held a matching row was then read again in full by the rewrite.
+
+Project only the columns the filter references and apply the survivor
+filter to that projection after the scan, so type promotion and initial
+defaults still apply first. Prune row groups with the negated survivor
+filter, which selects the rows the rewrite drops.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* refactor(table): keep the copy-on-write row check close to its earlier shape
+
+Drop the field comments, keep the original field order and constant
+switch, and prepare postFilter only when the filter references a column.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs(table): restore and clarify the copy-on-write row check comments
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(table): bind the copy-on-write row check filter before projecting it
+
+Binding can turn a predicate into a constant, such as ""id IS NULL"" on a
+required column. Its column is then left out of the projection the check
+reads, so binding the original filter to that projection failed and the
+delete returned an error. Bind the filter to the table schema first, then
+rename the bound filter onto the projection.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* refactor(table): prepare both copy-on-write survivor filters in one place
+
+The rewrite and the check for rows to drop each prepared their own
+survivor filter, in different ways. Prepare both with
+prepareProjectedBatchFilter, which binds the filter to the table schema
+and then renames it onto the columns each one reads.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs(table): explain the projected batch filter in plain words
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(table): read the whole column for nested initial defaults in the copy-on-write check
+
+A nested field added after a file was written reads its initial default
+only where its parent struct is not null. When the check projected only
+that field, the reader saw no field of the parent and read every parent
+as null, so the check missed rows that the rewrite drops.
+
+For a nested filter field with an initial default, read the whole
+top-level column that holds it. Other nested filter fields still read
+only their own column.
+
+Also add tests for a required field in an optional struct and for the
+row groups that the check skips.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",1001d5fc6cb484b78657ed4b6b9b8eac18db1243,2825,false,,2,286,14,table,63,6,69,"base; important area: table; strategic: copy-on-write, row lineage; summary signal: copy-on-write; medium churn; has PR number; LanceDB similarity 0.19",Core: Fix data loss in partial variant shredding,- perf(table): read only the filter columns in the copy-on-write row check (#2825) (Thanks riverandeye!)
+apache/iceberg-go,6815b78ac0a1faff2dab0188becd423e2ce2a6ab,6815b78,Harrison Crosse,harrison@crosse.dev,2026-12-15T21:42:21Z,GitHub,noreply@github.com,2026-12-15T21:42:21Z,fix(catalog/glue): confirm commit state after ambiguous retries (#2918),"* fix(catalog/glue): confirm commit state after ambiguous retries
+
+When the AWS SDK retries Glue UpdateTable or CreateTable after an
+ambiguous failure (5xx, OperationTimeoutException, dropped TCP,
+post-connect timeout/cancel, or 4xx response-body read failure) and a
+later attempt fails with ConcurrentModificationException or
+AlreadyExistsException, the earlier attempt may have already landed.
+Returning ErrCommitFailed or ErrTableAlreadyExists in that case lets
+Transaction.Commit replay updates or fail a landed commit.
+
+Track ambiguous per-attempt outcomes through an SDK Deserialize
+middleware with httptrace.GotConn, and confirm whether the staged
+metadata location landed in Glue (current/previous metadata location
+fast path, falling back to PreviousFiles) before returning either the
+committed metadata or an unknown-state error that leaves orphans intact
+and prevents transaction replay.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* fix(catalog/glue): wrap ErrCommitStateUnknown and handle not-found on confirm
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",5834f71c2f746fb99bf1d02f666304648667bbff,2918,false,,2,626,18,catalog,59,8,67,base; fix; important area: catalog; strategic: catalog; medium churn; has PR number; LanceDB similarity 0.26,Core: Fix rewriting delete manifests in RewriteTablePathUtil,- fix(catalog/glue): confirm commit state after ambiguous retries (#2918) (Thanks Harrison Crosse!)
+apache/iceberg-go,1756915249265457c99d3e76b22a2951d964b0ef,1756915,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T18:48:22Z,GitHub,noreply@github.com,2026-12-14T18:48:22Z,fix(table): read null _last_updated_sequence_number for files with a null first_row_id (#2853),"* fix(table): read null _last_updated_sequence_number for files with a null first_row_id
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* docs: note the null _last_updated_sequence_number before a v3 upgrade
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): check post-upgrade row lineage without relying on manifest-list order
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",7d009a7f2feeb21135bab08c4698694e1ede4c1a,2853,false,,3,102,1,table; website,60,7,67,"base; fix; important area: table; strategic: manifest, row lineage, v3; multi-area change; has PR number; LanceDB similarity 0.23",Kafka Connect: fix table UUID check,- fix(table): read null _last_updated_sequence_number for files with a null first_row_id (#2853) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,4d71fa25ba51a678fac4ed9336cef3e850fc916e,4d71fa2,Minh Vu,vuhoangminh97@gmail.com,2026-12-23T10:14:47Z,GitHub,noreply@github.com,2026-12-23T10:14:47Z,fix(table): skip unmapped ID-less Parquet columns (#2577),"* fix(table): skip unmapped ID-less Parquet columns
+
+* fix(table): preserve empty mapped structs and test Parquet delete positions
+
+* fix(table): align empty unmapped structs with null reads
+
+* fix(table): use value types in read schema matcher
+
+* fix(table): preserve parent validity when no mapped children remain
+
+Keep the null bitmap when projecting an empty struct. Recover pruned parents for mixed projections and cover nested Parquet defaults and Avro merge-on-read deletes.
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>",6bc5744461ce43af4b82c5a33edd2d9de09e874c,2577,false,,6,942,30,table,55,11,66,base; fix; important area: table; medium file count; medium churn; correctness signal; has PR number; LanceDB similarity 0.36,Kafka Connect: fix table UUID check,- fix(table): skip unmapped ID-less Parquet columns (#2577) (Thanks Minh Vu!)
+apache/iceberg-go,aed570023565ccb069341ea68ec37ec88293c3f1,aed5700,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-23T10:13:30Z,GitHub,noreply@github.com,2026-12-23T10:13:30Z,fix(table): reject a column named like a partition field of another column (#2947),"* fix(table): reject a column named like a partition field of another column
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs: scope the partition field name note to catalogs other than REST
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",3a04f97e7d271940faee7c2949eb393a302833e3,2947,false,,3,142,2,table; website,60,5,65,base; fix; important area: table; strategic: catalog; multi-area change; has PR number; LanceDB similarity 0.17,"Core, Hive: Detect if a view already exists when registering a table",- fix(table): reject a column named like a partition field of another column (#2947) (Thanks riverandeye!)
+apache/iceberg-go,8d7fe0b6dde5266e040e791214f30752e02d922d,8d7fe0b,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-15T19:08:30Z,GitHub,noreply@github.com,2026-12-15T19:08:30Z,fix(table): reject dropping a source column of the default partition spec (#2829),"* fix(table): reject dropping a source column of the default partition spec
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(table): keep tables already in this state writable
+
+Skip the default partition spec check when a build keeps the base's
+current schema and default spec, so tables written by older versions
+can still be scanned in a transaction, written and repaired.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* docs: add a compatibility note for dropping partition source columns
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* fix(partitions): keep void fields whose source column was dropped
+
+On v1, RemoveField keeps a removed partition field as void with its old
+source ID. BindToSchema only kept a void field with source ID 0, so it
+failed when that column was dropped later. Java skips void fields in
+checkCompatibility, so it accepts such a spec.
+
+This lets RemoveField repair a v1 table whose default spec uses a dropped
+column, and lets a v1 table change its spec after the source of a removed
+field is dropped.
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",e0433f551b3f6a46ad45d66ff768800388e05eda,2829,false,,7,201,1,partitions.go; partitions_test.go; table; website,60,5,65,base; fix; important area: table; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.18,REST Spec: clarify uniqueness of ETags for table metadata responses,- fix(table): reject dropping a source column of the default partition spec (#2829) (Thanks riverandeye!)
+apache/iceberg-go,e0433f551b3f6a46ad45d66ff768800388e05eda,e0433f5,Harrison Crosse,harrison@crosse.dev,2026-12-15T18:57:53Z,GitHub,noreply@github.com,2026-12-15T18:57:53Z,perf(manifest): cache Avro entry schema and reader field-ID maps (#2910),"Reuse manifestEntrySchemaFor in NewManifestWriter instead of rebuilding
+the Avro manifest entry schema and partition field maps on every writer
+creation. Cache getFieldIDMap results (with day-transform date overlays
+applied) in a bounded LRU keyed by writer schema and partition-spec
+metadata for ManifestReader, resized alongside dataFileSchemaCache in
+SetSchemaCacheSize.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",737ce8efb8bca5d515bee73501e30ddd0ca449f1,2910,false,,3,301,30,data_file_codec.go; manifest.go; manifest_schema_cache_test.go,56,8,64,base; important area: manifest; strategic: manifest; medium churn; multi-area change; has PR number; LanceDB similarity 0.25,Flink: Support UUID type in Avro and Parquet readers and writers,- perf(manifest): cache Avro entry schema and reader field-ID maps (#2910) (Thanks Harrison Crosse!)
+apache/iceberg-go,737ce8efb8bca5d515bee73501e30ddd0ca449f1,737ce8e,Anurag Singh,anuragsingh2313@gmail.com,2026-12-15T18:45:34Z,GitHub,noreply@github.com,2026-12-15T18:45:34Z,fix(catalog/rest): wrap ErrCommitRejected for transaction commit 400/401/403/404 (#2883),"fix(catalog/rest): wrap ErrCommitRejected for commit rejections
+
+Share the commit status mapping across CommitTable, CommitTransaction, and UpdateTable so 400, 401, 403, and 404 all match table.ErrCommitRejected while 404 keeps catalog.ErrNoSuchTable. UpdateTable previously used its own map without the rejection sentinels; add tests covering those statuses.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>",e0c035000f2e90aa84c5b633eab0c54e2b31b5a0,2883,false,,2,130,27,catalog,55,9,64,"base; fix; important area: catalog, rest; strategic: catalog; has PR number; LanceDB similarity 0.30",Add 404 response for REST catalog config endpoint when warehouse is missing,- fix(catalog/rest): wrap ErrCommitRejected for transaction commit 400/401/403/404 (#2883) (Thanks Anurag Singh!)
+apache/iceberg-go,24ccfeaf2d9c15c3cf9f298eba21ec294f2aaebc,24ccfea,iceberg-capybara,vuhoangminh97@proton.me,2026-12-23T12:58:48Z,GitHub,noreply@github.com,2026-12-23T12:58:48Z,fix: validate unknown fields and defaults (#2925),"* fix: reject required unknown fields on decode
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: validate unknown fields and defaults
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: use optional fields in transform fixtures
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: verify required unknown fields on metadata load
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix: validate v3 schema type pointers
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Andrei Tserakhau <laskoviymishka@gmail.com>",3b71ad9295ad913874655eddb0cd69a954490bf1,2925,false,Minh Vu; Andrei Tserakhau,11,417,33,catalog; schema_verification_test.go; table; transforms_verification_test.go; types.go; types_test.go; types_verification_test.go; website,56,7,63,base; fix; strategic: v3; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.24,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,"- fix: validate unknown fields and defaults (#2925) (Thanks iceberg-capybara, Minh Vu, and Andrei Tserakhau!)"
+apache/iceberg-go,0b4e5eaf3eb3cfd7ff38961d8302b7509ef57c2e,0b4e5ea,Badal Prasad Singh,badal@datazip.io,2026-12-28T11:13:14Z,GitHub,noreply@github.com,2026-12-28T11:13:14Z,fix(maintenance): reject a cleanup location written differently from the table location (#2961),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>",00451e63eef34d3e1291902a176837a67b2b38c9,2961,false,Andrei Tserakhau,2,153,2,table,55,7,62,base; fix; strategic: maintenance; summary signal: maintenance; co-authored; has PR number; LanceDB similarity 0.22,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- fix(maintenance): reject a cleanup location written differently from the table location (#2961) (Thanks Badal Prasad Singh and Andrei Tserakhau!)
+apache/iceberg-go,851530b727ae3e3fe6f8caa66e9b8defbce82fd8,851530b,Revanth,revanthcse1@gmail.com,2026-12-23T10:17:17Z,GitHub,noreply@github.com,2026-12-23T10:17:17Z,fix(table): read null row lineage for files with a null first_row_id (#2957),"* fix(table): read null row lineage for files with a null first_row_id
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+* test(table): cover a positional delete on a file with a null first_row_id
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+---------
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>",4d71fa25ba51a678fac4ed9336cef3e850fc916e,2957,false,,3,184,0,table,55,7,62,base; fix; important area: table; strategic: row lineage; has PR number; LanceDB similarity 0.22,"API, Core, Orc: Implement project() for partition statistics scan API",- fix(table): read null row lineage for files with a null first_row_id (#2957) (Thanks Revanth!)
+apache/iceberg-go,2eba6136d31e3e1cd9552f116a429a9353cdfe5c,2eba613,Harrison Crosse,harrison@crosse.dev,2026-12-15T17:57:29Z,GitHub,noreply@github.com,2026-12-15T17:57:29Z,perf(io/s3): batch DeleteFiles via S3 DeleteObjects API (#2913),"Add an optional blobfs.WithBatchDeleter option via blobfs.NewWithOptions
+so backends can implement BulkRemovableIO.DeleteFiles using native batch
+APIs while preserving blobfs path preprocessing, authority checks,
+duplicate-path mapping, and full FileIO interface compatibility.
+
+Wire io/gocloud/s3 to batch deletions in up to 1,000-key S3 DeleteObjects
+requests (Quiet: true) with bounded concurrency instead of per-key
+s3blob.Delete (HEAD + DELETE) calls.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",7c7354081492ad46d08d54dbfc5530b5d43c3855,2913,false,,7,1148,10,io,57,5,62,base; important area: io; community signal: fileio; medium file count; large churn; has PR number; LanceDB similarity 0.18,"API, Spark: Optimize NOT IN and != predicate evaluation for fields containing a single-value <Joy Haldar>",- perf(io/s3): batch DeleteFiles via S3 DeleteObjects API (#2913) (Thanks Harrison Crosse!)
+apache/iceberg-go,67ef52a5ac54848f7d7dbdfa5e1e27bbcf367df4,67ef52a,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-10T17:17:32Z,GitHub,noreply@github.com,2026-12-10T17:17:32Z,fix(catalog/rest): stop scheduling scan tasks after cancellation (#2874),Signed-off-by: Shilun Fan <slfan1989@apache.org>,760d44d064931ab46c4a575fe0a4ec0718e543a9,2874,false,,2,102,63,catalog,55,7,62,"base; fix; important area: catalog, rest; strategic: catalog; has PR number; LanceDB similarity 0.24",Core: Cache PartitionData template in PartitionsTable to avoid rebuilding Avro schema per partition,- fix(catalog/rest): stop scheduling scan tasks after cancellation (#2874) (Thanks slfan1989!)
+apache/iceberg-go,711b2fbe082ed20037406f6e7f4fd6831960e22a,711b2fb,Connor,services+github@sallustfire.com,2026-12-23T10:07:56Z,GitHub,noreply@github.com,2026-12-23T10:07:56Z,fix(catalog/rest): report why a token request failed (#2942),"* fix(catalog/rest): report why a token request failed
+
+A failed token request can return an error with no text, leaving nothing
+to diagnose. It happens when oauth2.RetrieveError has no error fields:
+always for Google service account keys, and for any server or proxy that
+does not reply with an OAuth error.
+
+Report the OAuth error from the response body, or else the HTTP status.
+Other bodies stay out of the error because they can echo the client
+secret sent in the request.
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>
+
+* fix(catalog/rest): report a token error body with any OAuth field set
+
+Treat the body like the RetrieveError fields, so a description from a
+server that omits the error code is still reported. Also cover a non-JSON
+body from a proxy.
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>
+
+---------
+
+Signed-off-by: Connor McEntee <sallustfire@gmail.com>",406ec38241a72101be4c9d2c71fad3edc6743c08,2942,false,,3,86,5,catalog,55,5,60,"base; fix; important area: catalog, rest; strategic: catalog; has PR number; LanceDB similarity 0.18",Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- fix(catalog/rest): report why a token request failed (#2942) (Thanks Connor!)
+apache/iceberg-go,0635a8958b2ffce93acd0a73577e23fdc5d94459,0635a89,Harrison Crosse,harrison@crosse.dev,2026-12-14T19:51:43Z,GitHub,noreply@github.com,2026-12-14T19:51:43Z,perf(table): share recordProjector with Arrow scans (#2888),"* perf(table): unify scan output projection with recordProjector
+
+Replace the flat-only canReuseFlatProjection fast path in arrow_scanner.go
+with recordProjector so scan pipelines reuse batches zero-copy on exact
+schema matches and relabel nested struct/list/map columns without walking
+arrowProjectionVisitor.
+
+Extend recordProjector with optional partitionConstants (used by the
+projectionFull fallback when a requested column is missing from the file
+schema) and drop redundant targetArrowSchema recomputation in
+recordProjector so scan tasks reuse invariants.outputArrowSchema without
+per-morsel SchemaToArrowSchemaWithOptions overhead. Avoid slice copies in
+buildRelabelPlan, skip column-slice allocation in relabel when only
+top-level schema metadata differs, and combine column type/length checks
+into a single inspectBatchColumns pass.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* test(table): assert Arrow scans reuse returned schema
+
+Add flat and nested (struct, list, map) end-to-end Arrow scan tests
+verifying that every yielded batch reuses the exact Arrow schema
+returned by ToArrowRecords via require.Same.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",75f2e7cb8a8759a70711a211ec37dd25b92a5e6b,2888,false,,4,670,223,table,51,8,59,base; important area: table; strategic: variant; medium churn; has PR number; LanceDB similarity 0.28,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- perf(table): share recordProjector with Arrow scans (#2888) (Thanks Harrison Crosse!)
+apache/iceberg-go,de595da3caf43f707c74d46bc0f7aaec2ca38af9,de595da,Harrison Crosse,harrison@crosse.dev,2026-12-23T17:57:52Z,GitHub,noreply@github.com,2026-12-23T17:57:52Z,fix(table): guard nil Metadata.Equals and preserve deferred snapshot laziness (#2952),Signed-off-by: Harrison Crosse <harrison@crosse.dev>,54fdd5374f60aedd4fae7a4651939701dece4161,2952,false,,4,198,31,table,51,7,58,base; fix; important area: table; medium churn; correctness signal; has PR number; LanceDB similarity 0.24,Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- fix(table): guard nil Metadata.Equals and preserve deferred snapshot laziness (#2952) (Thanks Harrison Crosse!)
+apache/iceberg-go,3b71ad9295ad913874655eddb0cd69a954490bf1,3b71ad9,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-23T10:46:13Z,GitHub,noreply@github.com,2026-12-23T10:46:13Z,fix(table): ignore decimal statistics that are not 1 to 16 bytes (#2892),"* test(table): cover decimal statistics stored as Parquet BYTE_ARRAY
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): drop malformed decimal statistics on a Parquet BYTE_ARRAY column
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* fix(table): keep row groups whose decimal statistics are not 1 to 16 bytes
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+Co-authored-by: Andrei Tserakhau <laskoviymishka@gmail.com>",851530b727ae3e3fe6f8caa66e9b8defbce82fd8,2892,false,Andrei Tserakhau,6,310,6,table; website,51,7,58,base; fix; important area: table; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.25,Bump to Parquet 1.17.0,- fix(table): ignore decimal statistics that are not 1 to 16 bytes (#2892) (Thanks Sylwester Lachiewicz and Andrei Tserakhau!)
+apache/iceberg-go,c02b114faed1778de4c0b888d1a61015ca81d085,c02b114,Harrison Crosse,harrison@crosse.dev,2026-12-14T19:19:20Z,GitHub,noreply@github.com,2026-12-14T19:19:20Z,refactor(table): share partition routing loop across writers (#2887),"refactor(table): extract forEachPartition helper across partitioned writers
+
+Extract partitionExtractionPlan.forEachPartition and partitionPlanForSchema
+to unify uniform-batch fast-path routing, multi-partition fallback,
+deterministic first-row ordering, context cancellation, and Arrow sub-batch
+lifecycle across partitionedFanoutWriter, clusteredPartitionedWrite, and
+collectCompactionPartitions.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",b029d2401334d7a62a35a4a2cdd0d512d4bb0e3d,2887,false,,4,259,136,table,51,7,58,"base; important area: table; strategic: clustered, compaction; medium churn; has PR number; LanceDB similarity 0.22",Core: Reduce manifest logging noise on drop table,- refactor(table): share partition routing loop across writers (#2887) (Thanks Harrison Crosse!)
+apache/iceberg-go,8bb226281b6d0ad7d0c49fb3c6f9e6fd7fb37d7d,8bb2262,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-15T21:42:33Z,GitHub,noreply@github.com,2026-12-15T21:42:33Z,perf(inspect): read manifest entries concurrently (#2898),"* perf(inspect): read manifest entries concurrently
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): avoid deadlocks when prefetching manifests with limited connections
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): preserve completed batches before manifest read errors
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+* fix(inspect): honor cancellation during manifest prefetch and test deferred streaming
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>
+
+---------
+
+Signed-off-by: Shilun Fan <slfan1989@apache.org>",6815b78ac0a1faff2dab0188becd423e2ce2a6ab,2898,false,,4,876,36,table,48,9,57,base; strategic: manifest; medium churn; correctness signal; has PR number; LanceDB similarity 0.28,Core: v4 table metadata location should be optional,- perf(inspect): read manifest entries concurrently (#2898) (Thanks slfan1989!)
+apache/iceberg-go,6075ca33b570642fc03e6618217d9bc8ad7cffe3,6075ca3,Vu,europeantimlapses@gmail.com,2026-12-15T18:28:17Z,GitHub,noreply@github.com,2026-12-15T18:28:17Z,perf(table): offer bounded Arrow scan buffer reuse (#2652),"* perf(table): offer bounded Arrow scan buffer reuse
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): benchmark scan buffer reuse against the default allocator
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): space scan allocator returns
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): finish allocator lint fixes
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): clear full reused Arrow buffers and benchmark filtered reads
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* test(table): cover Arrow buffer pool bounds, resizes, and close races
+
+* style(test): normalize spacing between test functions
+
+* style(table): use integer ranges in buffer pool tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* perf(table): share the Arrow scan cache budget across size classes
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* test(table): release pooled buffers when scan setup fails
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): preserve retained Parquet batches during Arrow buffer reuse
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): group Arrow buffer benchmarks with scan benchmarks
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* style(table): remove extra blank line
+
+---------
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",575f3d7a1bd392346a32c5384ee8e89531a304d4,2652,false,Vu; Minh Vu,5,568,18,table,50,7,57,base; important area: table; medium file count; medium churn; co-authored; correctness signal; has PR number; LanceDB similarity 0.23,Include key metadata in manifest tables (Spark 4.1),- perf(table): offer bounded Arrow scan buffer reuse (#2652) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,a320734b6d104dbc023707e70a96dc3186ec17e3,a320734,Tanmay Rauth,t_rauth@apple.com,2026-12-14T18:53:18Z,GitHub,noreply@github.com,2026-12-14T18:53:18Z,feat(table): write and register NDV statistics as a Puffin file (#2776),"* feat(table): write and register NDV statistics as a Puffin file
+
+Add Table.WriteStatistics: compute per-column NDV sketches for a snapshot,
+write them as zstd-compressed apache-datasketches-theta-v1 blobs into a
+Puffin statistics file, and register it in table metadata via
+Transaction.SetStatistics.
+
+* test(table): cover retry-exhausted and WriteFile failure cleanup
+
+Document that WriteStatistics replaces the snapshot's registered
+statistics file.
+
+* fix(table): use internal/uuid and errors.AsType in WriteStatistics
+
+* test(table): pin replaced stats file retention and document doCommit contract
+
+Name the commitStateUnknownError contract the cleanup relies on, reuse
+the statisticsFiles helper, and assert the replaced file stays on storage.
+
+Signed-off-by: Tanmay Rauth <t_rauth@apple.com>
+
+---------
+
+Signed-off-by: Tanmay Rauth <t_rauth@apple.com>",1756915249265457c99d3e76b22a2951d964b0ef,2776,false,,2,474,0,table,51,6,57,"base; important area: table; strategic: puffin, storage; medium churn; has PR number; LanceDB similarity 0.20",Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- feat(table): write and register NDV statistics as a Puffin file (#2776) (Thanks Tanmay Rauth!)
+apache/iceberg-go,74587215d74248f5f158c875e0defe1df4eeeaa9,7458721,Harrison Crosse,harrison@crosse.dev,2026-12-14T19:52:07Z,GitHub,noreply@github.com,2026-12-14T19:52:07Z,refactor(table): share write-file invariants setup between writers (#2879),"* refactor(table): share write-file invariants setup between writers
+
+Extract buildDataWriterInvariants from newDataFileWriter and
+newWriterFactory so both writer paths compute spec, Arrow schema,
+Parquet write/bloom/stats/row-group properties, column path-to-ID
+mapping, variant field IDs, stats collectors, extension, and
+SchemaOptions through one shared helper while preserving each
+writer's lifecycle and caller-specific differences.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): let buildDataWriterInvariants convert file schema
+
+Drop the redundant arrowSchema override from dataWriterInvariantParams
+so withFactoryFileSchema only sets fileSchema and writerFactoryOption
+no longer returns an error. Update TestNewWriterFactoryReturnsErrorForInvalidFileSchema
+for the visitor error and assert explicit expected invariant values in
+TestWriterInvariantsParityAndValidation.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* refactor(table): remove unused writerFactory.tableProps field
+
+Remove the write-only tableProps field from writerFactory now that
+buildDataWriterInvariants reads table properties directly from meta.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",0635a8958b2ffce93acd0a73577e23fdc5d94459,2879,false,,4,278,172,table,51,5,56,base; important area: table; strategic: variant; medium churn; has PR number; LanceDB similarity 0.18,"Core, Spark: Adds a Table Property for Relying on Identifier Fields",- refactor(table): share write-file invariants setup between writers (#2879) (Thanks Harrison Crosse!)
+apache/iceberg-go,12d9637d88e2af8275f7e24005e6948d8c78e76a,12d9637,Harrison Crosse,harrison@crosse.dev,2026-12-10T17:43:52Z,GitHub,noreply@github.com,2026-12-10T17:43:52Z,perf(table): avoid per-row allocations on uniform-batch partition extraction (#2830),"* perf(table): add zero-alloc uniform-batch fast path for partition extraction
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* perf(table): address uniform partition fast-path review nits
+
+- Resolve schema-matched partitionExtractionPlan once per batch in callers so
+  a schema mismatch followed by fallback does not rebuild the plan twice.
+- Add a worst-case multi-field fallback case to BenchmarkUniformPartitionExtraction.
+- Add FuzzUniformPartitionMatchesGeneral to fuzz fast-path parity against
+  getRecordPartitions across supported transforms.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",7a97c3052b108d924913b13706babaf49a706be6,2830,false,,5,2622,35,table,47,9,56,base; fix; important area: table; medium file count; large churn; has PR number; LanceDB similarity 0.29,Docs: Add informational properties section for table comment,- perf(table): avoid per-row allocations on uniform-batch partition extraction (#2830) (Thanks Harrison Crosse!)
+apache/iceberg-go,760d44d064931ab46c4a575fe0a4ec0718e543a9,760d44d,Kong Liangyu,1430968151@qq.com,2026-12-09T19:10:08Z,GitHub,noreply@github.com,2026-12-09T19:10:08Z,fix(table): normalize Parquet UTC offset labels before row filtering (#2861),"* fix(table): normalize Parquet UTC offset labels before row filtering
+
+Signed-off-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>
+
+* fix(table): normalize all supported UTC aliases across Parquet timestamp units
+
+Signed-off-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>
+
+---------
+
+Signed-off-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>
+Co-authored-by: Kong Liangyu <201232322+yumingjs@users.noreply.github.com>",54380809b766312ca8192b0846e7e90be98e4501,2861,false,Kong Liangyu,5,159,50,table,46,8,54,base; fix; important area: table; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.25,Kafka Connect: fix table UUID check,- fix(table): normalize Parquet UTC offset labels before row filtering (#2861) (Thanks Kong Liangyu!)
+apache/iceberg-go,53cb8ed537199bbd0734e07d50c929072ff7beca,53cb8ed,Minh Vu,vuhoangminh97@gmail.com,2026-12-14T19:24:57Z,GitHub,noreply@github.com,2026-12-14T19:24:57Z,fix(variant): reject unescaped control characters in quoted paths (#2574),"* fix(variant): reject unescaped controls in quoted paths
+
+Signed-off-by: fallintoplace <38443830+fallintoplace@users.noreply.github.com>
+
+* style(variant): range over control byte values
+
+* test(variant): clarify control rune conversion
+
+* test(variant): cover valid control boundaries and document path compatibility
+
+---------
+
+Signed-off-by: fallintoplace <38443830+fallintoplace@users.noreply.github.com>",afd88533b4e6f85e718ff25591881959e3c0df98,2574,false,,3,31,0,variant_path.go; variant_path_test.go; website,45,8,53,base; fix; strategic: variant; multi-area change; has PR number; LanceDB similarity 0.26,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- fix(variant): reject unescaped control characters in quoted paths (#2574) (Thanks Minh Vu!)
+apache/iceberg-go,d5705a2031333a6e22f4602413d01fe0b616a3a0,d5705a2,Minh Vu,vuhoangminh97@gmail.com,2026-12-10T17:20:21Z,GitHub,noreply@github.com,2026-12-10T17:20:21Z,fix(sorting): reject multiple source IDs for single-argument transforms (#2576),"* fix(sorting): reject multiple source IDs for built-in transforms
+
+* test(sorting): keep defensive copy fixture valid
+
+* fix(sorting): validate new orders without rejecting legacy metadata
+
+* fix(sorting): preserve legacy orders during source arity validation
+
+* style(sorting): restore unrelated blank lines
+
+* fix(sorting): validate source arity when adding new sort orders
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>",6e0175ab80d6559343c5aaf97bbeaffcd76b873e,2576,false,,7,249,7,table; website,45,8,53,base; fix; medium file count; medium churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.27,Upgrade to Spark 3.5.8,- fix(sorting): reject multiple source IDs for single-argument transforms (#2576) (Thanks Minh Vu!)
+apache/iceberg-go,654063180fc17ab7a6c67a3f72552b7905fcfb9c,6540631,Badal Prasad Singh,badal@datazip.io,2026-12-15T21:39:08Z,GitHub,noreply@github.com,2026-12-15T21:39:08Z,fix(table): reject unsupported write formats instead of panicking (#2844),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",660d3279f281d12ef75312c660b18fb62196f197,2844,false,,7,130,9,table; website,44,7,51,base; fix; important area: table; medium file count; multi-area change; has PR number; LanceDB similarity 0.22,REST Spec: clarify uniqueness of ETags for table metadata responses,- fix(table): reject unsupported write formats instead of panicking (#2844) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,c9fe782e5644cb12a082ff6cc10b22a6935a2ea8,c9fe782,Fokko Driesprong,fokko@apache.org,2026-12-09T18:10:13Z,GitHub,noreply@github.com,2026-12-09T18:10:13Z,Infra: Add limit of 5 on open PRs (#2858),"* Infra: Add limit of 5 on open PRs
+
+* Address review: link PR limit from CONTRIBUTING.md, document bypass_users
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",6777a999eea3ce6e4d18baddb81a62e37988e475,2858,false,Isaac,2,11,0,.asf.yaml; CONTRIBUTING.md,45,5,50,base; feature/api verb; multi-area change; co-authored; has PR number; LanceDB similarity 0.18,"CI: Make CVE scan blocking on PRs, informational on main",- Infra: Add limit of 5 on open PRs (#2858) (Thanks Fokko Driesprong and Isaac!)
+apache/iceberg-go,4eb99b84208935f97d25c19b7cb8dddace127516,4eb99b8,Harrison Crosse,harrison@crosse.dev,2026-12-23T10:07:15Z,GitHub,noreply@github.com,2026-12-23T10:07:15Z,fix(table): refresh base table after failed partial-progress rewrite batch (#2914),"* fix(table): refresh base table after failed partial-progress rewrite batch
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* docs(table): note post-conflict refresh stop on MaxFailedCommits
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+* test(table): pin result.Table snapshot ID on failed partial-progress refresh
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>
+
+---------
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",e14eaf610759ae56c97870aa18a8ebaa9e047462,2914,false,,2,196,10,table,39,10,49,base; fix; important area: table; medium churn; has PR number; LanceDB similarity 0.32,Kafka Connect: fix table UUID check,- fix(table): refresh base table after failed partial-progress rewrite batch (#2914) (Thanks Harrison Crosse!)
+apache/iceberg-go,4255f68c2da8ef5bdc6fe6d250cad22ac0228d80,4255f68,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-15T18:02:36Z,GitHub,noreply@github.com,2026-12-15T18:02:36Z,ci(lint): deny google/uuid imports outside internal/uuid (#2780),"* ci(lint): deny google/uuid imports outside internal/uuid
+
+Enable depguard with a single rule that rejects github.com/google/uuid
+in every file except internal/uuid, pointing to
+github.com/apache/iceberg-go/internal/uuid instead. A direct import
+elsewhere would be missed by the later build-tag swap to the standard
+library uuid package.
+
+The only remaining direct importer on main was
+catalog/catalogtest/create_table_opts.go; it now uses internal/uuid and
+uuid.New().String() in place of uuid.NewString().
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* Fix build after merging main
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",2eba6136d31e3e1cd9552f116a429a9353cdfe5c,2780,false,,5,23,15,.golangci.yml; catalog; table,41,6,47,base; strategic: catalog; medium file count; multi-area change; has PR number; LanceDB similarity 0.21,Include key metadata in manifest tables (Spark 4.1),- ci(lint): deny google/uuid imports outside internal/uuid (#2780) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,54380809b766312ca8192b0846e7e90be98e4501,5438080,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-09T19:09:55Z,GitHub,noreply@github.com,2026-12-09T19:09:55Z,perf(inspect): cache manifest partition summary fields (#2870),Signed-off-by: Shilun Fan <slfan1989@apache.org>,93f3b0d8dd8046e670d839548fecdac930f7d415,2870,false,,5,326,15,table,40,7,47,base; strategic: manifest; medium file count; medium churn; has PR number; LanceDB similarity 0.24,Core: Propagate Avro compression settings to manifest writers,- perf(inspect): cache manifest partition summary fields (#2870) (Thanks slfan1989!)
+apache/iceberg-go,e0a3bd63a66e544f98cc964d4ff448656052ad81,e0a3bd6,Vu,europeantimlapses@gmail.com,2026-12-14T20:07:04Z,GitHub,noreply@github.com,2026-12-14T20:07:04Z,perf(table): decode v2 history logs directly (#2643),"Decode common log records directly and fall back for unusual records. Preserve null and empty logs, and defer errors to the standard metadata parser.
+
+Keep the snapshot-history implementation already merged into main, extend parity and depth coverage to logs, and clarify null handling.
+
+Signed-off-by: Minh Vu <356647812+iceberg-kitten@users.noreply.github.com>",74587215d74248f5f158c875e0defe1df4eeeaa9,2643,false,,2,150,31,table,39,6,45,base; important area: table; correctness signal; has PR number; LanceDB similarity 0.19,Flink: Support UUID type in Avro and Parquet readers and writers,- perf(table): decode v2 history logs directly (#2643) (Thanks Vu!)
+apache/iceberg-go,9aaf0b92b738bc3ea0e6c426fe0796dfe9c4b09f,9aaf0b9,Matt Topol,zotthewizard@gmail.com,2026-12-23T19:48:39Z,GitHub,noreply@github.com,2026-12-23T19:48:39Z,chore: Add collaborator 'nssalian' to .asf.yaml (#2974),Adding a collaborator to the .asf.yaml file.,244a2f2b80d18dea60ca1e689b9f308a5dfe7b80,2974,false,,1,3,0,.asf.yaml,37,7,44,base; feature/api verb; has PR number; LanceDB similarity 0.25,Core: Add properties to InMemoryFileIO,- chore: Add collaborator 'nssalian' to .asf.yaml (#2974) (Thanks Matt Topol!)
+apache/iceberg-go,5f131afa7f7315fb4e84fc52d9b9ec56f73f3004,5f131af,Revanth,revanthcse1@gmail.com,2026-12-17T09:13:38Z,GitHub,noreply@github.com,2026-12-17T09:13:38Z,"refactor!: make StructType, ListType and MapType immutable values (#2855)","* proto: composite types as values wrapping an unexported pointer
+
+Prototype for #2062: StructType, ListType and MapType become value types that wrap an unexported pointer, so callers can no longer reach and overwrite shared schema internals, and public reads no longer need defensive copies. The clone/Ref helpers are removed.
+
+Not intended to merge as is. Includes the immutability scenarios from #2062 (composite_immutability_test.go) and the benchmarks quoted in the issue.
+
+* fix: store pointed-to composite types, copy defaults in every visitor, compare zero list and map types safely, and make Equals symmetric for pointer arguments
+
+* fix(table): match value composite types in the relabel fast path and iterate fields without copying
+
+* test: reject pointers to composite types outside method receivers
+
+* docs: add compatibility notes for value composite types and drop prototype benchmarks
+
+---------
+
+Co-authored-by: Matt Topol <matt@columnar.tech>",8bb226281b6d0ad7d0c49fb3c6f9e6fd7fb37d7d,2855,false,Matt Topol,82,1522,1130,catalog; composite_immutability_test.go; composite_pointer_check_test.go; data_file_codec.go; data_file_codec_bench_test.go; data_file_codec_fingerprint_test.go; data_file_codec_test.go; defaults.go; defaults_test.go; internal; manifest.go; name_mapping.go; name_mapping_test.go; nested_type_json_internal_test.go; partitions.go; partitions_type_bench_test.go; schema.go; schema_clone_internal_test.go; schema_column_path_test.go; schema_compatibility.go; schema_compatibility_test.go; schema_conversions.go; schema_conversions_test.go; schema_highest_field_id_bench_test.go; schema_identifier_fields_validation_test.go; schema_name_index_bench_test.go; schema_name_index_internal_test.go; schema_test.go; schema_verification_test.go; table; types.go; types_internal_test.go; types_test.go; types_verification_test.go; variant_extract_test.go; view; website,36,6,42,base; large file count; large churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,Spark 3.4 | 3.5: Enable remote scan planning <Prashant Singh>,"- refactor!: make StructType, ListType and MapType immutable values (#2855) (Thanks Revanth and Matt Topol!)"
+apache/iceberg-go,244a2f2b80d18dea60ca1e689b9f308a5dfe7b80,244a2f2,Revanth,revanthcse1@gmail.com,2026-12-23T17:58:19Z,GitHub,noreply@github.com,2026-12-23T17:58:19Z,fix(table): reject lineage reads of tasks without a data sequence number (#2959),"* fix(table): reject lineage reads of tasks without a data sequence number
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+* test(table): cover fully-stored sequence column; share row_lineage.enabled parsing
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+---------
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>",de595da3caf43f707c74d46bc0f7aaec2ca38af9,2959,false,,3,184,4,table,35,6,41,base; fix; important area: table; has PR number; LanceDB similarity 0.21,"Core, Hive: Detect if a view already exists when registering a table",- fix(table): reject lineage reads of tasks without a data sequence number (#2959) (Thanks Revanth!)
+apache/iceberg-go,6f2ad67e3699fa0340045acd532cbf2bda3f472b,6f2ad67,Harrison Crosse,harrison@crosse.dev,2026-12-14T19:12:19Z,GitHub,noreply@github.com,2026-12-14T19:12:19Z,refactor(table): parse Parquet read config once per operation (#2886),"Parse Parquet read properties once into a typed internal.ParquetReadConfig
+at scan, delete, rewrite, and inspect entrypoints and attach it to the
+context instead of re-parsing string properties per file or row-group open
+and cloning table property maps on option overrides.
+
+Unify parquetFormat.Open and ParquetFileSource.GetReader on
+parquetReadConfigFromContext, remove the unused WithTableProperties,
+TablePropertiesFromContext, and ValidateParquetReadProperties helpers, and
+reset BufferSize to parquet.DefaultBufSize in newParquetDictionaryReader
+when read.parquet.buffered-stream-enabled is false.
+
+Signed-off-by: Harrison Crosse <harrison@crosse.dev>",acf43297dbdd6f4a55d781b9e6a261d1de924775,2886,false,,14,340,207,table,35,6,41,base; important area: table; medium file count; medium churn; has PR number; LanceDB similarity 0.21,REST Spec: clarify uniqueness of ETags for table metadata responses,- refactor(table): parse Parquet read config once per operation (#2886) (Thanks Harrison Crosse!)
+apache/iceberg-go,7f2a36325eaa4f65196b5bcc3f06d2fb957fce23,7f2a363,riverandeye,41494099+riverandeye@users.noreply.github.com,2026-12-23T15:11:01Z,GitHub,noreply@github.com,2026-12-23T15:11:01Z,fix(view): load gzip compressed view metadata (#2954),"* fix(view): load gzip compressed view metadata
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+* refactor(view): parse view metadata once per branch and test zstd
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>
+
+---------
+
+Signed-off-by: riverandeye <riverandeye@gmail.com>",24ccfeaf2d9c15c3cf9f298eba21ec294f2aaebc,2954,false,,5,164,36,internal; table; view,33,7,40,base; fix; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.22,Hive: Update view query in HMS when replacing view <wuya>,- fix(view): load gzip compressed view metadata (#2954) (Thanks riverandeye!)
+apache/iceberg-go,d31d6b5ea9f2537c429bc0446e1fcbb83fb3134b,d31d6b5,iceberg-capybara,vuhoangminh97@proton.me,2026-12-23T17:49:48Z,GitHub,noreply@github.com,2026-12-23T17:49:48Z,fix: validate equality delete keys (#2915),"* fix: validate equality delete keys
+
+* fix: validate equality delete keys on rewrites
+
+* fix: resolve equality delete test field IDs
+
+---------
+
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",f5ae8b95214aa7ef368032321cd7c7da3f6494a7,2915,false,Minh Vu,5,216,40,table,31,8,39,base; fix; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.26,Kafka Connect: fix table UUID check,- fix: validate equality delete keys (#2915) (Thanks iceberg-capybara and Minh Vu!)
+apache/iceberg-go,6c564bc69172752ab65d4d00e11930483353046a,6c564bc,Ayaan,103879986+AynSiddiqui@users.noreply.github.com,2026-12-23T16:30:56Z,GitHub,noreply@github.com,2026-12-23T16:30:56Z,fix(table): honor write.delete.format.default for delete files (#2931),"* fix(table): honor write.delete.format.default for delete files
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+
+* fix: wrap invalid write format errors
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+
+* docs: note data-write format error in the release note
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+
+---------
+
+Signed-off-by: Ayaan <ayaansiddiqui68@gmail.com>
+Co-authored-by: Andrei Tserakhau <laskoviymishka@gmail.com>",4c086a90b5b29404fe1c8cfa25e64f06a30f82c3,2931,false,Andrei Tserakhau,9,339,23,table; website,36,3,39,base; fix; important area: table; medium file count; medium churn; multi-area change; co-authored; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,"Core, Spark 4.1: Fix distributed planning for CoW operations",- fix(table): honor write.delete.format.default for delete files (#2931) (Thanks Ayaan and Andrei Tserakhau!)
+apache/iceberg-go,3a04f97e7d271940faee7c2949eb393a302833e3,3a04f97,Vu,europeantimlapses@gmail.com,2026-12-23T10:09:39Z,GitHub,noreply@github.com,2026-12-23T10:09:39Z,perf(table): reuse Arrow batches when all rows pass the filter (#2650),"* perf(table): reuse Arrow batches when all rows pass the filter
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* style(table): space the all-pass return
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* perf(table): handle sliced all-pass Arrow masks
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+
+* test(table): check Arrow filter mask validation and streaming reuse
+
+* style(table): format Arrow filter tests
+
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+
+* test(table): improve Arrow filter diagnostics and cleanup
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* test(table): tighten Arrow filter fast-path coverage
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+* fix(table): close Arrow mask validation test
+
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+
+---------
+
+Signed-off-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Signed-off-by: Vu <europeantimlapses@gmail.com>
+Signed-off-by: Minh Vu <vuhoangminh97@gmail.com>
+Co-authored-by: Vu <356647812+iceberg-kitten@users.noreply.github.com>
+Co-authored-by: Minh Vu <vuhoangminh97@gmail.com>",f4fce4e0d8e6d4493030e4a01867ff8cc5669812,2650,false,Vu; Minh Vu,2,133,0,table,30,6,36,base; important area: table; co-authored; has PR number; LanceDB similarity 0.19,Core: v4 table metadata location should be optional,- perf(table): reuse Arrow batches when all rows pass the filter (#2650) (Thanks Vu and Minh Vu!)
+apache/iceberg-go,660d3279f281d12ef75312c660b18fb62196f197,660d327,Badal Prasad Singh,badal@datazip.io,2026-12-15T21:38:29Z,GitHub,noreply@github.com,2026-12-15T21:38:29Z,docs: add a download page (#2876),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* minor
+
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+Co-authored-by: Andrei Tserakhau <tserakhau@double.cloud>",8d7fe0b6dde5266e040e791214f30752e02d922d,2876,false,Andrei Tserakhau,4,52,3,website,28,3,31,base; feature/api verb; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Docs: Add informational properties section for table comment,- docs: add a download page (#2876) (Thanks Badal Prasad Singh and Andrei Tserakhau!)
+apache/iceberg-go,4b308dd5f05fea25484178ae3fa4a603a78e8b40,4b308dd,Anurag Singh,anuragsingh2313@gmail.com,2026-12-15T18:30:03Z,GitHub,noreply@github.com,2026-12-15T18:30:03Z,ci: retry docker compose pulls during integration setup (#2885),"Two integration jobs failed before running tests when Docker Hub timed out during image pulls. Pull the compose images first with three attempts and backoff, then start the stack with --pull never. The pull policy stays the default for local make integration-setup runs.
+
+Signed-off-by: Anurag Singh <anuragsingh2313@gmail.com>",6075ca33b570642fc03e6618217d9bc8ad7cffe3,2885,false,,2,27,2,.github; Makefile,25,5,30,base; fix; multi-area change; has PR number; LanceDB similarity 0.17,API: Use Transform#isIdentity in PartitionSpec#identitySourceIds,- ci: retry docker compose pulls during integration setup (#2885) (Thanks Anurag Singh!)
+apache/iceberg-go,4030deb34cbbb2899c81fa976c7d38b09c94f62d,4030deb,Revanth,revanthcse1@gmail.com,2026-12-20T12:06:23Z,GitHub,noreply@github.com,2026-12-20T12:06:23Z,refactor!: remove PartitionSpec.FieldsRef (#2933),"* refactor!: remove PartitionSpec.FieldsRef
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+* test(table): document the limits of the spec getter copy test
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+---------
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>",73a46c579477b894cd32d50e32145864659c63b6,2933,false,,6,45,58,internal; partitions.go; table,21,5,26,base; medium file count; multi-area change; has PR number; LanceDB similarity 0.15,Remove runtime Jar from build and deploy,- refactor!: remove PartitionSpec.FieldsRef (#2933) (Thanks Revanth!)
+apache/iceberg-go,1001d5fc6cb484b78657ed4b6b9b8eac18db1243,1001d5f,Akriti,akriti.shakya@datazip.io,2026-12-09T18:52:36Z,GitHub,noreply@github.com,2026-12-09T18:52:36Z,feat(dv): merge a data file's previous deletes when flushing a DVWriter (#2846),"* Fix DV writer merge with previous deletes
+
+* merge v2 position deletes",e9f33b1348e26f33401b190eb91c0496a2292d33,2846,false,,4,396,4,table,16,7,23,base; medium churn; has PR number; LanceDB similarity 0.23,Core: Fix BinPackRewriteFilePlanner producing incorrect output file count with max-files-to-rewrite,- feat(dv): merge a data file's previous deletes when flushing a DVWriter (#2846) (Thanks Akriti!)
+apache/iceberg-go,880ca8a8cbb17d43e128f6c5485ac6a7619d6024,880ca8a,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-24T08:39:38Z,GitHub,noreply@github.com,2026-12-24T08:39:38Z,test(table): cover the Avro data file reader for the remaining column types (#2893),"* test(table): cover the Avro data file reader for the remaining column types
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test(table): address review on the Avro column type tests
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",9aaf0b92b738bc3ea0e6c426fe0796dfe9c4b09f,2893,false,,1,378,0,table,19,3,22,base; important area: table; medium churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,"CI: Make CVE scan blocking on PRs, informational on main",- test(table): cover the Avro data file reader for the remaining column types (#2893) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,cb5aba65c6c0b34ee09b4ca6e07a5590280f253b,cb5aba6,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T19:00:08Z,GitHub,noreply@github.com,2026-12-14T19:00:08Z,"test(table): cover equality deletes keyed on bool, fixed, uuid and decimal (#2890)",Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,a320734b6d104dbc023707e70a96dc3186ec17e3,2890,false,,1,233,0,table,19,3,22,base; important area: table; medium churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.32; capped LanceDB boost for routine/low-signal commit,Kafka Connect: fix table UUID check,"- test(table): cover equality deletes keyed on bool, fixed, uuid and decimal (#2890) (Thanks Sylwester Lachiewicz!)"
+apache/iceberg-go,9fb7b64b55a6f92fc7a603cb73292cd3605e2b88,9fb7b64,Neelesh Salian,nssalian@users.noreply.github.com,2026-12-28T11:16:31Z,GitHub,noreply@github.com,2026-12-28T11:16:31Z,feat(table): parse format version 4 table metadata (read-only) (#2986),Signed-off-by: Neelesh Salian <n_salian@apple.com>,0b4e5eaf3eb3cfd7ff38961d8302b7509ef57c2e,2986,false,,3,289,8,table,16,3,19,base; important area: table; medium churn; downrank routine build/deps; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- feat(table): parse format version 4 table metadata (read-only) (#2986) (Thanks Neelesh Salian!)
+apache/iceberg-go,a0beb9279b5cf1c0ce9a976459785efcb95999c2,a0beb92,Revanth,revanthcse1@gmail.com,2026-12-28T16:54:47Z,GitHub,noreply@github.com,2026-12-28T16:54:47Z,docs(api): document the metadata tables in table/inspect (#3036),"* docs(api): document the metadata tables in table/inspect
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+* docs(api): clarify metadata table errors, columns and refs mode
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>
+
+---------
+
+Signed-off-by: Revanth Ch <revanthcse1@gmail.com>",9fb7b64b55a6f92fc7a603cb73292cd3605e2b88,3036,false,,1,94,0,website,15,3,18,base; important area: api; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Avoid exceptions for accessing schema for metadata tables in SnapshotUtil,- docs(api): document the metadata tables in table/inspect (#3036) (Thanks Revanth!)
+apache/iceberg-go,6bc5744461ce43af4b82c5a33edd2d9de09e874c,6bc5744,Minh Vu,vuhoangminh97@gmail.com,2026-12-23T10:13:52Z,GitHub,noreply@github.com,2026-12-23T10:13:52Z,test(table): read ID-less fields added after import (#2584),,aed570023565ccb069341ea68ec37ec88293c3f1,2584,false,,1,112,0,table,15,3,18,base; important area: table; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,"Core, Spark: add the comment table property key",- test(table): read ID-less fields added after import (#2584) (Thanks Minh Vu!)
+apache/iceberg-go,75f2e7cb8a8759a70711a211ec37dd25b92a5e6b,75f2e7c,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T19:25:50Z,GitHub,noreply@github.com,2026-12-14T19:25:50Z,test(table): cover identity partition values of the remaining primitive types for files missing the column (#2882),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,53cb8ed537199bbd0734e07d50c929072ff7beca,2882,false,,1,174,0,table,15,3,18,base; important area: table; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Control merge schema evolution via table property in Spark 4.1,- test(table): cover identity partition values of the remaining primitive types for files missing the column (#2882) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,b029d2401334d7a62a35a4a2cdd0d512d4bb0e3d,b029d24,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T19:15:41Z,GitHub,noreply@github.com,2026-12-14T19:15:41Z,test(manifest): cover timestamp_ns and uuid partition values and mismatched logical types (#2881),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,6f2ad67e3699fa0340045acd532cbf2bda3f472b,2881,false,,1,94,17,manifest_time_partition_test.go,15,3,18,base; important area: manifest; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- test(manifest): cover timestamp_ns and uuid partition values and mismatched logical types (#2881) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,e9f33b1348e26f33401b190eb91c0496a2292d33,e9f33b1,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-09T18:16:40Z,GitHub,noreply@github.com,2026-12-09T18:16:40Z,test(puffin): fuzz the Puffin reader (#2867),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,4b7c698c1674bef167c88055ecb629a21b34963e,2867,false,,1,120,0,puffin,15,3,18,base; important area: puffin; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- test(puffin): fuzz the Puffin reader (#2867) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,73a46c579477b894cd32d50e32145864659c63b6,73a46c5,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-17T12:52:36Z,GitHub,noreply@github.com,2026-12-17T12:52:36Z,test: check partition transforms against the iceberg-verification fixtures (#2787),"Add TestVerificationPartitionTransforms, which runs every case under
+table-spec/partition-transforms (identity, bucket, truncate, year, month,
+day, hour and void) of an iceberg-verification checkout. For each case it
+parses the transform and source type, binds them, checks that the result
+type is one of the permitted result types, applies the transform to the
+decoded input values and compares each result with the expected value at
+the same index. Failures are labeled result_type or values[i], as the
+surface README asks.
+
+Fixture values are decoded at the source type for inputs and at the bound
+result type for expected values. JSON booleans and numbers become
+literals directly, hex strings become binary or fixed literals, and other
+strings go through StringLiteral.To, so offset-equivalent timestamps and
+day dates compare as logical values.
+
+The test follows TestVerificationTypes and TestVerificationSchema: it
+skips without ICEBERG_VERIFICATION_DIR, and transformsFixturesSkip lists
+cases iceberg-go does not pass yet. All 75 cases pass, so the map is
+empty.
+
+CI moves the iceberg-verification pin to a078c0f3, which carries the
+recomputed day, hour, month and year values, and adds the test to the
+fixtures step. TestReferenceTables, TestVerificationTypes and
+TestVerificationSchema still pass at the new pin.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",5f131afa7f7315fb4e84fc52d9b9ec56f73f3004,2787,false,,2,231,2,.github; transforms_verification_test.go,9,3,12,base; medium churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- test: check partition transforms against the iceberg-verification fixtures (#2787) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,acf43297dbdd6f4a55d781b9e6a261d1de924775,acf4329,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T19:12:03Z,GitHub,noreply@github.com,2026-12-14T19:12:03Z,test(manifest): cover content and format-version checks in the manifest reader (#2889),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,b667c3fea3d9f1547ddc919a4d0834cae83c0256,2889,false,,1,236,0,manifest_reader_content_test.go,4,3,7,base; important area: manifest; medium churn; downrank docs/tests/benchmarks; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Core: populate manifest created/replaced/kept count when commit a snapshot,- test(manifest): cover content and format-version checks in the manifest reader (#2889) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,923a63f31c8ade4297c34db18960bac0ff71dc1d,923a63f,Badal Prasad Singh,badal@datazip.io,2026-12-20T21:20:22Z,GitHub,noreply@github.com,2026-12-20T21:20:22Z,ci(website): fill in the download page version at build time (#2926),"* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+* dev
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>
+
+---------
+
+Signed-off-by: badalprasadsingh <badal@datazip.io>",4030deb34cbbb2899c81fa976c7d38b09c94f62d,2926,false,,4,26,8,.github; website,2,3,5,base; multi-area change; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Core: Move Hadoop conf serialization into SerializableConfiguration,- ci(website): fill in the download page version at build time (#2926) (Thanks Badal Prasad Singh!)
+apache/iceberg-go,1018d43fb8d62a3895882602366c7b0ee63659f0,1018d43,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-24T08:40:17Z,GitHub,noreply@github.com,2026-12-24T08:40:17Z,test: check the bucket Transformer against the spec hash values (#2901),"* test: check the bucket Transformer against the spec hash values
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+* test: move the bucket spec hash test to transforms_test.go, add decimal and uuid-bytes rows
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>
+
+---------
+
+Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>",880ca8a8cbb17d43e128f6c5485ac6a7619d6024,2901,false,,1,70,0,transforms_test.go,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- test: check the bucket Transformer against the spec hash values (#2901) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,54fdd5374f60aedd4fae7a4651939701dece4161,54fdd53,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-23T17:56:36Z,GitHub,noreply@github.com,2026-12-23T17:56:36Z,docs: note that update constructors return unexported types (#2932),"* docs: note that update constructors return unexported types
+
+Add a compatibility note to the unreleased release notes. In v1, 22 of
+the 23 table.New*Update constructors (all but NewSetLocationUpdate), the
+8 view.New*Update constructors, MetadataBuilder.NewRetainingSnapshotRefUpdate
+and the SetSnapshotRef options WithMaxRefAgeMs, WithMaxSnapshotAgeMs and
+WithMinSnapshotsToKeep return unexported types. Callers use the results
+as table.Update or view.Update values and can read their exported
+fields on the value the constructor returns. Exporting the types later
+is an additive change.
+
+No code or godoc change.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* docs: separate SetSnapshotRef options from update constructors
+
+The With... options return an option for SetSnapshotRef, not an update, so
+they get their own sentence in the release note.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",d31d6b5ea9f2537c429bc0446e1fcbb83fb3134b,2932,false,,1,1,0,website,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- docs: note that update constructors return unexported types (#2932) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,5c7ecc49d6156438a4ff6db716317e3b2e1ce08f,5c7ecc4,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-23T17:46:15Z,GitHub,noreply@github.com,2026-12-23T17:46:15Z,docs: name dynamodb.Options and kms.Options in the third-party types note (#2927),"* docs: name dynamodb.Options and kms.Options in the third-party types note
+
+The releases.md note on third-party types in the exported API lists
+aws.Config but misses two AWS SDK service types the API also exposes:
+dynamodb.Options through dynamodb.WithClientOptions in catalog/dynamodb,
+and kms.Options through awskms.WithClientOptions in encryption/awskms.
+Add both to the list.
+
+The SDK input and output types used by the unexported kmsAPI and glueAPI
+interfaces are not part of the exported API and stay off the list.
+
+Part of #2062.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* docs: disambiguate dynamodb.WithClientOptions in the third-party types note
+
+Refer to catalog/dynamodb's WithClientOptions so the SDK and iceberg-go package names are not confused.
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>",20aa71c441b0329db158271d2a84b587508f7aac,2927,false,,1,1,1,website,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- docs: name dynamodb.Options and kms.Options in the third-party types note (#2927) (Thanks Andrei Tserakhau!)
+apache/iceberg-go,6e0175ab80d6559343c5aaf97bbeaffcd76b873e,6e0175a,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-10T17:18:04Z,GitHub,noreply@github.com,2026-12-10T17:18:04Z,ci: report test coverage in a separate job (#2877),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,67ef52a5ac54848f7d7dbdfa5e1e27bbcf367df4,2877,false,,1,54,0,.github,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- ci: report test coverage in a separate job (#2877) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,4b7c698c1674bef167c88055ecb629a21b34963e,4b7c698,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-09T18:13:57Z,GitHub,noreply@github.com,2026-12-09T18:13:57Z,ci: shuffle test order in make test-race (#2862),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,563b1968fce9de2159a49437b52d783c28df6361,2862,false,,1,1,1,Makefile,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- ci: shuffle test order in make test-race (#2862) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,d6014d94a97e3292dcd1b44dc2735be2ceb1cc2c,d6014d9,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-09T18:13:10Z,GitHub,noreply@github.com,2026-12-09T18:13:10Z,docs: point agents at the contribution gates (#2866),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,1706513063405fa13351b722b3a3b11411546fc3,2866,false,,1,8,0,AGENTS.md,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.14; capped LanceDB boost for routine/low-signal commit,Core: Load snapshot after it has been committed to prevent accidental cleanup of files,- docs: point agents at the contribution gates (#2866) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,1706513063405fa13351b722b3a3b11411546fc3,1706513,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-09T18:11:31Z,GitHub,noreply@github.com,2026-12-09T18:11:31Z,ci: run govulncheck weekly and on dependency changes (#2865),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,c9fe782e5644cb12a082ff6cc10b22a6935a2ea8,2865,false,,1,56,0,.github,-3,3,0,base; downrank routine build/deps; has PR number; LanceDB similarity 0.32; capped LanceDB boost for routine/low-signal commit,Evaluating dependency changes,- ci: run govulncheck weekly and on dependency changes (#2865) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,8fef0114e4663a40bf10635a5812a2d987909d6b,8fef011,Matt Topol,zotthewizard@gmail.com,2026-12-15T09:24:51Z,GitHub,noreply@github.com,2026-12-15T09:24:51Z,docs: drop duplicated orphan cleanup release note (#2871),"The unreleased compatibility notes listed ""Orphan cleanup requires complete snapshot history"" twice: the #2689 wording and the updated #2790 wording. Keep the #2790 one.
+
+Signed-off-by: Matt Topol <zotthewizard@gmail.com>",2e380c214fffc42e931cb7c9cc1c04cc2d703fa7,2871,false,,1,0,1,website,-35,3,-32,base; downrank docs/tests/benchmarks; downrank low-signal sync item; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Site: Updates for 1.10.1 Release <Huaxin Gao>,- docs: drop duplicated orphan cleanup release note (#2871) (Thanks Matt Topol!)
+apache/iceberg-go,afd88533b4e6f85e718ff25591881959e3c0df98,afd8853,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-14T19:20:38Z,GitHub,noreply@github.com,2026-12-14T19:20:38Z,build(deps): bump golang.org/x/net to v0.64.0 for GO-2026-7051 (#2906),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,c02b114faed1778de4c0b888d1a61015ca81d085,2906,false,,2,6,6,go.mod; go.sum,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.14; capped LanceDB boost for routine/low-signal commit,Spark: Order results to fix test flakiness with remote scan planning <Eduard Tudenhoefner>,- build(deps): bump golang.org/x/net to v0.64.0 for GO-2026-7051 (#2906) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,d8ecf866eda581903dd9d7efb6ec35dce06eb097,d8ecf86,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T09:53:06Z,GitHub,noreply@github.com,2026-12-28T09:53:06Z,build(deps): bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.8 (#3029),Build: Bump apache/infrastructure-actions/allowlist-check to 1.0.8,c24e7e32c426a57c4c562121c9629f7c86b35760,3029,false,,1,1,1,.github,-48,3,-45,base; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.39; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- build(deps): bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.8 (#3029) (Thanks Yuya Ebihara!)
+apache/iceberg-go,6777a999eea3ce6e4d18baddb81a62e37988e475,6777a99,Sylwester Lachiewicz,slachiewicz@apache.org,2026-12-09T18:09:19Z,GitHub,noreply@github.com,2026-12-09T18:09:19Z,ci: bump Go to 1.27.5 and 1.26.12 (#2864),Signed-off-by: Sylwester Lachiewicz <slachiewicz@apache.org>,eaf0db923ec64a8c84a4091e1781476bf5a372cc,2864,false,,2,10,10,.github,-48,3,-45,base; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- ci: bump Go to 1.27.5 and 1.26.12 (#2864) (Thanks Sylwester Lachiewicz!)
+apache/iceberg-go,f5ae8b95214aa7ef368032321cd7c7da3f6494a7,f5ae8b9,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-23T17:46:57Z,GitHub,noreply@github.com,2026-12-23T17:46:57Z,build(deps): bump the gomod_updates group with 14 updates (#2944),"Bumps the gomod_updates group with 14 updates:
+
+| Package | From | To |
+| --- | --- | --- |
+| [github.com/RoaringBitmap/roaring/v2](https://github.com/RoaringBitmap/roaring) | `2.33.2` | `2.33.3` |
+| [github.com/aws/aws-sdk-go-v2](https://github.com/aws/aws-sdk-go-v2) | `1.49.0` | `1.49.1` |
+| [github.com/aws/aws-sdk-go-v2/config](https://github.com/aws/aws-sdk-go-v2) | `1.33.27` | `1.33.30` |
+| [github.com/aws/aws-sdk-go-v2/credentials](https://github.com/aws/aws-sdk-go-v2) | `1.21.8` | `1.21.11` |
+| [github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager](https://github.com/aws/aws-sdk-go-v2) | `0.6.3` | `0.6.6` |
+| [github.com/aws/aws-sdk-go-v2/service/dynamodb](https://github.com/aws/aws-sdk-go-v2) | `1.74.4` | `1.75.1` |
+| [github.com/aws/aws-sdk-go-v2/service/glue](https://github.com/aws/aws-sdk-go-v2) | `1.178.1` | `1.179.0` |
+| [github.com/aws/aws-sdk-go-v2/service/kms](https://github.com/aws/aws-sdk-go-v2) | `1.63.3` | `1.64.1` |
+| [github.com/aws/aws-sdk-go-v2/service/s3](https://github.com/aws/aws-sdk-go-v2) | `1.117.1` | `1.118.1` |
+| [github.com/aws/smithy-go](https://github.com/aws/smithy-go) | `1.28.13` | `1.29.0` |
+| [github.com/pterm/pterm](https://github.com/pterm/pterm) | `0.12.84` | `0.12.85` |
+| [golang.org/x/mod](https://github.com/golang/mod) | `0.43.0` | `0.44.0` |
+| [golang.org/x/term](https://github.com/golang/term) | `0.48.0` | `0.49.0` |
+| [google.golang.org/api](https://github.com/googleapis/google-api-go-client) | `0.317.0` | `0.318.0` |
+
+
+Updates `github.com/RoaringBitmap/roaring/v2` from 2.33.2 to 2.33.3
+- [Release notes](https://github.com/RoaringBitmap/roaring/releases)
+- [Commits](https://github.com/RoaringBitmap/roaring/compare/v2.33.2...v2.33.3)
+
+Updates `github.com/aws/aws-sdk-go-v2` from 1.49.0 to 1.49.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/v1.49.0...v1.49.1)
+
+Updates `github.com/aws/aws-sdk-go-v2/config` from 1.33.27 to 1.33.30
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/config/v1.33.27...config/v1.33.30)
+
+Updates `github.com/aws/aws-sdk-go-v2/credentials` from 1.21.8 to 1.21.11
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/eks/v1.21.8...credentials/v1.21.11)
+
+Updates `github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager` from 0.6.3 to 0.6.6
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/feature/s3/transfermanager/v0.6.3...feature/s3/transfermanager/v0.6.6)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/dynamodb` from 1.74.4 to 1.75.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/eks/v1.74.4...service/s3/v1.75.1)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/glue` from 1.178.1 to 1.179.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/glue/v1.178.1...service/ec2/v1.179.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/kms` from 1.63.3 to 1.64.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.63.3...service/s3/v1.64.1)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/s3` from 1.117.1 to 1.118.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.117.1...service/s3/v1.118.1)
+
+Updates `github.com/aws/smithy-go` from 1.28.13 to 1.29.0
+- [Release notes](https://github.com/aws/smithy-go/releases)
+- [Changelog](https://github.com/aws/smithy-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/aws/smithy-go/compare/v1.28.13...v1.29.0)
+
+Updates `github.com/pterm/pterm` from 0.12.84 to 0.12.85
+- [Release notes](https://github.com/pterm/pterm/releases)
+- [Commits](https://github.com/pterm/pterm/compare/v0.12.84...v0.12.85)
+
+Updates `golang.org/x/mod` from 0.43.0 to 0.44.0
+- [Commits](https://github.com/golang/mod/compare/v0.43.0...v0.44.0)
+
+Updates `golang.org/x/term` from 0.48.0 to 0.49.0
+- [Commits](https://github.com/golang/term/compare/v0.48.0...v0.49.0)
+
+Updates `google.golang.org/api` from 0.317.0 to 0.318.0
+- [Release notes](https://github.com/googleapis/google-api-go-client/releases)
+- [Changelog](https://github.com/googleapis/google-api-go-client/blob/main/CHANGES.md)
+- [Commits](https://github.com/googleapis/google-api-go-client/compare/v0.317.0...v0.318.0)
+
+---
+updated-dependencies:
+- dependency-name: github.com/RoaringBitmap/roaring/v2
+  dependency-version: 2.33.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2
+  dependency-version: 1.49.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/config
+  dependency-version: 1.33.30
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/credentials
+  dependency-version: 1.21.11
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+  dependency-version: 0.6.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/dynamodb
+  dependency-version: 1.75.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/glue
+  dependency-version: 1.179.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/kms
+  dependency-version: 1.64.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/s3
+  dependency-version: 1.118.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/smithy-go
+  dependency-version: 1.29.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/pterm/pterm
+  dependency-version: 0.12.85
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: golang.org/x/mod
+  dependency-version: 0.44.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: golang.org/x/term
+  dependency-version: 0.49.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: google.golang.org/api
+  dependency-version: 0.318.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",5c7ecc49d6156438a4ff6db716317e3b2e1ce08f,2944,false,dependabot[bot],2,118,149,go.mod; go.sum,-61,3,-58,base; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,"Core, Spark: Moving Spark to use the new FormatModel API",- build(deps): bump the gomod_updates group with 14 updates (#2944) (Thanks dependabot[bot]!)
+apache/iceberg-go,7c7354081492ad46d08d54dbfc5530b5d43c3855,7c73540,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-15T11:43:01Z,GitHub,noreply@github.com,2026-12-15T11:43:01Z,build(deps): bump the gomod_updates group across 1 directory with 20 updates (#2912),"Bumps the gomod_updates group with 20 updates in the / directory:
+
+| Package | From | To |
+| --- | --- | --- |
+| [github.com/Azure/azure-sdk-for-go/sdk/azcore](https://github.com/Azure/azure-sdk-for-go) | `1.24.0` | `1.24.1` |
+| [github.com/Azure/azure-sdk-for-go/sdk/storage/azblob](https://github.com/Azure/azure-sdk-for-go) | `1.8.3` | `1.8.4` |
+| [github.com/RoaringBitmap/roaring/v2](https://github.com/RoaringBitmap/roaring) | `2.30.0` | `2.33.2` |
+| [github.com/aws/aws-sdk-go-v2](https://github.com/aws/aws-sdk-go-v2) | `1.48.2` | `1.49.0` |
+| [github.com/aws/aws-sdk-go-v2/config](https://github.com/aws/aws-sdk-go-v2) | `1.33.23` | `1.33.27` |
+| [github.com/aws/aws-sdk-go-v2/credentials](https://github.com/aws/aws-sdk-go-v2) | `1.21.5` | `1.21.8` |
+| [github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager](https://github.com/aws/aws-sdk-go-v2) | `0.5.14` | `0.6.3` |
+| [github.com/aws/aws-sdk-go-v2/service/dynamodb](https://github.com/aws/aws-sdk-go-v2) | `1.74.3` | `1.74.4` |
+| [github.com/aws/aws-sdk-go-v2/service/glue](https://github.com/aws/aws-sdk-go-v2) | `1.177.2` | `1.178.1` |
+| [github.com/aws/aws-sdk-go-v2/service/kms](https://github.com/aws/aws-sdk-go-v2) | `1.63.2` | `1.63.3` |
+| [github.com/aws/aws-sdk-go-v2/service/s3](https://github.com/aws/aws-sdk-go-v2) | `1.116.2` | `1.117.1` |
+| [github.com/aws/smithy-go](https://github.com/aws/smithy-go) | `1.28.11` | `1.28.13` |
+| [github.com/pierrec/lz4/v4](https://github.com/pierrec/lz4) | `4.1.34` | `4.1.35` |
+| [github.com/twmb/avro](https://github.com/twmb/avro) | `1.10.0` | `1.11.0` |
+| [go.opentelemetry.io/otel](https://github.com/open-telemetry/opentelemetry-go) | `1.47.0` | `1.48.0` |
+| [go.opentelemetry.io/otel/metric](https://github.com/open-telemetry/opentelemetry-go) | `1.47.0` | `1.48.0` |
+| [go.opentelemetry.io/otel/sdk](https://github.com/open-telemetry/opentelemetry-go) | `1.47.0` | `1.48.0` |
+| [go.opentelemetry.io/otel/sdk/metric](https://github.com/open-telemetry/opentelemetry-go) | `1.47.0` | `1.48.0` |
+| [go.opentelemetry.io/otel/trace](https://github.com/open-telemetry/opentelemetry-go) | `1.47.0` | `1.48.0` |
+| gocloud.dev | `0.49.0` | `0.50.0` |
+
+
+
+Updates `github.com/Azure/azure-sdk-for-go/sdk/azcore` from 1.24.0 to 1.24.1
+- [Release notes](https://github.com/Azure/azure-sdk-for-go/releases)
+- [Commits](https://github.com/Azure/azure-sdk-for-go/compare/sdk/azcore/v1.24.0...sdk/azcore/v1.24.1)
+
+Updates `github.com/Azure/azure-sdk-for-go/sdk/storage/azblob` from 1.8.3 to 1.8.4
+- [Release notes](https://github.com/Azure/azure-sdk-for-go/releases)
+- [Commits](https://github.com/Azure/azure-sdk-for-go/compare/sdk/storage/azblob/v1.8.3...sdk/storage/azblob/v1.8.4)
+
+Updates `github.com/RoaringBitmap/roaring/v2` from 2.30.0 to 2.33.2
+- [Release notes](https://github.com/RoaringBitmap/roaring/releases)
+- [Commits](https://github.com/RoaringBitmap/roaring/compare/v2.30.0...v2.33.2)
+
+Updates `github.com/aws/aws-sdk-go-v2` from 1.48.2 to 1.49.0
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/v1.48.2...v1.49.0)
+
+Updates `github.com/aws/aws-sdk-go-v2/config` from 1.33.23 to 1.33.27
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/config/v1.33.23...config/v1.33.27)
+
+Updates `github.com/aws/aws-sdk-go-v2/credentials` from 1.21.5 to 1.21.8
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/pi/v1.21.5...service/eks/v1.21.8)
+
+Updates `github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager` from 0.5.14 to 0.6.3
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/feature/s3/transfermanager/v0.5.14...feature/s3/transfermanager/v0.6.3)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/dynamodb` from 1.74.3 to 1.74.4
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/eks/v1.74.3...service/eks/v1.74.4)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/glue` from 1.177.2 to 1.178.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/ec2/v1.177.2...service/glue/v1.178.1)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/kms` from 1.63.2 to 1.63.3
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.63.2...service/s3/v1.63.3)
+
+Updates `github.com/aws/aws-sdk-go-v2/service/s3` from 1.116.2 to 1.117.1
+- [Release notes](https://github.com/aws/aws-sdk-go-v2/releases)
+- [Commits](https://github.com/aws/aws-sdk-go-v2/compare/service/s3/v1.116.2...service/s3/v1.117.1)
+
+Updates `github.com/aws/smithy-go` from 1.28.11 to 1.28.13
+- [Release notes](https://github.com/aws/smithy-go/releases)
+- [Changelog](https://github.com/aws/smithy-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/aws/smithy-go/compare/v1.28.11...v1.28.13)
+
+Updates `github.com/pierrec/lz4/v4` from 4.1.34 to 4.1.35
+- [Release notes](https://github.com/pierrec/lz4/releases)
+- [Changelog](https://github.com/pierrec/lz4/blob/v4/CHANGELOG.md)
+- [Commits](https://github.com/pierrec/lz4/compare/v4.1.34...v4.1.35)
+
+Updates `github.com/twmb/avro` from 1.10.0 to 1.11.0
+- [Commits](https://github.com/twmb/avro/compare/v1.10.0...v1.11.0)
+
+Updates `go.opentelemetry.io/otel` from 1.47.0 to 1.48.0
+- [Release notes](https://github.com/open-telemetry/opentelemetry-go/releases)
+- [Changelog](https://github.com/open-telemetry/opentelemetry-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/open-telemetry/opentelemetry-go/compare/v1.47.0...v1.48.0)
+
+Updates `go.opentelemetry.io/otel/metric` from 1.47.0 to 1.48.0
+- [Release notes](https://github.com/open-telemetry/opentelemetry-go/releases)
+- [Changelog](https://github.com/open-telemetry/opentelemetry-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/open-telemetry/opentelemetry-go/compare/v1.47.0...v1.48.0)
+
+Updates `go.opentelemetry.io/otel/sdk` from 1.47.0 to 1.48.0
+- [Release notes](https://github.com/open-telemetry/opentelemetry-go/releases)
+- [Changelog](https://github.com/open-telemetry/opentelemetry-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/open-telemetry/opentelemetry-go/compare/v1.47.0...v1.48.0)
+
+Updates `go.opentelemetry.io/otel/sdk/metric` from 1.47.0 to 1.48.0
+- [Release notes](https://github.com/open-telemetry/opentelemetry-go/releases)
+- [Changelog](https://github.com/open-telemetry/opentelemetry-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/open-telemetry/opentelemetry-go/compare/v1.47.0...v1.48.0)
+
+Updates `go.opentelemetry.io/otel/trace` from 1.47.0 to 1.48.0
+- [Release notes](https://github.com/open-telemetry/opentelemetry-go/releases)
+- [Changelog](https://github.com/open-telemetry/opentelemetry-go/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/open-telemetry/opentelemetry-go/compare/v1.47.0...v1.48.0)
+
+Updates `gocloud.dev` from 0.49.0 to 0.50.0
+
+---
+updated-dependencies:
+- dependency-name: github.com/Azure/azure-sdk-for-go/sdk/azcore
+  dependency-version: 1.24.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/Azure/azure-sdk-for-go/sdk/storage/azblob
+  dependency-version: 1.8.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/RoaringBitmap/roaring/v2
+  dependency-version: 2.33.2
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2
+  dependency-version: 1.49.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/config
+  dependency-version: 1.33.27
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/credentials
+  dependency-version: 1.21.8
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+  dependency-version: 0.6.3
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/dynamodb
+  dependency-version: 1.74.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/glue
+  dependency-version: 1.178.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/kms
+  dependency-version: 1.63.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/aws-sdk-go-v2/service/s3
+  dependency-version: 1.117.1
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: github.com/aws/smithy-go
+  dependency-version: 1.28.13
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/pierrec/lz4/v4
+  dependency-version: 4.1.35
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: gomod_updates
+- dependency-name: github.com/twmb/avro
+  dependency-version: 1.11.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: go.opentelemetry.io/otel
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: go.opentelemetry.io/otel/metric
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: go.opentelemetry.io/otel/sdk
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: go.opentelemetry.io/otel/sdk/metric
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: go.opentelemetry.io/otel/trace
+  dependency-version: 1.48.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+- dependency-name: gocloud.dev
+  dependency-version: 0.50.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: gomod_updates
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",8fef0114e4663a40bf10635a5812a2d987909d6b,2912,false,dependabot[bot],2,112,112,go.mod; go.sum,-61,3,-58,base; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: Backport Add the possibility to use Coordinator Lock when using Flink SQL to 2.0 and 1.20,- build(deps): bump the gomod_updates group across 1 directory with 20 updates (#2912) (Thanks dependabot[bot]!)
+apache/iceberg-go,00451e63eef34d3e1291902a176837a67b2b38c9,00451e6,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-28T09:53:14Z,GitHub,noreply@github.com,2026-12-28T09:53:14Z,build(deps): bump golangci/golangci-lint-action from 9.3.0 to 10.0.0 (#3002),"Bumps [golangci/golangci-lint-action](https://github.com/golangci/golangci-lint-action) from 9.3.0 to 10.0.0.
+- [Release notes](https://github.com/golangci/golangci-lint-action/releases)
+- [Commits](https://github.com/golangci/golangci-lint-action/compare/ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a...7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6)
+
+---
+updated-dependencies:
+- dependency-name: golangci/golangci-lint-action
+  dependency-version: 10.0.0
+  dependency-type: direct:production
+  update-type: version-update:semver-major
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d8ecf866eda581903dd9d7efb6ec35dce06eb097,3002,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Remove runtime Jar from build and deploy,- build(deps): bump golangci/golangci-lint-action from 9.3.0 to 10.0.0 (#3002) (Thanks dependabot[bot]!)
+apache/iceberg-go,23d97a45cb521cfea158ced552b608c4ae704748,23d97a4,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-21T23:22:47Z,GitHub,noreply@github.com,2026-12-21T23:22:47Z,build(deps): bump the codeql-action group with 2 updates (#2943),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+Updates `github/codeql-action/analyze` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",65a4a24631752dbacd2afb4f05321b4bc268b913,2943,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- build(deps): bump the codeql-action group with 2 updates (#2943) (Thanks dependabot[bot]!)

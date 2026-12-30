@@ -1,0 +1,1334 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-rust,8fde49e2e22c20866c4104605422f9fc555d306e,8fde49e,Xander,zander181@googlemail.com,2026-12-24T14:41:29Z,GitHub,noreply@github.com,2026-12-24T14:41:29Z,feat(python): add AES-GCM and AGS1 stream encryption bindings (#3780),"* feat(python): add AES-GCM and AGS1 stream encryption bindings
+
+Exposes AesGcmCipher and whole-file encrypt_ags1/decrypt_ags1 in
+pyiceberg_core.encryption, so PyIceberg can use the Rust implementations.
+
+* perf(python): write AGS1 plaintext to the encrypting writer in 1 MiB chunks
+
+AesGcmFileWrite drains each block from the front of its buffer, so
+handing it a whole file in one write moved the rest of the file once per
+block.
+
+* feat(python): add AesGcmFileReader for range reads of AGS1 streams
+
+Wraps AesGcmFileRead over a seekable Python stream, so a reader such as
+a deletion vector lookup decrypts and authenticates only the blocks it
+reads instead of the whole file.
+
+* perf(python): borrow the Python bytes in encrypt_ags1 and decrypt_ags1
+
+Wraps the input in Bytes::from_owner instead of copying it, which
+removes a full copy of the stream when decrypting. BufferRead now
+converts offsets with usize::try_from, so a range a 32-bit target cannot
+address is rejected instead of truncated.
+
+* fix(python): handle short and bytearray reads in AesGcmFileReader
+
+Raw streams and pyarrow files can return fewer bytes than asked for, so
+reads now loop until the range is full or the stream ends. Each read is
+taken as PyBackedBytes, so bytearray works and a full single read is not
+copied, and a None from a non-blocking stream raises a clear error.
+
+* refactor(python): name the AGS1 block size in encrypt_ags1
+
+Says why the plaintext is written one block at a time, since a single
+write of the whole file looks equivalent and no test would catch it.",acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,3780,false,,4,577,1,Cargo.lock; bindings,118,6,124,"base; feature/api verb; strategic: deletion vector, encryption; summary signal: deletion vector; deletion vector signal; medium churn; multi-area change; release/security/notice signal; has PR number; LanceDB similarity 0.20",Make StandardEncryptionManager serializable,- feat(python): add AES-GCM and AGS1 stream encryption bindings (#3780) (Thanks Xander!)
+apache/iceberg-rust,9f622bd000cede928c80c59f4617950563279a3f,9f622bd,Marco Kroll,marco.kroll@databricks.com,2026-12-09T19:22:59Z,GitHub,noreply@github.com,2026-12-09T19:22:59Z,feat(catalog): implement unregister table in catalogs (#3309),"* First version of unregister
+
+* Fix wrong API
+
+* Add tests
+
+* Read metadata before removing the catalog entry on unregister
+
+The SQL and memory catalogs removed the catalog entry before reading the
+metadata file. A failed read then left the table unregistered and returned
+an error without the metadata location, so the caller could not register
+it again.
+
+Read the metadata first. The memory catalog holds the state lock across the
+read and the removal. The SQL catalog relies on the conditional delete in
+remove_table_at_location, which fails with a retryable commit conflict if
+the location changed in between.
+
+* Assert the metadata file survives unregister
+
+The roundtrip test checked that the data file is kept after unregister,
+but not the metadata file. Re-registering reads it, so a deleted file
+would only have shown up indirectly. Assert it exists directly, for both
+the SQL and memory catalogs.
+
+* Use no_such_table_err in SQL unregister_table
+
+The not-found error in unregister_table built its message by hand with
+Display formatting, while every other TableNotFound in the SQL catalog
+goes through no_such_table_err. Use the helper so the same error has the
+same message everywhere.
+
+* Make UnregisterTableResult crate-private
+
+UnregisterTableResult only parses the REST unregister response.
+unregister_table returns a Table, so callers never construct or inspect
+it. Keep it out of the public API so the crate does not commit to an
+internal response type.
+
+* Reject unregister_table on SQL catalog schema V0
+
+register_table is unsupported on a V0 catalog table, so a table
+unregistered there could never be registered again, turning unregister
+into a one-way drop. Refuse it up front with FeatureUnsupported, the
+same as create_table and register_table, and list it in the V0 docs.
+
+* Implement unregister_table for the Glue catalog
+
+Glue already had both halves of the operation: load_table reads the
+metadata, and drop_table removes only the Glue entry and leaves the files
+in place. Load the table, build the read-only result, then drop the entry,
+so every step that can fail runs before the one that cannot be undone.
+
+Like purge_table, this is not atomic, since Glue's DeleteTable has no
+version condition. Move Glue from the unsupported cases of the loader
+unregister suite to the roundtrip cases.
+
+* Add CHANGELOG entry for unregister_table
+
+Catalog and SessionCatalog gain a new required method, which breaks
+custom implementations, so list it under Breaking Changes.
+
+* Add more tests
+
+* Cleanup tests
+
+* Format
+
+Code written by the author. An AI assistant was used for review and commit-message wording.
+
+---------
+
+Co-authored-by: Marco Kroll <marco.h.kroll+iceberg@gmail.com>",461e67c8c02ef7b16566f5192be79a231e710bff,3309,false,Marco Kroll,18,738,3,CHANGELOG.md; crates,106,6,112,base; feature/api verb; important area: catalog; strategic: catalog; community signal: unregister table; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.22,REST Spec: Add unregister table endpoint,- feat(catalog): implement unregister table in catalogs (#3309) (Thanks Marco Kroll!)
+apache/iceberg-rust,63319eb841573e886fc834d183da26b66f6326a3,63319eb,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-17T00:49:42Z,GitHub,noreply@github.com,2026-12-17T00:49:42Z,feat(rest): add a SigV4 auth manager and session (#3092),"* feat(rest): add a SigV4 auth manager and session
+
+* fix(rest): time out a stalled SigV4 credentials provider
+
+The credentials cache holds its lock while resolving, so a stalled
+provider, such as an STS call that never returns, blocked every request.
+Give up after 5 seconds, as the AWS SDK's cache does.
+
+A refresh starts before the cached credentials expire, so a failed one
+keeps using them until they do, and is retried only then.
+
+* fix(rest): let only a header.authorization property win over the token
+
+reqwest turns a URI's user info into a Basic Authorization header before
+the session runs, so skipping the Bearer token whenever the request
+already had an Authorization sent Basic instead of the configured token.
+Skip it only when header.authorization is set.
+
+* fix(rest): treat a blank default region as no region
+
+An empty AWS_REGION made the default region chain return an empty region,
+which signed with a scope like <date>//execute-api/aws4_request instead
+of failing with DataInvalid.
+
+* feat(rest): assume a context's client.assume-role.* role in SigV4 sessions
+
+A contextual session without static credentials now assumes the role a
+context names in client.assume-role.arn, with the context's other
+client.assume-role.* values merged over the catalog's, as Java merges
+them. The role replaces the catalog session's credentials, as context
+credentials do.
+
+Roles are cached by those values, since a contextual session is created
+for every request. An incomplete role is cached too, so its warning is
+logged once.",0c6e6b64a8963ca21d4646352a242771aa2dfa52,3092,false,,10,2240,65,Cargo.lock; crates,89,7,96,"base; feature/api verb; important area: rest; strategic: catalog, v4; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.25","Core, REST: Add support for overwrite in RegisterTableRequest",- feat(rest): add a SigV4 auth manager and session (#3092) (Thanks Jiajia Li!)
+apache/iceberg-rust,2c5fb4080f71a0df1e9e920526c08e5de737e31d,2c5fb40,Jiajia Li,plusplusjiajia@alibaba-inc.com,2026-12-22T03:30:37Z,GitHub,noreply@github.com,2026-12-22T03:30:37Z,feat(rest): enable SigV4 authentication from catalog properties (#2660),"* feat(rest): select SigV4 through catalog configuration
+
+* fix(rest): start the SigV4 credentials load timeout when a request arrives
+
+Each request's 5 seconds started only once it held the lock, so with a
+stalled provider the k-th of k queued requests failed after about k
+times 5 seconds. Start them when the request arrives, as the AWS SDK's
+identity cache does, so they all fail at 5 seconds.
+
+* docs(rest): note that a context role without a region keeps the catalog credentials
+
+* fix(rest): match Java's handling of the legacy SigV4 switch
+
+Keep `rest.sigv4-enabled` crate-private, as Java does, and warn that it
+is deprecated whenever it is set, not only when it is true. The missing
+`sigv4` feature error now names the crate that has it, for users who
+depend only on the catalog loader.
+
+* fix(rest): refine SigV4 delegate error message and drop redundant test",8b8600604f493912f438aa432d19256ad3123022,2660,false,,5,302,29,crates,80,5,85,"base; feature/api verb; important area: rest; strategic: catalog, v4; medium file count; medium churn; has PR number; LanceDB similarity 0.18",Core: Load snapshot after it has been committed to prevent accidental cleanup of files,- feat(rest): enable SigV4 authentication from catalog properties (#2660) (Thanks Jiajia Li!)
+apache/iceberg-rust,af15f97c434ae2ab9d6143abb88495eed6163e91,af15f97,Xuanwo,github@xuanwo.io,2026-12-09T23:54:04Z,GitHub,noreply@github.com,2026-12-09T23:54:04Z,Migrate the HMS catalog to the native hive_metastore 0.4 client (#3812),"* Migrate HMS catalog to hive_metastore 0.4
+
+* fix(hms): apply namespace updates from the full property set
+
+Replace the managed parameter map from the caller's full property set and
+preserve qualified namespace locations byte-for-byte. Keep the typed HMS
+error as the Iceberg error source instead of stringifying it.
+
+* fix(hms): let HMS choose namespace locations
+
+Re-pin hive_metastore to the commit with an optional Database.location_uri.
+An omitted namespace location now sends no location field, so HMS selects the
+database root; explicit locations are still passed through and read-back
+locations round-trip unchanged.
+
+* deps(hms): pin the final hive_metastore 0.4 API
+
+Re-pin hive_metastore to the final 0.4 API candidate. Use the typed
+DropDatabaseOptions, the ClientBuilder framing shortcut, the uncertain
+outcome's typed error accessor, and SerDeInfo::with_serialization_lib.
+
+* deps(hms): pin the corrected 0.4 candidate
+
+Pin hive_metastore to the documentation-corrected 0.4 candidate. The
+API is unchanged; only rustdoc, examples, and release notes moved.
+
+* deps(hms): pin the merged 0.4 candidate
+
+Pin hive_metastore to the merged 0.4 main commit. The delta over the
+documentation candidate is the test-only tracing repair in #103.
+
+* deps(hms): use hive_metastore 0.4.0 from crates.io
+
+Replace the Git revision pin with the published 0.4.0 release.
+
+* fix(hms): address native client review feedback
+
+* test(hms): assert definite create failure source
+
+* fix(hms): keep metadata unless HMS confirms duplicate rejection
+
+* fix(hms): reject an occupied metadata path before writing
+
+* fix(hms): clean metadata after confirmed create rejection
+
+Delete the metadata written for a create attempt when HMS rejects
+create_table with a typed InvalidObjectException. Hive raises it before
+the create can commit, including during request validation and database
+resolution. Generic server exceptions, timeouts, and transport failures
+keep their metadata because the create may have applied.
+
+Remove the preflight metadata-path existence check now that every create
+uses a fresh UUID path, along with the unit tests for that guard and for
+UUID path uniqueness. Limit the uncertain-outcome test to the catalog's
+typed-error and metadata-retention contract instead of the HMS client's
+internal payload shape.
+
+* refactor(hms): move error mapping into the error module
+
+Keep from_hms_error, duplicate and not-found mapping, and the confirmed
+create rejection classification together in error.rs, next to the HMS
+error type they interpret. The catalog keeps the metadata cleanup I/O
+and calls the classifier to decide it.
+
+Move the related unit tests with the helpers. Error kinds, messages,
+and sources remain unchanged.",ffd7d4006a5d8e159816aa96c4e203711864468b,3812,false,,12,1354,822,Cargo.lock; Cargo.toml; crates,73,11,84,"base; strategic: catalog, occ, round-trip; summary signal: round-trip; medium file count; large churn; multi-area change; correctness signal; has PR number; LanceDB similarity 0.37",Core: Add properties to InMemoryFileIO,- Migrate the HMS catalog to the native hive_metastore 0.4 client (#3812) (Thanks Xuanwo!)
+apache/iceberg-rust,6d1e8aef7b4bd5e2841b657a6fbd10f4a90d37d2,6d1e8ae,Daeseong Kim,232288366+DE-Dobby@users.noreply.github.com,2026-12-16T08:34:50Z,GitHub,noreply@github.com,2026-12-16T08:34:50Z,feat(scan): add an option to ignore recorded delete-file sizes (#3811),"* feat(scan): add an option to ignore recorded delete-file sizes
+
+`TableScanBuilder::with_ignore_delete_file_sizes(true)` makes `plan_files`
+return delete files without the file size recorded in their manifest entry,
+so the Parquet delete-file loader looks the size up. This is for tables
+whose recorded sizes are wrong, such as those hit by apache/iceberg#12554.
+The option is off by default.
+
+Closes #3575
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+* test(scan): read delete files with a wrong recorded size
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>",c2c628d30ed6d841ef8a55b058521fdb59694aa7,3811,false,Claude Fable 5.2; Claude Opus 5.5,6,190,10,crates,68,9,77,base; feature/api verb; strategic: manifest; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.29,Fix Internal to Generic conversion of TIMESTAMP_NANO,"- feat(scan): add an option to ignore recorded delete-file sizes (#3811) (Thanks Daeseong Kim, Claude Fable 5.2, and Claude Opus 5.5!)"
+apache/iceberg-rust,4e63716b09b23f8cec6811f3f3c9d1d129a96b43,4e63716,Ethan Woodbury,woodburyethan60@gmail.com,2026-12-14T17:50:26Z,GitHub,noreply@github.com,2026-12-14T17:50:26Z,fix(spec): match manifest partition fields by field ID (#3566),"* fix(spec): match manifest partition fields by field ID
+
+Closes #3565.
+
+* test(python): expect the partition value matched by field ID
+
+* test(spec): rename the partition reorder test, which now matches by field ID
+
+* test(spec): add a V3 manifest written by iceberg-java with a sanitized partition name
+
+* fix(spec): match partition fields by ID inside a nullable partition record",2c254a1e00725044e36cc699a26ef09dc50f4712,3566,false,,8,193,10,bindings; crates,68,7,75,"base; fix; important area: spec; strategic: manifest, v3; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.24",Core: Add partition to TrackedFile,- fix(spec): match manifest partition fields by field ID (#3566) (Thanks Ethan Woodbury!)
+apache/iceberg-rust,2c254a1e00725044e36cc699a26ef09dc50f4712,2c254a1,Shawn Chang,schang@apache.org,2026-12-14T09:49:46Z,GitHub,noreply@github.com,2026-12-14T09:49:46Z,fix(catalog): confirm Glue and S3Tables commits that the SDK retried (#3915),"The AWS SDK retries timeouts and server errors. If the service applied
+an attempt and its response was lost, the retry fails as a conflict,
+and update_table reported a retryable CatalogCommitConflicts for a
+commit that went through.
+
+Track whether the service rejected every attempt with a client error.
+If not, load the table and look for the new metadata location. Return
+success if it is there, and a non-retryable Unexpected error saying the
+commit state is unknown if it is not.",94e809ee0257bf710dea8bf7b966f09868c09b1c,3915,false,,7,621,37,Cargo.lock; crates,68,7,75,base; fix; important area: catalog; strategic: catalog; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.22,"Core, Hive: Detect if a view already exists when registering a table",- fix(catalog): confirm Glue and S3Tables commits that the SDK retried (#3915) (Thanks Shawn Chang!)
+apache/iceberg-rust,6813055ac6b0c9386d100f2a65a8d06d3f6be4a7,6813055,Xander,zander181@googlemail.com,2026-12-27T23:58:43Z,GitHub,noreply@github.com,2026-12-27T23:58:43Z,feat(transaction): add ReplaceTableAction for REPLACE TABLE (#3778),"* feat(transaction): add ReplaceTableAction for REPLACE TABLE
+
+Replaces the schema, partition spec and sort order through
+build_replacement and asserts the base it replaced, including main, so
+the first-requirement rule drops the main assertion of the append that
+adds the new contents. staged_table gives writers the replaced schema
+and spec. A retry recomputes the replacement against the refreshed table
+and fails without retrying if the table was recreated or the ids would
+differ from the staged table.
+
+Part of #3056.
+
+* refactor: move the replacement layout check into a function
+
+* feat(transaction): commit the staged replacement on retry, as Java does
+
+Retries send the replacement computed against the transaction's table
+instead of recomputing it, so concurrent column drops no longer change
+its ids. Like Java, it resets main, the current schema, default spec and
+default sort order when the staged changes leave them out, and fails if
+the last assigned column or partition ids moved. Unlike Java, it also
+fails when the catalog would renumber the staged spec or sort order.
+
+* test: assert replace table outcomes one at a time
+
+* docs: say which case each replace table guard catches
+
+* fix: return the Result of Table::with_metadata from staged_table
+
+* feat(transaction): reject a replace that is not the first action
+
+Applying ReplaceTableAction to a transaction that already has actions now
+returns PreconditionFailed instead of committing a broken table or failing
+with a misleading conflict.
+
+* test: cover the forced default spec and sort order resets in replace table
+
+* fix: build replace table on main after Table::with_metadata and commit error kinds changed
+
+Builds the staged table through Table::into_builder, and raises
+ErrorKind::Commit(CommitErrorKind::Conflict) instead of the removed
+CatalogCommitConflicts.
+
+* test: check which main ref removals replace table commits
+
+* fix: report replace table guard failures as PreconditionFailed
+
+The recreated-table, new-ids and renumbered-layout checks fail before the
+catalog is asked to commit, so they are failed preconditions rather than
+catalog commit conflicts.
+
+* test: cover a real replace table retry and a v2 table
+
+A MockCatalog rejects the first commit and refreshes to a table that has
+main, so the retry re-derives the replacement. The history test now also
+runs on a v2 table.
+
+* feat(transaction): start a table replace with Transaction::replace
+
+The replace is now built with ReplaceTableAction::new and turned into a
+transaction with Transaction::replace, which takes the table from the
+action and makes the replace its only action. Nothing can come before it
+and the action can't be committed to another table's transaction, so the
+apply-time check and Transaction::replace_table go away.
+
+* chore: retrigger CI",8fde49e2e22c20866c4104605422f9fc555d306e,3778,false,,5,834,3,crates,65,9,74,base; feature/api verb; strategic: catalog; medium file count; medium churn; has PR number; LanceDB similarity 0.30,Docs: Add informational properties section for table comment,- feat(transaction): add ReplaceTableAction for REPLACE TABLE (#3778) (Thanks Xander!)
+apache/iceberg-rust,5348e32488ba2276b15265d705f28ee2991b3cda,5348e32,alexjbuck,alexjbuck@gmail.com,2026-12-23T09:58:26Z,GitHub,noreply@github.com,2026-12-23T09:58:26Z,feat(transaction): add ManageSnapshotsAction for snapshot tags (#3886),"* feat(transaction): add ManageSnapshotsAction for snapshot tags
+
+Add `Transaction::manage_snapshots()`, which creates, replaces and removes
+tags and sets a ref's max age. It follows Java's
+`UpdateSnapshotReferencesOperation`: operations are replayed on a copy of
+the table's refs when the transaction commits, and only refs that changed
+produce a `SetSnapshotRef` or `RemoveSnapshotRef`, each guarded by a
+`RefSnapshotIdMatch` requirement.
+
+A tag's target is a `SnapshotTarget`, either a snapshot id or a ref that is
+resolved at commit. Actions apply in order, so a tag on `main` queued after
+a fast append tags the appended snapshot in the same catalog commit.
+
+Part of #1939. Branch operations are left for a follow-up.
+
+Co-authored-by: hippalus <habiphakan.isler@gmail.com>
+
+* test(transaction): cover two ManageSnapshotsAction on one ref
+
+Assert the updates and requirements sent when two actions change the same
+tag in one transaction. Document which table SnapshotTarget::Ref resolves
+against, which refs a commit asserts, and that the action also edits ref
+retention.
+
+---------
+
+Co-authored-by: hippalus <habiphakan.isler@gmail.com>",3a08b62082d9f061141dd2cac4aec470710ceb87,3886,false,hippalus,4,946,0,crates,64,7,71,base; feature/api verb; strategic: catalog; medium churn; co-authored; has PR number; LanceDB similarity 0.22,Core: Add builders for v4 structs,- feat(transaction): add ManageSnapshotsAction for snapshot tags (#3886) (Thanks alexjbuck and hippalus!)
+apache/iceberg-rust,8640d9c1912f7ed3be5892c65a9b7083f2b9ab70,8640d9c,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-10T09:09:35Z,GitHub,noreply@github.com,2026-12-10T09:09:35Z,refactor(cache)!: make manifest readers use the object cache (#3870),"* refactor(cache)!: make manifest readers use the object cache
+
+Table::manifest_reader and Table::manifest_list_reader bypassed the
+table's object cache. Only crate-internal code calling ObjectCache
+directly got cached reads, and the cache built the readers itself, so it
+had to carry the FileIO, runtime and encryption manager they need.
+
+Reverse the dependency: ObjectCache only stores parsed manifests and
+manifest lists, and the readers consult it before fetching and parsing.
+Scan planning and transactions use the public readers, and the cache no
+longer needs rebinding when the table's runtime or metadata changes.
+
+ManifestReader::read and ManifestListReader::load now return the Arc
+shared with the cache, and read takes &self so one reader can serve
+many reads. read_owned and load_owned return owned copies.
+
+* test: move cached read tests to the readers
+
+The object cache tests now call get_or_load_manifest and
+get_or_load_manifest_list directly. Tests that read through a cache move
+to ManifestReader and ManifestListReader, using the shared
+TableTestFixture instead of a local copy.
+
+* fix(cache): keep ObjectCache's Debug output small
+
+moka's Debug for Cache prints every entry, so formatting a Table or a
+manifest reader dumped every cached manifest. Print the configured size
+and the entry count instead.
+
+* fix(cache): keep the source error kind when a cached load fails
+
+A failed manifest load through the cache was always reported as
+Unexpected, so a caller branching on the kind saw a different one
+depending on whether the table had a cache. Manifest list loads passed
+the original error through only when no other caller shared it, so their
+kind depended on timing. Both now wrap the source error with its kind
+and name the file.
+
+* refactor: drop ManifestReader::read_owned and ManifestListReader::load_owned
+
+Nothing calls them, and a caller that needs ownership can use
+Arc::unwrap_or_clone on the result of read or load.
+
+* fix(catalog): read uncached and clear the table cache in drop_table_data
+
+Reading through the table's cache kept every parsed manifest in memory
+until the purge ended, instead of at most DELETE_CONCURRENCY at a time,
+and the cache's size limit doesn't bound it (#1720). The cache can't
+help anyway, since each file is read once. Read with a disabled cache,
+and clear the table's cache afterwards, since its entries may name the
+deleted files.",70d169cda827747b2aacc2c9104b6f1f07ec70e5,3870,false,,17,657,700,crates,62,6,68,"base; strategic: catalog, encryption, manifest; community signal: fileio; medium file count; large churn; has PR number; LanceDB similarity 0.21",Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- refactor(cache)!: make manifest readers use the object cache (#3870) (Thanks blackmwk!)
+apache/iceberg-rust,94e809ee0257bf710dea8bf7b966f09868c09b1c,94e809e,Hyukjin Kwon,gurwls223@gmail.com,2026-12-14T08:16:24Z,GitHub,noreply@github.com,2026-12-14T08:16:24Z,fix(catalog): read metadata before registering a table in MemoryCatalog (#3878),"* fix(catalog): read metadata before registering a table in MemoryCatalog
+
+MemoryCatalog::register_table inserted the table into the namespace state
+before reading its metadata file. If the read failed, the table stayed
+registered: table_exists returned true, load_table failed, and a retry
+returned TableAlreadyExists.
+
+Read the metadata first, still under the namespace lock, so a failed read
+leaves nothing behind. This matches unregister_table in the same file and
+the SQL and Glue catalogs.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* fix(catalog): check the identifier before reading in MemoryCatalog::register_table
+
+Return TableAlreadyExists for an existing identifier and NamespaceNotFound
+for a missing namespace before the metadata read, as the SQL catalog and
+Java's BaseMetastoreCatalog.registerTable do, so an unreadable location no
+longer hides those errors.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",07e77eabc10ad4123333889f5e1cd594595c9c89,3878,false,Isaac,2,81,3,crates,58,9,67,base; fix; important area: catalog; strategic: catalog; co-authored; has PR number; LanceDB similarity 0.29,"Core, Hive: Detect if a view already exists when registering a table",- fix(catalog): read metadata before registering a table in MemoryCatalog (#3878) (Thanks Hyukjin Kwon and Isaac!)
+apache/iceberg-rust,b29890371ea6cce880840ec5413deb75b134f94b,b298903,Gengliang Wang,gengliang@apache.org,2026-12-11T17:26:41Z,GitHub,noreply@github.com,2026-12-11T17:26:41Z,fix(spec): write table metadata lists in a stable order (#3840),"* fix(spec): write table metadata lists in a stable order
+
+`TableMetadata` keeps schemas, partition specs, sort orders, snapshots, statistics,
+partition statistics and encryption keys in hash maps, and `Schema` keeps its identifier
+field ids in a hash set. Serialization wrote them in the iteration order of those
+collections, so the same metadata produced a different file on every write.
+
+They are now written sorted by their keys, snapshots in commit order, and identifier
+field ids in ascending order.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(spec): use one timestamp for the snapshots of the stable-order test
+
+With timestamps that grow with the sequence numbers, sorting the snapshots by timestamp
+alone would also pass the test. The ten snapshots now share one timestamp, so the order
+that is checked is the order of their sequence numbers.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",2e063eeb12b3a90d936389edb1ca443ccf3d30c2,3840,false,Isaac,2,165,28,crates,58,7,65,"base; fix; important area: spec; strategic: encryption, partition statistics; co-authored; has PR number; LanceDB similarity 0.22",Core: v4 table metadata location should be optional,- fix(spec): write table metadata lists in a stable order (#3840) (Thanks Gengliang Wang and Isaac!)
+apache/iceberg-rust,c61cd8dd9a5ae119d7ea17e7fff68cdd2cd848d7,c61cd8d,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T01:54:43Z,GitHub,noreply@github.com,2026-12-11T01:54:43Z,fix(spec): remove statistics of removed snapshots in TableMetadataBuilder (#3887),"* fix(spec): remove statistics of removed snapshots in TableMetadataBuilder
+
+TableMetadataBuilder::remove_snapshots removed the snapshots and their
+dangling refs but left the statistics and partition statistics entries of
+the removed snapshots in the metadata.
+
+Remove them as well and record RemoveStatistics and RemovePartitionStatistics
+for entries that were actually removed, after RemoveSnapshots, as Java's
+TableMetadata.Builder.rewriteSnapshotsInternal does. ExpireSnapshotsAction
+still emits its own RemoveStatistics updates; those become no-ops when
+applied after RemoveSnapshots.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Avoid cloning the removed snapshot ids and extend the statistics test
+
+Iterate over the requested snapshot ids for the statistics removal so the
+removed ids can move into RemoveSnapshots, and cover a removed snapshot
+that has statistics but no partition statistics.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",8640d9c1912f7ed3be5892c65a9b7083f2b9ab70,3887,false,Isaac,1,58,0,crates,58,7,65,base; fix; important area: spec; strategic: partition statistics; co-authored; has PR number; LanceDB similarity 0.22,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- fix(spec): remove statistics of removed snapshots in TableMetadataBuilder (#3887) (Thanks Hyukjin Kwon and Isaac!)
+apache/iceberg-rust,a267869ddde650d76c62f7692a488ec20a04b505,a267869,NingLin Liu,x07514475479@gmail.com,2026-12-23T13:18:30Z,GitHub,noreply@github.com,2026-12-23T13:18:30Z,fix(rest): send spec-id 0 in create_table when the partition spec has none (#3530),"* fix(rest): send spec-id 0 in create_table when the partition spec has none
+
+* ci: re-run checks now that the ASF allowlist check is fixed on main
+
+* test(rest): update create_table spec-id test to the current session catalog API
+
+---------
+
+Co-authored-by: NingLin Liu <224592858+ninglinLiu@users.noreply.github.com>
+Co-authored-by: blackmwk <257669749+blackmwk@users.noreply.github.com>",af26ca577ca6faa7b4dd1f3f1105695246ea5ef7,3530,false,NingLin Liu; blackmwk,1,64,1,crates,58,6,64,base; fix; important area: rest; strategic: catalog; co-authored; has PR number; LanceDB similarity 0.21,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- fix(rest): send spec-id 0 in create_table when the partition spec has none (#3530) (Thanks NingLin Liu and blackmwk!)
+apache/iceberg-rust,521a1139380b950fa7a2a33513f22b56cc39062e,521a113,Danny C Jones,daniel.carl@live.com,2026-12-17T23:58:59Z,GitHub,noreply@github.com,2026-12-17T23:58:59Z,fix(spec): keep next-row-id within spec's long range (#3951),"fix(spec): keep next-row-id within the long range
+
+The spec stores next-row-id as a long, but TableMetadataBuilder::add_snapshot
+and ManifestListWriter only checked that the sum fits a u64. A commit could
+write a next-row-id above i64::MAX that a reader following the spec cannot
+read back.
+
+Refuse a sum above i64::MAX in both places. The errors say the new row ID
+would exceed the maximum of the spec's long type and carry the counts as
+error context.",7688861117e709949e96e00ae8f97701a3cfbfa8,3951,false,,3,97,6,crates,55,7,62,base; fix; important area: spec; strategic: manifest; has PR number; LanceDB similarity 0.24,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(spec): keep next-row-id within spec's long range (#3951) (Thanks Danny C Jones!)
+apache/iceberg-rust,8e5b54721ef2a310028ff9fee5e4b49006c54915,8e5b547,Danny C Jones,daniel.carl@live.com,2026-12-15T04:49:11Z,GitHub,noreply@github.com,2026-12-15T04:49:11Z,fix(spec): refuse a caller-set first_row_id on added data files (#3940),"The first row ID must always be set to null for added data file entries,
+such that it will be inherited from the snapshot.
+For rewritten data that would be added to a new data file,
+the row ID should be materialized.
+
+This change rejects this field being set when adding a data file entry.
+We actively block the case for now as there is not currently a known
+case to silently ignore it instead, which is the Java library behavior.
+This decision can be revisited if needed.",5a0daf21ffd4fae868a2538cf2cebd717075a170,3940,false,,3,172,0,crates,55,7,62,base; fix; important area: spec; release/security/notice signal; has PR number; LanceDB similarity 0.22,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(spec): refuse a caller-set first_row_id on added data files (#3940) (Thanks Danny C Jones!)
+apache/iceberg-rust,86c808f9c889eca55732aad5060f11e81c5c0298,86c808f,Christian,christian@vakamo.com,2026-12-28T11:16:15Z,GitHub,noreply@github.com,2026-12-28T11:16:15Z,feat(spec): add with_timestamp_ms to Snapshot and ViewVersion (#4022),"* feat(spec): add with_timestamp_ms to Snapshot and ViewVersion
+
+* docs(spec): say when to set the timestamp",862553e427ab7f0fd604b4e1238e65cc28a505d6,4022,false,,3,82,0,crates,52,9,61,base; feature/api verb; important area: spec; has PR number; LanceDB similarity 0.28,Spark 4.1: Add Merge WriteSummary to Snapshot Summary,- feat(spec): add with_timestamp_ms to Snapshot and ViewVersion (#4022) (Thanks Christian!)
+apache/iceberg-rust,c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,c2c635f,Xander,zander181@googlemail.com,2026-12-12T01:53:25Z,GitHub,noreply@github.com,2026-12-12T01:53:25Z,feat(rest): accept gzip-compressed responses (#3805),"* feat(rest): accept gzip-compressed responses
+
+* feat(rest): negotiate gzip in the REST client instead of reqwest's gzip feature
+
+* Return response headers as received
+
+* Address review: strip encoding headers, avoid copy, test empty gzip body
+
+* Use RestCatalogTestFixture in the gzip tests
+
+* test(rest): cover gzip header removal and invalid gzip bodies",f4db953ad52ab3da1ecd9d1c502fc1f2c7027693,3805,false,,5,156,9,Cargo.lock; crates,56,4,60,base; important area: rest; strategic: catalog; medium file count; multi-area change; has PR number; LanceDB similarity 0.15,GCS: Throw NotFoundException for nonexisting input GCS file,- feat(rest): accept gzip-compressed responses (#3805) (Thanks Xander!)
+apache/iceberg-rust,ffd7d4006a5d8e159816aa96c4e203711864468b,ffd7d40,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-09T23:47:24Z,GitHub,noreply@github.com,2026-12-09T23:47:24Z,fix(rest): leave response bodies out of parse errors (#3863),"* fix(rest): redact secrets from response bodies in errors
+
+A REST response that fails to parse, or that arrives with an unexpected
+status, is attached to the error as its `json` context, which the error's
+`Display` and `Debug` print in full. A `loadTable` response carries
+storage credentials in `config` and `storage-credentials`, and a token
+response carries the access token.
+
+Replace the values under property maps (`config`, `defaults`,
+`overrides`, `properties`) and under keys naming a token, secret,
+password or credential with `[REDACTED]`, keeping the keys and the rest
+of the body so the error still shows what failed to parse. A 200 body
+that is not JSON is left out; an error body that is not JSON, such as an
+HTML error page, is kept as before.
+
+* test(rest): use rstest for unexpected error body cases
+
+* fix(rest): leave response bodies out of parse errors
+
+Redacting secrets from a response body by key name can't be made
+complete: a secret under a key that matches no pattern, such as a
+remote signing config's `Authorization` header, is still shown. Leave
+the body out of the error when a successful response fails to parse,
+and say why in the message.
+
+Error-status responses keep their body as before. It holds the server's
+diagnostics, such as an OAuth error description or a proxy's error
+page.",9f622bd000cede928c80c59f4617950563279a3f,3863,false,,3,97,19,crates,55,5,60,base; fix; important area: rest; strategic: storage; has PR number; LanceDB similarity 0.18,Kafka Connect: fix table UUID check,- fix(rest): leave response bodies out of parse errors (#3863) (Thanks blackmwk!)
+apache/iceberg-rust,07e77eabc10ad4123333889f5e1cd594595c9c89,07e77ea,Shawn Chang,schang@apache.org,2026-12-13T01:17:29Z,GitHub,noreply@github.com,2026-12-13T01:17:29Z,feat(scan): carry the data file's split offsets on FileScanTask (#3704),"* feat(scan): carry the data file's split offsets on FileScanTask
+
+An engine that splits a data file into several read tasks must cut on the
+row-group boundaries the writer recorded as `split_offsets` (spec field 132),
+or a split can land inside a row group and one of the two tasks opens the
+file for nothing. `FileScanTask` had no way to hand them on, so an engine
+planning with iceberg-rust had to split arithmetically.
+
+Measured with Spark 3.5.8 planning through a JNI binding of this crate: on a
+table of sixty 30 MB single-row-group Parquet files on S3, Spark produced 120
+input partitions instead of 60 and the scan stage took twice as long as with
+Iceberg Java planning, although the plan itself was two orders of magnitude
+faster. With the offsets carried the two planners yield identical splits.
+
+- `FileScanTask::split_offsets: Option<Vec<i64>>`, builder default, accessor,
+  serde in both directions; `None` when the writer recorded none.
+- Populated from the manifest entry's `DataFile` in `ManifestEntryContext::
+  into_file_scan_task`.
+- `TableTestFixture::setup_manifest_files_with_split_offsets` and a scan test
+  covering recorded, empty and absent offsets; the serde round-trip test
+  carries the field.
+
+* chore: regenerate public-api.txt for FileScanTask::split_offsets
+
+* fix(scan): carry split offsets only when they are well defined
+
+Match Java's `BaseFile.splitOffsets()`: a task carries the data file's
+split offsets only when the list is non-empty and its last offset is
+below `file_size_in_bytes`. Some writers recorded offsets that do not
+belong to the file, and an engine splitting on those would cut past its
+end; an empty list carries nothing to split on and is `None` too.
+
+Also give the serde field the `skip_serializing_if` / `default`
+attributes its neighbours have.
+
+The fixture now hands the test the real Parquet file size so the test
+can place offsets on either side of it.
+
+* fix(scan): require strictly ascending u64 split offsets on FileScanTask
+
+Java's `BaseContentScanTask.split` cuts a file on its recorded split
+offsets only when `ArrayUtil.isStrictlyAscending` holds, and the spec
+requires the list to be sorted ascending. Planning checked only that the
+last offset was below the file size, so `[4, 200, 100]` or `[-1, 4]`
+reached the task and an engine splitting on it produced ranges Java never
+would.
+
+- `FileScanTask::split_offsets` is `Option<Vec<u64>>`: `start`, `length`
+  and `file_size_in_bytes` are `u64`, so an engine comparing offsets
+  against them no longer casts. Planning converts from the `i64` the
+  manifest records and drops a list with a negative offset.
+- `split_offsets_are_well_defined` (non-empty, strictly ascending, last
+  offset below the file size) is shared by planning, which drops a list
+  that fails it, and by `FileScanTask::validate()`, which rejects one, so
+  a task built or deserialized from another planner holds the same
+  property as a planned one and the accessor's doc states it without
+  qualification.
+- The scan test builds the expected list and compares it in one
+  `assert_eq!`, with an unsorted, a repeated and a negative offset added
+  to the cases; the serde round-trip test's offsets lie below its file
+  size; builder and deserialization rejection tests cover `validate()`.
+
+* docs(scan): do not claim Java parity for dropped negative split offsets
+
+Java's `ArrayUtil.isStrictlyAscending` accepts `[-1, 4]` and
+`OffsetsAwareSplitScanTaskIterator` starts the first split at -1, so a
+negative offset is not one Java refuses to cut on. The task stores `u64`
+and a byte offset cannot be negative, so planning still drops such a
+list; the docs now attribute each dropped case to the Java check that
+drops it (`BaseFile.splitOffsets` for an offset past the end of the
+file, `BaseContentScanTask.split` for a list that is not strictly
+ascending) and make no parity claim for the negative one.
+
+* refactor(scan): name the split offsets filter and the file in its error
+
+`well_defined_split_offsets` read like a predicate but returns the
+offsets, so it is now `split_offsets_if_well_defined`. The `validate()`
+error for split offsets that are not well defined now names the data
+file, so a rejected task can be traced to its file.
+
+* test(scan): add a single split offset case and slim the builder test",166c839371a2439c203e1d96157edce6c39492c3,3704,false,,5,241,4,crates,52,7,59,"base; strategic: manifest, round-trip; summary signal: round-trip; medium file count; medium churn; has PR number; LanceDB similarity 0.22","CI: Make CVE scan blocking on PRs, informational on main",- feat(scan): carry the data file's split offsets on FileScanTask (#3704) (Thanks Shawn Chang!)
+apache/iceberg-rust,07c0c5ca86f1d0da7fb0f5f516bdf0f7d7080308,07c0c5c,Yash Verma,yashraj.dns@gmail.com,2026-12-17T06:59:04Z,GitHub,noreply@github.com,2026-12-17T06:59:04Z,feat(spec): Expose TableMetadata::refs (#3777),"* feat(spec): expose TableMetadata::refs
+
+* test(spec): remove redundant TableMetadata::refs getter test",63319eb841573e886fc834d183da26b66f6326a3,3777,false,,2,7,0,crates,52,6,58,base; feature/api verb; important area: spec; has PR number; LanceDB similarity 0.19,REST Spec: Add unregister table endpoint,- feat(spec): Expose TableMetadata::refs (#3777) (Thanks Yash Verma!)
+apache/iceberg-rust,76346ba35adbe29629bef736358e248705a0453c,76346ba,Danny C Jones,daniel.carl@live.com,2026-12-14T21:15:48Z,GitHub,noreply@github.com,2026-12-14T21:15:48Z,refactor(spec): adopt SchemaId type alias everywhere (#3525),"refactor(spec): use SchemaId alias for schema IDs
+
+Replace bare i32 with the existing SchemaId type alias wherever a value is a schema ID: TableMetadata/TableMetadataBuilder fields and methods, SchemaBuilder, TableUpdate::SetCurrentSchema/RemoveSchemas, and the schema, view version, table metadata and manifest metadata serde types. SchemaId is an alias for i32, so this is a type-spelling change only.",4e63716b09b23f8cec6811f3f3c9d1d129a96b43,3525,false,,8,28,28,crates,51,6,57,base; important area: spec; strategic: manifest; medium file count; has PR number; LanceDB similarity 0.21,Flink: Support UUID type in Avro and Parquet readers and writers,- refactor(spec): adopt SchemaId type alias everywhere (#3525) (Thanks Danny C Jones!)
+apache/iceberg-rust,33c8d65a49272c2e932d2917a44463c80b79756b,33c8d65,Hyukjin Kwon,gurwls223@gmail.com,2026-12-16T18:33:15Z,GitHub,noreply@github.com,2026-12-16T18:33:15Z,fix(arrow): read variant columns from Parquet files without field ids (#3877),"* fix(arrow): read variant columns from Parquet files without field ids
+
+Files without field ids and without a name mapping are read by position,
+and that path rejected any projected column that is or contains a
+variant. The record batch transformer already validates the storage of
+every variant it reads, so drop the rejection. Top-level variants now
+read as Java reads them, and a variant nested in a struct reads as null,
+like the struct's other fields on this path.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test both projection orders and variants in lists and maps
+
+Read the top-level variant in both projection orders, so a position
+mix-up between the two columns would show up, and add tests for a
+variant inside a top-level list and a top-level map, which read their
+values on this path as they do in Java.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",958b425509d288e93837b08d89516e8422025890,3877,false,Isaac,1,223,33,crates,47,9,56,"base; fix; strategic: storage, variant; medium churn; co-authored; has PR number; LanceDB similarity 0.31","Spark, Arrow, Parquet: Add vectorized parquet read support for `DELTA_LENGTH_BYTE_ARRAY` & `DELTA_BYTE_ARRAY` encodings",- fix(arrow): read variant columns from Parquet files without field ids (#3877) (Thanks Hyukjin Kwon and Isaac!)
+apache/iceberg-rust,820416656dfc236b47de306b274a17f0db2c6c56,8204166,Fred Zhang,fredpower44@gmail.com,2026-12-11T23:21:03Z,GitHub,noreply@github.com,2026-12-11T23:21:03Z,feat(rest): parse catalog labels from load table response (#3688),"Parse Catalog labels in LoadTableResult response
+
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",b5b34085b860b7f66807c5ee837098691b511fa6,3688,false,Fokko Driesprong,0,0,0,,50,6,56,base; important area: rest; strategic: catalog; co-authored; has PR number; LanceDB similarity 0.22,Core: Freshness-aware table loading in REST catalog,- feat(rest): parse catalog labels from load table response (#3688) (Thanks Fred Zhang and Fokko Driesprong!)
+apache/iceberg-rust,f8407f42679c3f234d31e49dde41f65aea83c54d,f8407f4,Kacper Lisikiewicz,kacper.lisikiewicz@airspace-intelligence.com,2026-12-16T09:08:04Z,GitHub,noreply@github.com,2026-12-16T09:08:04Z,perf: parse manifest list entries without buffering Avro values (#3224),"* perf: parse manifest list entries without buffering Avro values
+
+* Move manifest list parser tests into unit tests
+
+Cover round trips, empty lists, truncated input and V1 read as V2 as
+separate unit tests, and drop the allocation-budget integration test.
+
+* Fold manifest list round-trip cases into existing tests
+
+Drop the round-trip and V1-as-V2 tests, which duplicate
+test_parse_manifest_list_v* and test_manifest_list_writer_v1_as_v2.
+Set a non-empty key_metadata and null contains_nan and upper_bound on
+existing entries to keep that coverage.
+
+---------
+
+Co-authored-by: Kacper Lisikiewicz <247186352+kacper-li-airspace-intelligence@users.noreply.github.com>",6d1e8aef7b4bd5e2841b657a6fbd10f4a90d37d2,3224,false,Kacper Lisikiewicz,2,94,66,crates,47,8,55,"base; strategic: manifest, round-trip; summary signal: round-trip; co-authored; has PR number; LanceDB similarity 0.26",Core: Propagate Avro compression settings to manifest writers,- perf: parse manifest list entries without buffering Avro values (#3224) (Thanks Kacper Lisikiewicz!)
+apache/iceberg-rust,83c66dd54f33676ab113205e24ade1d98cf67901,83c66dd,Szehon Ho,szehon.apache@gmail.com,2026-12-18T22:35:43Z,GitHub,noreply@github.com,2026-12-18T22:35:43Z,fix(transaction): support merging snapshots across partition specs (#3950),,36bcb09ab46d26bf5c04831386ee790c94af53cf,3950,false,,3,316,120,crates,49,5,54,base; feature/api verb; fix; medium churn; has PR number; LanceDB similarity 0.18,Add 404 response for REST catalog config endpoint when warehouse is missing,- fix(transaction): support merging snapshots across partition specs (#3950) (Thanks Szehon Ho!)
+apache/iceberg-rust,b5b34085b860b7f66807c5ee837098691b511fa6,b5b3408,Fred Zhang,fredpower44@gmail.com,2026-12-11T23:12:10Z,GitHub,noreply@github.com,2026-12-11T23:12:10Z,Catalog labels table (#3703),"* Parse Catalog labels in LoadTableResult response
+
+* feat(rest): expose catalog labels on Table
+
+Add Table::labels() and TableBuilder::labels(), and set them from the
+LoadTableResult returned by the REST catalog's load_table, create_table
+and register_table, so callers can read the labels a catalog returns.
+
+Generated-by: Claude Code (Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* keep catalog labels across commit
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",9059aca1f3d9e37bf553569bbebf924034e7a837,3703,false,Isaac,8,449,4,crates,43,8,51,base; strategic: catalog; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.26,Core: Freshness-aware table loading in REST catalog,- Catalog labels table (#3703) (Thanks Fred Zhang and Isaac!)
+apache/iceberg-rust,2e063eeb12b3a90d936389edb1ca443ccf3d30c2,2e063ee,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T16:24:30Z,GitHub,noreply@github.com,2026-12-11T16:24:30Z,fix(sql): list only the direct children of a parent namespace (#3889),"SqlCatalog::list_namespaces(Some(parent)) kept every namespace whose
+dotted name starts with the parent's dotted name, so listing under `a`
+also returned deeper namespaces such as `a.b.c` and siblings that only
+share a string prefix such as `ab` and `ab.x`.
+
+Compare namespace levels instead and report each match by its first
+parent.len() + 1 levels, as Java's JdbcCatalog.listNamespaces does.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7f566654531fc74607c3af7c0b841999cf9fae6a,3889,false,Isaac,1,25,4,crates,43,5,48,base; fix; strategic: catalog; co-authored; has PR number; LanceDB similarity 0.18,Spark: Enable remote scan planning with REST catalog <Eduard Tudenhoefner>,- fix(sql): list only the direct children of a parent namespace (#3889) (Thanks Hyukjin Kwon and Isaac!)
+apache/iceberg-rust,3a08b62082d9f061141dd2cac4aec470710ceb87,3a08b62,Shawn Chang,schang@apache.org,2026-12-23T07:34:46Z,GitHub,noreply@github.com,2026-12-23T07:34:46Z,feat(transaction): clean up uncommitted metadata files after commit (#3938),"* feat(transaction): clean up uncommitted metadata files after commit
+
+When the retry loop ends, Transaction::commit classifies the result as
+Committed, Failed or Unknown and calls every action's cleanup with it.
+An update_table call that succeeded, or failed with a kind other than
+CatalogCommitConflicts, may have applied the commit; if any call did, a
+failed transaction is Unknown and deletes nothing.
+
+Snapshot producers record the manifests and manifest lists they write
+and delete those the terminal result does not reference.
+
+Closes #3417.
+
+* refactor(transaction): let the last attempt decide the commit status
+
+Drop the may_have_committed flag from Transaction. An attempt whose
+update_table call returned anything other than a CatalogCommitConflicts
+error may have been applied, so it is no longer retried; do_commit says
+so in its error, and commit classifies the last attempt alone.
+
+* refactor(transaction): carry the CommitStatus in each attempt's error
+
+AttemptError now holds the CommitStatus set where each failure happens:
+Failed for a refresh or replay error and for a conflict, Unknown for any
+other update_table error or unloadable returned metadata. commit only
+reads it. Rename replay_actions to refresh_and_apply, and test that a
+retryable load_table error is retried.
+
+* test(transaction): keep one test per cleanup behavior; revert RFC edits
+
+Drop cleanup tests that repeat a rule already checked end to end or that
+the merging producer shares with the simple one, merge near-identical
+cases, restore rebase_onto_concurrent_commit, and remove the test-only
+OwnedArtifacts::paths accessor. RFC-0003 is back to its main form.
+
+* feat(transaction): run commit cleanup in the background
+
+Transaction::commit spawns the cleanup on the table's IO runtime and
+returns without waiting for it. Nothing is spawned when the outcome is
+unknown. A private commit_and_spawn_cleanup returns the handle so tests
+can await it.
+
+* test(transaction): cover merging producer cleanup after a rewrite across attempts
+
+* test(transaction): label commit cleanup test cases with their replies
+
+* refactor(transaction): split cleanup spawn out of commit
+
+commit runs the retry loop over do_commit and hands the result to
+spawn_cleanup, which spawns the cleanup unless the outcome is Unknown.
+The commit_and_spawn_cleanup wrapper is gone; tests call commit on a
+table with its own runtime and wait until no task is alive on it.
+
+* fix(transaction): retry any attempt whose error is retryable
+
+The retry loop reads only Error::retryable; the update_table # Errors
+contract marks an error retryable only when the commit was definitely
+not applied. Cleanup still follows the last attempt's status.
+
+* refactor(transaction): derive the commit status from the final result
+
+Remove AttemptError: do_commit returns Result<Table>, and commit maps the
+final result to Committed, Failed (a Commit(Conflict) error) or Unknown
+(any other error).
+
+* refactor(transaction): fold refresh_and_apply back into do_commit
+
+do_commit is again the same as on main.
+
+* test(transaction): commit returns before cleanup deletes finish
+
+* test(transaction): use rstest cases for cleanup tests; log failed cleanup deletes at debug
+
+The four case loops in the new cleanup tests become named rstest cases
+with the same inputs and asserts. A failed delete_stream during cleanup
+is logged at debug, since catalogs that do not let clients delete would
+make warn noisy.
+
+* fix(transaction): await commit cleanup before returning
+
+commit runs every action's cleanup inline once the result is known,
+unless the status is Unknown, and returns afterwards. spawn_cleanup and
+the test that pinned the background behavior are removed; the test
+helper no longer needs a runtime of its own to wait for cleanup.
+
+* perf(transaction): run the actions' cleanups concurrently
+
+commit joins every action's cleanup future with join_all and returns
+once all of them have finished.
+
+* perf(transaction): run each action's cleanup as a task on the IO runtime
+
+commit spawns one cleanup task per action on the table's IO runtime and
+joins them before returning; each handle aborts on drop, so no task
+outlives commit.",2c5fb4080f71a0df1e9e920526c08e5de737e31d,3938,false,,6,653,62,crates,40,7,47,"base; strategic: catalog, manifest; medium file count; medium churn; has PR number; LanceDB similarity 0.23","CI: Make CVE scan blocking on PRs, informational on main",- feat(transaction): clean up uncommitted metadata files after commit (#3938) (Thanks Shawn Chang!)
+apache/iceberg-rust,2e017b426f04c80d3afcfcfcf6aea15c11cf27bf,2e017b4,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-20T21:22:18Z,GitHub,noreply@github.com,2026-12-20T21:22:18Z,fix(spec): bind a void partition field whose source column was dropped (#3919),"* fix(spec): bind a void partition field whose source column was dropped
+
+* test(spec): add_unbound_field accepts a void field whose source was dropped",83c66dd54f33676ab113205e24ade1d98cf67901,3919,false,,3,273,18,crates,39,8,47,base; fix; important area: spec; medium churn; has PR number; LanceDB similarity 0.26,Flink: Dynamic Sink: Fix serialization issues with schemas larger than 2^16 bytes <Maximilian Michels>,- fix(spec): bind a void partition field whose source column was dropped (#3919) (Thanks JeonDaehong!)
+apache/iceberg-rust,5955b37b9199f44d0b1caac6b097c563aa1cee40,5955b37,NoahKusaba,97474796+NoahKusaba@users.noreply.github.com,2026-12-15T04:53:35Z,GitHub,noreply@github.com,2026-12-15T04:53:35Z,fix(glue): report a missing table as TableNotFound (#3931),"* fix(glue): report a missing table as TableNotFound
+
+Glue reports a missing table, or a missing database, as an
+EntityNotFoundException, which load_table and drop_table turned into
+Unexpected through from_aws_sdk_error. Map it to TableNotFound, as
+table_exists already treats it and the other catalogs do, and document
+that contract on Catalog::load_table and Catalog::drop_table.
+
+Closes #3930
+
+* docs: say how catalogs report a table in a missing namespace
+
+When the namespace exists, every catalog reports a missing table as
+TableNotFound. For a missing namespace they differ: memory reports
+NamespaceNotFound, and HMS does from drop_table, so the trait docs
+allow either kind there.
+
+Also list TableNotFound in the docs of Glue's load_table_with_version_id,
+reword the table_not_found doc, and drop an unneeded clone in the new
+test.
+
+* refactor(glue): simplify the not-found error mapping",8e5b54721ef2a310028ff9fee5e4b49006c54915,3931,false,,4,81,18,crates,40,6,46,base; fix; strategic: catalog; has PR number; LanceDB similarity 0.20,Kafka Connect: fix table UUID check,- fix(glue): report a missing table as TableNotFound (#3931) (Thanks NoahKusaba!)
+apache/iceberg-rust,8b68f1c9722302d41f5e3d14bd4b7a0d9b95afb3,8b68f1c,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T05:21:25Z,GitHub,noreply@github.com,2026-12-12T05:21:25Z,fix(spec): reject decimal JSON strings that round to the type's scale (#3856),"* fix(spec): reject decimal JSON strings with digits past the scale
+
+* Address self-review: error message, scientific notation tests, drop duplicate test",c2c635fbcb7c8799b5048a6e141fe5b5f791ac45,3856,false,,2,59,0,crates,35,11,46,base; fix; important area: spec; has PR number; LanceDB similarity 0.38,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(spec): reject decimal JSON strings that round to the type's scale (#3856) (Thanks Matt Butrovich!)
+apache/iceberg-rust,7688861117e709949e96e00ae8f97701a3cfbfa8,7688861,Liang-Chi Hsieh,viirya@gmail.com,2026-12-17T16:23:02Z,GitHub,noreply@github.com,2026-12-17T16:23:02Z,feat(scan): support scanning a branch or tag with TableScanBuilder::use_ref (#3691),"* feat(scan): support scanning a branch or tag with TableScanBuilder::use_ref
+
+Add `TableScanBuilder::use_ref`, matching Java's `SnapshotScan.useRef`.
+A tag reads with the schema its snapshot was written with; a branch,
+including `main`, reads with the table's current schema, as
+`SnapshotUtil.schemaFor(Table, String)` does. `build` returns an error
+for an unknown ref and when `snapshot_id` or `as_of_time` is also set.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(scan): write every snapshot with an older schema so the main branch case checks schema resolution
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* docs(scan): note that snapshot_id and as_of_time conflict with use_ref
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(scan): build the ref test table with Table::into_builder
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",45a58ae258d7580231a5bce447c5a22db54019a9,3691,false,Isaac,2,175,14,crates,40,5,45,base; feature/api verb; co-authored; has PR number; LanceDB similarity 0.18,"Spark 3.4, 3.5, 4.0, 4.1: Don't Use table FileIO for Spark Checkpoints ( , )",- feat(scan): support scanning a branch or tag with TableScanBuilder::use_ref (#3691) (Thanks Liang-Chi Hsieh and Isaac!)
+apache/iceberg-rust,a17fc8f320fe6bef6cc8ae8b127f20f1ebebf4c7,a17fc8f,Gengliang Wang,gengliang@apache.org,2026-12-11T17:32:43Z,GitHub,noreply@github.com,2026-12-11T17:32:43Z,fix(spec): count files of an unpartitioned spec in `changed-partition-count` (#3841),"fix(spec): count files of an unpartitioned spec in changed-partition-count
+
+`SnapshotSummaryCollector::add_file` and `remove_file` skipped the per-partition metrics
+for a file whose partition tuple is empty. A snapshot of an unpartitioned table had no
+`changed-partition-count`, and a snapshot that changed files of an unpartitioned spec next
+to files of a partitioned one counted one partition too few.
+
+Both now update the partition metrics for every file, as Java's
+`SnapshotSummary.Builder.updatePartitions` does: a file of an unpartitioned spec belongs to
+the empty partition path. The empty path counts as a changed partition and gets no
+`partitions.` entry of its own, as in Java.
+
+Co-authored-by: Isaac <no-reply@databricks.com>",b29890371ea6cce880840ec5413deb75b134f94b,3841,false,Isaac,1,80,10,crates,38,7,45,base; fix; important area: spec; co-authored; has PR number; LanceDB similarity 0.24,Core: Fix rewriting delete manifests in RewriteTablePathUtil,- fix(spec): count files of an unpartitioned spec in `changed-partition-count` (#3841) (Thanks Gengliang Wang and Isaac!)
+apache/iceberg-rust,af26ca577ca6faa7b4dd1f3f1105695246ea5ef7,af26ca5,Andrei Tserakhau,laskoviymishka@gmail.com,2026-12-23T10:13:15Z,GitHub,noreply@github.com,2026-12-23T10:13:15Z,perf(bench): add a manifest decode benchmark (#3992),"* perf(bench): add a manifest decode benchmark
+
+Add crates/iceberg/benches/manifest_decode.rs, the crate's first
+criterion benchmark. It decodes manifests and manifest lists of 1, 10,
+100, 1,000 and 10,000 entries through both the serde readers
+(Manifest::parse_avro, ManifestList::parse_with_version) and the Arrow
+readers (read_manifest_entries, read_manifest_list).
+
+The fixture has 12 columns with full stats and an identity partition,
+written by ManifestWriter (deflate) into an in-memory FileIO. Setup
+asserts that both readers return every entry, so a broken fixture fails
+instead of benchmarking an empty decode.
+
+criterion 0.8 is added as a workspace dev-dependency; the library and
+its public API are unchanged.
+
+Based on the benchmark Matt Butrovich posted on #3936.
+
+Co-authored-by: Matt Butrovich <mbutrovich@users.noreply.github.com>
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* Fix CI failures
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* ci: skip bench targets in the default nextest run
+
+The manifest decode bench builds its fixtures per case under nextest, which
+added ~140s to the test job. Clippy and check_standalone still compile it.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+* perf(bench): split manifest decode benchmark and keep fixture bounds ordered
+
+Split into manifest and manifest_list benchmarks with avro/arrow groups, exclude result drop from timings,
+limit make nextest to non-bench targets and run the benchmark once in CI.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+
+---------
+
+Signed-off-by: laskoviymishka <laskoviymishka@gmail.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",5348e32488ba2276b15265d705f28ee2991b3cda,3992,false,Matt Butrovich; Isaac,6,437,2,.github; Cargo.lock; Cargo.toml; Makefile; crates,41,3,44,base; feature/api verb; medium file count; medium churn; multi-area change; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,"Core, REST: Add support for overwrite in RegisterTableRequest","- perf(bench): add a manifest decode benchmark (#3992) (Thanks Andrei Tserakhau, Matt Butrovich, and Isaac!)"
+apache/iceberg-rust,892e78ad1e3dbcff273407594f3323170c1ab346,892e78a,Samarth Jaiswal,101511954+SAMARTHJAISWAL@users.noreply.github.com,2026-12-24T00:58:12Z,GitHub,noreply@github.com,2026-12-24T00:58:12Z,fix(spec): reject a required field of type unknown when parsing a schema (#4015),"* fix(spec): reject a required field of type unknown when parsing a schema
+
+* test(spec): cover unknown map keys and optional unknown container fields",63ceaa4117f38f999b7029d76e29ecfb547c6aa6,4015,false,,2,94,3,crates,35,8,43,base; fix; important area: spec; has PR number; LanceDB similarity 0.28,"Core, Hive: Detect if a view already exists when registering a table",- fix(spec): reject a required field of type unknown when parsing a schema (#4015) (Thanks Samarth Jaiswal!)
+apache/iceberg-rust,0ccd8f48b1e78dfc5b388bd2aa5010710f84edbb,0ccd8f4,Christian,christian@vakamo.com,2026-12-11T22:21:44Z,GitHub,noreply@github.com,2026-12-11T22:21:44Z,fix(spec): make stale snapshot errors in add_snapshot retryable conflicts (#3696),Co-authored-by: Fokko Driesprong <fokko@apache.org>,a17fc8f320fe6bef6cc8ae8b127f20f1ebebf4c7,3696,false,Fokko Driesprong,1,64,5,crates,38,5,43,base; fix; important area: spec; co-authored; has PR number; LanceDB similarity 0.15,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(spec): make stale snapshot errors in add_snapshot retryable conflicts (#3696) (Thanks Christian and Fokko Driesprong!)
+apache/iceberg-rust,c2c628d30ed6d841ef8a55b058521fdb59694aa7,c2c628d,Yash Verma,yashraj.dns@gmail.com,2026-12-15T10:18:45Z,GitHub,noreply@github.com,2026-12-15T10:18:45Z,refactor(table): replace Table::with_metadata with Table::into_builder (#3879),"* refactor(table): replace Table::with_metadata with Table::into_builder
+
+* refactor(table): remove with_metadata_location and fix merge with main
+
+* fix(table): resolve merge conflict with main and restore public-api.txt",5955b37b9199f44d0b1caac6b097c563aa1cee40,3879,false,,16,248,88,crates,35,7,42,base; important area: table; medium file count; medium churn; has PR number; LanceDB similarity 0.25,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- refactor(table): replace Table::with_metadata with Table::into_builder (#3879) (Thanks Yash Verma!)
+apache/iceberg-rust,0af0a2339040ed94b14b61c995805fed8729228f,0af0a23,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T22:43:23Z,GitHub,noreply@github.com,2026-12-12T22:43:23Z,fix(spec): reject Datum::to conversion from decimal to long (#3817),,e8997cfcb17a4b32eb823c7199d60c8c33e64943,3817,false,,2,17,33,crates,35,7,42,base; fix; important area: spec; has PR number; LanceDB similarity 0.24,Core: Add properties to InMemoryFileIO,- fix(spec): reject Datum::to conversion from decimal to long (#3817) (Thanks Matt Butrovich!)
+apache/iceberg-rust,e8997cfcb17a4b32eb823c7199d60c8c33e64943,e8997cf,Matt Butrovich,mbutrovich@users.noreply.github.com,2026-12-12T22:20:20Z,GitHub,noreply@github.com,2026-12-12T22:20:20Z,fix(spec): reject Datum::to conversions between integer and temporal types (#3816),"* fix(spec): reject Datum::to conversions without a type promotion
+
+* rename conversion failure test to what it checks",8b68f1c9722302d41f5e3d14bd4b7a0d9b95afb3,3816,false,,3,40,11,crates,35,7,42,base; fix; important area: spec; has PR number; LanceDB similarity 0.23,Bump to Parquet 1.17.0,- fix(spec): reject Datum::to conversions between integer and temporal types (#3816) (Thanks Matt Butrovich!)
+apache/iceberg-rust,958b425509d288e93837b08d89516e8422025890,958b425,Danny C Jones,daniel.carl@live.com,2026-12-16T10:38:36Z,GitHub,noreply@github.com,2026-12-16T10:38:36Z,fix(spec): return an error when a field default cannot be serialized as JSON (#3952),"fix(spec): return an error when a field default cannot be written to JSON
+
+`NestedField` serialized through `serde(into)`, which cannot fail, so a
+default that `Literal::try_into_json` rejects, such as one whose type
+does not match the field, panicked in an `expect`.
+
+Serialization now returns the error from `try_into_json` instead, with
+the field and which default failed in its context.",f8407f42679c3f234d31e49dde41f65aea83c54d,3952,false,,2,81,14,crates,35,6,41,base; fix; important area: spec; has PR number; LanceDB similarity 0.21,Core: Add properties to InMemoryFileIO,- fix(spec): return an error when a field default cannot be serialized as JSON (#3952) (Thanks Danny C Jones!)
+apache/iceberg-rust,7f566654531fc74607c3af7c0b841999cf9fae6a,7f56665,Hyukjin Kwon,gurwls223@gmail.com,2026-12-11T16:24:28Z,GitHub,noreply@github.com,2026-12-11T16:24:28Z,feat(expr): prune manifests for not-equal and not-in on single-value partitions (#3888),"* feat(expr): prune manifests for not-equal and not-in on single-value partitions
+
+ManifestEvaluator always returned ROWS_MIGHT_MATCH for not_eq and not_in,
+because partition bounds are not necessarily values present in the
+manifest. When a partition field summary has no nulls, no NaNs (floating
+point types also need a known NaN count of false) and lower == upper, the
+bounds are the field's only value, so `!= v` and `NOT IN (...)` can skip
+the manifest when that value equals v or is in the set.
+
+This matches Java's ManifestEvaluator after apache/iceberg#15064.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Compare single-value bounds with ==
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>",c61cd8dd9a5ae119d7ea17e7fff68cdd2cd848d7,3888,false,Isaac; Fokko Driesprong,1,175,4,crates,35,6,41,base; strategic: manifest; co-authored; has PR number; LanceDB similarity 0.21,Core: Propagate Avro compression settings to manifest writers,"- feat(expr): prune manifests for not-equal and not-in on single-value partitions (#3888) (Thanks Hyukjin Kwon, Isaac, and Fokko Driesprong!)"
+apache/iceberg-rust,1c138c271f8cb1f5594bbb121bc8287c3ca3e05c,1c138c2,AmosBunde,103738587+AmosBunde@users.noreply.github.com,2026-12-17T08:39:20Z,GitHub,noreply@github.com,2026-12-17T08:39:20Z,fix(spec): write view metadata lists in a stable order (#3954),"* fix(spec): write view metadata lists in a stable order
+
+View metadata keeps schemas and versions in hash maps and wrote them in
+iteration order, so the same view could produce a different metadata file
+on every write. Sort both by id, reusing the helper table metadata uses.
+
+* test(spec): write the view metadata order test with literal JSON",07c0c5ca86f1d0da7fb0f5f516bdf0f7d7080308,3954,false,,2,179,11,crates,35,5,40,base; fix; important area: spec; has PR number; LanceDB similarity 0.18,Core: Support parallel execution when scanning entries in ManifestGroup,- fix(spec): write view metadata lists in a stable order (#3954) (Thanks AmosBunde!)
+apache/iceberg-rust,8b8600604f493912f438aa432d19256ad3123022,8b86006,David Banquet,42814054+David-Banquet@users.noreply.github.com,2026-12-21T09:25:52Z,GitHub,noreply@github.com,2026-12-21T09:25:52Z,feat(glue): make warehouse optional when loading the catalog (#3477),"The Glue catalog only uses the warehouse to derive the location of a new table whose
+namespace has no location. Like the Java catalog, loading no longer requires it, and
+create_table fails with DataInvalid only when neither is set.
+
+Closes #941",9e57bb6309b5e050b2a005c4ebe3a05f17bb34e7,3477,false,,2,38,28,crates,32,7,39,base; strategic: catalog; has PR number; LanceDB similarity 0.24,Core: Freshness-aware table loading in REST catalog,- feat(glue): make warehouse optional when loading the catalog (#3477) (Thanks David Banquet!)
+apache/iceberg-rust,8393bbc0ddd56b92be48be7b53a757c47e9a848a,8393bbc,Akshat Lakhera,akshatlnct2024@gmail.com,2026-12-24T08:39:00Z,GitHub,noreply@github.com,2026-12-24T08:39:00Z,perf(encryption): encrypt full blocks directly from AesGcmFileWrite input (#3985),"* perf(encryption): encrypt full blocks directly from AesGcmFileWrite input
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>
+
+* Cover the drain path in the poisoned write test and check full blocks skip the buffer
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>
+
+---------
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>",892e78ad1e3dbcff273407594f3323170c1ab346,3985,false,,1,88,7,crates,32,6,38,base; strategic: encryption; has PR number; LanceDB similarity 0.18,Remove runtime Jar from build and deploy,- perf(encryption): encrypt full blocks directly from AesGcmFileWrite input (#3985) (Thanks Akshat Lakhera!)
+apache/iceberg-rust,f4db953ad52ab3da1ecd9d1c502fc1f2c7027693,f4db953,Yuang Gao,91290127+YuangGao@users.noreply.github.com,2026-12-12T00:35:23Z,GitHub,noreply@github.com,2026-12-12T00:35:23Z,chore(storage-opendal): address review nits from #3179 (#3657),,820416656dfc236b47de306b274a17f0db2c6c56,3657,false,,3,15,11,crates,32,6,38,"base; strategic: opendal, storage; has PR number; LanceDB similarity 0.21",Remove runtime Jar from build and deploy,- chore(storage-opendal): address review nits from #3179 (#3657) (Thanks Yuang Gao!)
+apache/iceberg-rust,166c839371a2439c203e1d96157edce6c39492c3,166c839,KUAN-HAO HUANG,101171023+rich7420@users.noreply.github.com,2026-12-13T00:51:54Z,GitHub,noreply@github.com,2026-12-13T00:51:54Z,fix(reader): widen promoted page-index bounds to the field type (#3521),"* fix(reader): keep pages whose index bounds cannot be compared with the predicate
+
+Page-index bounds are built with the table field type but the file's
+physical literal. When the two differ, e.g. a long field read against
+INT32 pages written before an int -> long promotion, a double field
+against FLOAT pages, or a UINT_32 column mapped to long, the bounds
+never compare with the predicate literal. Inequality and IN predicates
+treated that as ""cannot match"" and skipped pages holding matching rows.
+
+Keep a page whenever its bound cannot be compared with the literal: the
+inequality check now treats an incomparable bound as a possible match,
+and IN uses all(lt) / all(gt) instead of !any(ge) / !any(le).
+
+* test(reader): cover a mixed UINT_32 page in the page-index evaluator
+
+A page holding both 100 and 3_000_000_000 has a raw signed max below its
+min, which pins the unsigned column order that a later bound widening has
+to zero-extend rather than sign-extend.
+
+* fix(reader): widen promoted page-index bounds to the field type
+
+Page bounds written before an int -> long or float -> double promotion
+are now widened with Datum::promote_to, so inequality and IN predicates
+can prune these pages instead of keeping them all. UINT_32 bounds are
+INT32 bits in unsigned order, so they are zero-extended; if the result
+has min > max the writer used signed order and the page is kept.
+
+* fix(reader): ignore NaN float page-index bounds
+
+Legacy writers may store NaN page bounds for pages holding other values.
+Datum compares floats with total_cmp, so such a bound, now also produced
+by widening FLOAT bounds to double, could prune a matching page. Drop
+both bounds of a FLOAT or DOUBLE page when either is NaN, so the page
+might match.
+
+* fix(reader): widen page bounds with the literal promotion
+
+`Datum::promote_to` returns a `Result` since #3522, so the two bound
+helpers stopped compiling once main was merged in. They only need the
+int -> long and float -> double widening, which
+`PrimitiveLiteral::promote_to` does without an error path.
+
+* test(reader): use the fallible page-index builder calls
+
+parquet 60.2 deprecates `put_column_index` and `put_offset_index`, which
+clippy rejects under `-D warnings`.
+
+---------
+
+Co-authored-by: Shawn Chang <schang@apache.org>",0af0a2339040ed94b14b61c995805fed8729228f,3521,false,Shawn Chang,1,324,50,crates,27,9,36,base; fix; medium churn; co-authored; has PR number; LanceDB similarity 0.29,Kafka Connect: fix table UUID check,- fix(reader): widen promoted page-index bounds to the field type (#3521) (Thanks KUAN-HAO HUANG and Shawn Chang!)
+apache/iceberg-rust,5a0daf21ffd4fae868a2538cf2cebd717075a170,5a0daf2,NoahKusaba,97474796+NoahKusaba@users.noreply.github.com,2026-12-14T23:25:05Z,GitHub,noreply@github.com,2026-12-14T23:25:05Z,feat(spec): make Datum::decimal_from_mantissa public (#3928),"* feat(spec): make Datum::decimal_from_mantissa public
+
+Arrow and Parquet hold a decimal as its unscaled value with a precision
+and scale. decimal_from_mantissa builds a Datum from exactly that and
+checks the value fits the precision, but it was private, so callers had
+to go through a string, a fastnum Decimal or Datum::try_from_bytes.
+
+Make it public, move it next to the other decimal constructors and
+document it.
+
+* test(spec): compare whole results in the decimal_from_mantissa tests
+
+Compare the whole Datum, and the full error messages, so a value
+rejected for the wrong reason fails. Split invalid precisions into their
+own test.",76346ba35adbe29629bef736358e248705a0453c,3928,false,,3,81,19,crates,27,7,34,base; important area: spec; has PR number; LanceDB similarity 0.24,Make StandardEncryptionManager serializable,- feat(spec): make Datum::decimal_from_mantissa public (#3928) (Thanks NoahKusaba!)
+apache/iceberg-rust,ba66f1db17489202e14b6e983f4f5dddf48ead50,ba66f1d,Liang-Chi Hsieh,viirya@gmail.com,2026-12-18T01:46:34Z,GitHub,noreply@github.com,2026-12-18T01:46:34Z,fix(transaction): reject adding a column under a column deleted in the same schema update (#3678),"* fix(transaction): reject adding a column under a column deleted in the same schema update
+
+UpdateSchemaAction accepted a nested addition whose target struct is
+inside a column deleted by the same update, then dropped it when
+rebuilding the schema, losing its assigned field ID. Reject it at
+commit time, as Iceberg Java's SchemaUpdate does. The whole deleted
+subtree is checked, so deleting a list or map field (or an ancestor
+struct) and adding into its element, value, or nested struct is
+rejected too.
+
+With these additions rejected, the name-mapping workaround that
+skipped them is no longer needed and is removed.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* test(transaction): cover adding under a struct inside a deleted struct
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",521a1139380b950fa7a2a33513f22b56cc39062e,3678,false,Isaac,1,189,43,crates,27,6,33,base; fix; medium churn; co-authored; has PR number; LanceDB similarity 0.21,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- fix(transaction): reject adding a column under a column deleted in the same schema update (#3678) (Thanks Liang-Chi Hsieh and Isaac!)
+apache/iceberg-rust,45a58ae258d7580231a5bce447c5a22db54019a9,45a58ae,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-17T12:16:59Z,GitHub,noreply@github.com,2026-12-17T12:16:59Z,fix(writer): write a nested equality field under its parent struct (#3835),"* fix(writer): write a nested equality field under its parent struct
+
+* Check equality field types in the projection walk
+
+Find the equality fields and check their types in one walk over the
+table schema, instead of a RecordBatchProjector that was only built to
+validate and then dropped. Field ids are read with
+try_get_field_id_from_metadata. Accepted ids, the delete schema and the
+errors are unchanged.
+
+Document that the delete columns follow table-schema order, and test
+it with unsorted ids. Also test the LargeBinary cast for a leaf under a
+struct.",6b60d48c72c7860eb17c890f853e3778e65064f3,3835,false,,5,430,65,crates,28,5,33,base; fix; medium file count; medium churn; has PR number; LanceDB similarity 0.18,Kafka Connect: fix table UUID check,- fix(writer): write a nested equality field under its parent struct (#3835) (Thanks JeonDaehong!)
+apache/iceberg-rust,9059aca1f3d9e37bf553569bbebf924034e7a837,9059aca,linzch3,linzch3@outlook.com,2026-12-11T22:24:19Z,GitHub,noreply@github.com,2026-12-11T22:24:19Z,fix(arrow): ignore deprecated min/max stats for unsigned-sorted types (#3622),"parquet-mr before 1.10 wrote min/max with signed byte order. For string,
+binary, fixed and uuid columns those bounds can prune row groups that
+contain matching rows. Like parquet-java, only use them when min == max.
+
+Closes #3618
+
+Generated-by: Grok Bot (AI coding assistant)
+
+Co-authored-by: linzch3 <20380442+linzch3@users.noreply.github.com>",0ccd8f48b1e78dfc5b388bd2aa5010710f84edbb,3622,false,linzch3,2,89,0,crates,23,9,32,base; fix; co-authored; has PR number; LanceDB similarity 0.31,Spark: Also disable min/max aggregation push down for binary,- fix(arrow): ignore deprecated min/max stats for unsigned-sorted types (#3622) (Thanks linzch3!)
+apache/iceberg-rust,9e57bb6309b5e050b2a005c4ebe3a05f17bb34e7,9e57bb6,brgr-s,stephan@vakamo.com,2026-12-20T22:18:35Z,GitHub,noreply@github.com,2026-12-20T22:18:35Z,perf(deletes): apply equality deletes via a hashed key set inside the parquet RowFilter (#2961),"* perf(deletes): apply equality deletes via a hashed key set inside the parquet RowFilter
+
+Upstream-candidate version, based on apache/main. Does not include the fixes
+from #2873 and #2630; see local/eq-deletes.md.
+
+* Improve allocations in hash probe
+
+* Add tests, comments and slightly improve merging (take biggest group as
+base)
+
+* Not a typo typo fix
+
+* reword comment
+
+* value of missing key columns by standard projection rules
+
+* fix(deletes): convert equality-delete key columns to the table schema
+
+The probe reads its key columns through RecordBatchTransformer and with
+the delete set's types, so uuid columns and INT(16) columns match their
+delete keys.
+
+* fix(arrow): take equality delete column types from the table schema
+
+The delete set takes its column types from the table schema pruned to
+the equality fields, so a uuid key has one type with or without the
+Parquet UUID annotation.
+
+* refactor(reader): share the missing-field lookup with the scan residual
+
+residual_for_missing_fields builds its row from missing_field_values.
+
+* perf(deletes): hash equality-delete keys with FNV over their literals
+
+The key set of an equality-delete set is an FnvHashSet, and EqDeleteKey
+hashes only the literals of its values. Equality still compares whole
+Datums, so the same rows match.
+
+* fix(deletes): convert cached equality-delete keys to the task's schema
+
+A reader keeps loaded equality-delete sets across tasks. When a later
+task's schema promoted a key column, the set's keys are converted to the
+new types before they are probed.
+
+* test(reader): pin the order of equality-delete key columns
+
+A multi-column delete on a table whose schema lists the key columns in
+another order than the data file stores them.",2e017b426f04c80d3afcfcfcf6aea15c11cf27bf,2961,false,,7,2023,389,crates,24,7,31,base; medium file count; large churn; has PR number; LanceDB similarity 0.22,"Core, Spark: Fix equality deletes non-deterministic schema ordering",- perf(deletes): apply equality deletes via a hashed key set inside the parquet RowFilter (#2961) (Thanks brgr-s!)
+apache/iceberg-rust,63ceaa4117f38f999b7029d76e29ecfb547c6aa6,63ceaa4,Shu Kutsuzawa,cappyzawa@gmail.com,2026-12-23T15:10:44Z,GitHub,noreply@github.com,2026-12-23T15:10:44Z,fix(reader): skip unused page index preloads (#3357),"* fix(reader): skip page indexes for scan tasks without predicates or deletes
+
+A scan task decided whether it needed the page index, but the decision
+never reached the metadata read: the column and offset index policies
+were applied after it and defaulted to true, so every task loaded and
+decoded both indexes. Row selection is disabled by default precisely
+because parsing the page index can cost more than it saves.
+
+The page index is only used through a row selection, which a task
+without a predicate or deletes never builds, so such a task now skips
+both indexes. Tasks with a predicate or deletes keep loading both,
+since Parquet also uses the offset index to fetch only the selected
+pages. The page index flag, which the later policies always overrode,
+is removed so the decision lives in one place.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* fix(reader): skip column indexes when row selection is disabled
+
+Column indexes are unused when page-level row selection is disabled. Disable their preload for those tasks while preserving the offset index policy, and verify index I/O and scan results with both row selection settings.
+
+Co-authored-by: Codex <noreply@openai.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* test(reader): expect opens without a predicate to skip page indexes
+
+The open_progress tests pinned the bytes an open reads with the page
+indexes included. A scan task without a predicate no longer preloads
+them, so each open now reads 33 bytes less, the column and offset index
+lengths of the test file.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+* fix(reader): skip column indexes for positional deletes alone
+
+Positional deletes select rows by position without consulting column
+statistics. Only preload column indexes when row selection is enabled
+and a scan predicate or equality delete can use them. Cover the preload
+policies for positional, equality, and mixed deletes in a table-driven test.
+
+Co-authored-by: Codex <noreply@openai.com>
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+
+---------
+
+Signed-off-by: cappyzawa <cappyzawa@gmail.com>
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Codex <noreply@openai.com>",a267869ddde650d76c62f7692a488ec20a04b505,3357,false,Claude; Codex,3,167,17,crates,23,6,29,base; fix; co-authored; has PR number; LanceDB similarity 0.19,OpenAPI: Include storage credentials for PlanTableScanResponse/FetchPlanningResultResponse on plan completed given include-credentials flag is set,- fix(reader): skip unused page index preloads (#3357) (Thanks Shu Kutsuzawa and Claude!)
+apache/iceberg-rust,6b60d48c72c7860eb17c890f853e3778e65064f3,6b60d48,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-17T10:35:38Z,GitHub,noreply@github.com,2026-12-17T10:35:38Z,feat(writer): honor write.metadata.metrics none and counts modes (#3934),"* feat(writer): honor write.metadata.metrics none and counts modes
+
+The Parquet writer ignored `write.metadata.metrics.default` and
+`write.metadata.metrics.column.<name>`, so a data file always recorded
+column sizes, value counts, null counts, NaN counts and bounds for every
+column.
+
+`ParquetWriterBuilder::from_table_properties` (and the add-files path)
+now read both properties like Java's `MetricsConfig`. A column in `none`
+mode records nothing, and a column in `counts` mode records everything
+but its bounds. `full` and `truncate(N)` record counts and bounds as
+before; bounds are not truncated yet. Invalid modes are ignored with a warning and
+unknown column names are ignored, as in Java. Position delete files use
+full metrics for file_path and pos and none for other columns, as in Java.
+
+Not covered: Java's automatic bounds for sort and partition source
+columns under `none`/`counts`, and truncation of string and binary
+bounds.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(writer): use the property macro for metrics modes
+
+Per review, declare metrics properties with the property macro and replace the NaN filter with a debug assertion and test.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): move MetricsMode to spec and make metrics properties typed
+
+Move metrics mode parsing into spec and use a typed default property per review.
+
+Generated-by: Claude Code (GPT-6.1 Terra, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): parse metrics properties into typed config
+
+Parse the default and column metrics modes together while keeping schema resolution at write time. Parameterize mode parsing tests so each case is reported independently.
+
+Generated-by: Claude Code (GPT-6.1 Terra)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* refactor(spec): expose typed metrics properties
+
+Generate the public metrics configuration getter and keep schema resolution with MetricsModes. Document the resulting public API.
+
+Generated-by: Claude Code (GPT-6.1 Terra)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",1c138c271f8cb1f5594bbb121bc8287c3ca3e05c,3934,false,Isaac,6,719,9,crates,23,6,29,base; medium file count; medium churn; co-authored; has PR number; LanceDB similarity 0.21,Core: Make sequence number conflicts retryable when there are concurrent commits,- feat(writer): honor write.metadata.metrics none and counts modes (#3934) (Thanks Hyukjin Kwon and Isaac!)
+apache/iceberg-rust,acfdc7fa8799bc5cf299f4770efe4edc99bf2e7e,acfdc7f,watermelon,162115380+hieuvu0611@users.noreply.github.com,2026-12-24T09:45:01Z,GitHub,noreply@github.com,2026-12-24T09:45:01Z,fix(arrow): collect row filter fields from residual predicate (#4041),"* fix(arrow): collect row filter fields from residual predicate
+
+Resolve the row filter projection from the predicate after folding missing fields so dropped nested leaves cannot shift the column indices. Cover the wrong-row and panic cases reported in #3941.
+
+* test(arrow): clarify folded row filter regression cases",8393bbc0ddd56b92be48be7b53a757c47e9a848a,4041,false,,2,95,3,crates,20,7,27,base; fix; has PR number; LanceDB similarity 0.24,Spark: Add Spark app name to env context <Stas Pak>,- fix(arrow): collect row filter fields from residual predicate (#4041) (Thanks watermelon!)
+apache/iceberg-rust,0c6e6b64a8963ca21d4646352a242771aa2dfa52,0c6e6b6,ump45nose,52391318+ump45nose@users.noreply.github.com,2026-12-16T18:40:11Z,GitHub,noreply@github.com,2026-12-16T18:40:11Z,fix(glue): give timestamptz and unknown columns a Glue type instead of failing (#3488),Co-authored-by: ump45nose <ump45nose@users.noreply.github.com>,33c8d65a49272c2e932d2917a44463c80b79756b,3488,false,ump45nose,1,50,19,crates,23,4,27,base; fix; co-authored; has PR number; LanceDB similarity 0.13,Core: Detect and merge duplicate DVs for a data file and merge them before committing,- fix(glue): give timestamptz and unknown columns a Glue type instead of failing (#3488) (Thanks ump45nose!)
+apache/iceberg-rust,2d37c827d376e64993ce34cf8913ff34e62bbb22,2d37c82,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-10T00:27:50Z,GitHub,noreply@github.com,2026-12-10T00:27:50Z,fix(scan): apply equality deletes from an all-void partition spec globally (#3449),"* fix(scan): apply equality deletes from an all-void partition spec globally
+
+A spec whose fields are all void transforms is unpartitioned, as PartitionSpec::is_unpartitioned and Java PartitionSpec.isUnpartitioned say. The delete file index only checked whether the partition tuple was empty, so equality deletes written under such a spec were indexed by a null partition and never matched data files from an earlier, partitioned spec.
+
+* Reject an equality delete whose partition spec is missing",af15f97c434ae2ab9d6143abb88495eed6163e91,3449,false,,3,128,3,crates,20,7,27,base; fix; has PR number; LanceDB similarity 0.24,"Core, Spark 4.1: Fix querying equality deletes with schema evolution",- fix(scan): apply equality deletes from an all-void partition spec globally (#3449) (Thanks JeonDaehong!)
+apache/iceberg-rust,36bcb09ab46d26bf5c04831386ee790c94af53cf,36bcb09,Shawn Chang,schang@apache.org,2026-12-18T04:31:41Z,GitHub,noreply@github.com,2026-12-18T04:31:41Z,feat!: nest commit error kinds under `ErrorKind::Commit` (#3869),feat!: nest commit error kinds under ErrorKind::Commit,ba66f1db17489202e14b6e983f4f5dddf48ead50,3869,false,,11,176,67,crates,20,6,26,base; medium file count; medium churn; has PR number; LanceDB similarity 0.20,OpenAPI: Promote the S3 signing endpoint to the main spec,- feat!: nest commit error kinds under `ErrorKind::Commit` (#3869) (Thanks Shawn Chang!)
+apache/iceberg-rust,70d169cda827747b2aacc2c9104b6f1f07ec70e5,70d169c,Jaideep Pyne,jaideeppyne1997@gmail.com,2026-12-10T03:43:00Z,GitHub,noreply@github.com,2026-12-10T03:43:00Z,fix(transform): compute year and month in UTC (#3237),"* fix(transform): compute year and month in UTC
+
+Year and Month used Arrow date_part, which converts into the array's
+timezone tag before reading the calendar field. Iceberg computes those
+transforms in UTC, and transform_literal already did.
+
+Retag timestamp arrays as +00:00 before date_part so array and literal
+paths agree for non-UTC tags.
+
+Closes #3142
+
+* fix(transform): normalize all timestamp units to UTC
+
+* style: format UTC timestamp regression coverage
+
+* fix(transform): propagate UTC timestamp cast errors
+
+Return the Arrow cast error from timestamp_array_in_utc instead of
+panicking, and propagate it with ? in the year and month transforms.",42a7980d831a8828f99418d581d84db0f28ab7de,3237,false,,1,56,3,crates,20,6,26,base; fix; has PR number; LanceDB similarity 0.22,Core: Close planFiles() iterable in CatalogHandler <Eduard Tudenhoefner>,- fix(transform): compute year and month in UTC (#3237) (Thanks Jaideep Pyne!)
+apache/iceberg-rust,0084126445178790b431e41f27f5a0968d7061e9,0084126,blackmwk,257669749+blackmwk@users.noreply.github.com,2026-12-29T02:47:08Z,GitHub,noreply@github.com,2026-12-29T02:47:08Z,rfc: propose an engine-independent File Format API (#3958),"* docs: add RFC for File Format API
+
+Propose a pluggable File Format API (`iceberg::formats`) modeled on
+Iceberg Java's `FormatModel` and `FormatModelRegistry`, adapted to
+async Rust with type-safe `TypeId` dispatch, scoped and default
+registries, unified read and content-write builders, PME/AGS1
+encryption support, and built-in Arrow models for Parquet and Avro.
+
+* docs: specify associated types and separate format crates
+
+* docs: align the File Format API RFC with catalog-scoped registration and typed builders
+
+Describe how each file is opened through a reusable builder and an
+owned context. Document schema discovery, registry dispatch for data
+and deletes, and the built-in Parquet fallback. Include examples for
+catalog registration, direct reads and writes, and rolling writers.
+
+* docs: define catalog-owned format registries and rolling file appenders
+
+* docs: describe typed rolling appenders and FileAppender outputs
+
+Align the trait signatures and examples with the direct format builders and the shared appender implementation.
+
+* docs: clarify file format boundaries and engine integration in the RFC
+
+* Revert ""docs: clarify file format boundaries and engine integration in the RFC""
+
+This reverts commit fdd55238ae209d1972195b29627410de85f6e15d.
+
+* docs: clarify file format contexts, scan integration and partitioned writes
+
+Describe registry ownership, worker-local models, split reads and
+file sizes. Separate single-file appenders, rolling, content writers
+and partition routing. Document the writer migration and compare
+the API with Java and PyIceberg in an appendix.
+
+* docs: define file creation, delete handling and encoded size in the format RFC
+
+* docs: focus the file format RFC on core traits, writer hierarchy and module layout
+
+* docs: keep Avro and Parquet in iceberg for the initial File Format API
+
+* docs: clarify scan deletes and writer abort in the File Format API RFC
+
+Use ReaderBuilder consistently, keep delete application in the scan, and describe cleanup for active writers and completed files. Leave the shared delete API and optional pushdown to the scan RFC.",86c808f9c889eca55732aad5060f11e81c5c0298,3958,false,,1,354,0,docs,21,3,24,"base; strategic: catalog, encryption; medium churn; downrank routine build/deps; has PR number; LanceDB similarity 0.52; capped LanceDB boost for routine/low-signal commit",Docs: Add blog post about File Format API,- rfc: propose an engine-independent File Format API (#3958) (Thanks blackmwk!)
+apache/iceberg-rust,42a7980d831a8828f99418d581d84db0f28ab7de,42a7980,Yuya Ebihara,ebyhry@gmail.com,2026-12-10T01:24:56Z,GitHub,noreply@github.com,2026-12-10T01:24:56Z,ci: Run labeler via workflow_run instead of pull_request_target (#3862),,2d37c827d376e64993ce34cf8913ff34e62bbb22,3862,false,,2,74,7,.github,12,5,17,base; has PR number; LanceDB similarity 0.17,"API, Core: Add FileIO to Scan API",- ci: Run labeler via workflow_run instead of pull_request_target (#3862) (Thanks Yuya Ebihara!)
+apache/iceberg-rust,461e67c8c02ef7b16566f5192be79a231e710bff,461e67c,Fokko Driesprong,fokko@apache.org,2026-12-09T01:01:09Z,GitHub,noreply@github.com,2026-12-09T01:01:09Z,docs: Point open PR limit to the Iceberg website and raise it to 5 (#3866),Co-authored-by: Isaac <no-reply@databricks.com>,ee96164171c04d203fa489eccf1bcdc09d7f4dfb,3866,false,Isaac,2,4,5,.asf.yaml; CONTRIBUTING.md,8,3,11,base; multi-area change; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Spark: Add ordering to TestSelect to remove flakiness <Huaxin Gao>,- docs: Point open PR limit to the Iceberg website and raise it to 5 (#3866) (Thanks Fokko Driesprong and Isaac!)
+apache/iceberg-rust,862553e427ab7f0fd604b4e1238e65cc28a505d6,862553e,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T08:23:00Z,GitHub,noreply@github.com,2026-12-28T08:23:00Z,chore(deps): Bump apache/infrastructure-actions/allowlist-check from 1.0.0 to 1.0.8 (#4063),,6813055ac6b0c9386d100f2a65a8d06d3f6be4a7,4063,false,,1,1,1,.github,-48,3,-45,base; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore(deps): Bump apache/infrastructure-actions/allowlist-check from 1.0.0 to 1.0.8 (#4063) (Thanks Yuya Ebihara!)

@@ -1,0 +1,1263 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg,61fbae0881737526519cfd5e2cc2dd5aa2b59b28,61fbae0,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-14T17:42:29-08:00,GitHub,noreply@github.com,2026-12-14T17:42:29-08:00,Spec: add _last_updated_timestamp metadata column to row lineage in v4 (#18526),"Adds a v4-only row lineage metadata column that records the commit
+timestamp of the snapshot that last updated a row. Values are inherited
+like _last_updated_sequence_number, using a new tracking
+timestamp_ms field that is null for newly added entries and
+inherited from the snapshot timestamp-ms, then persisted when entries
+are carried over.
+
+Generated-by: Cursor
+
+* Spec: Use timestamptz for _last_updated_time and tracking snapshot_timestamp
+
+Renames the row lineage column to _last_updated_time and the tracking
+field to snapshot_timestamp, both timestamptz, so the commit time is
+directly usable in SQL predicates and metadata tables. The snapshot
+timestamp-ms stays a long in milliseconds and is converted to
+microseconds when inherited.
+
+Generated-by: Cursor
+
+* Spec: Clarify snapshot_timestamp writer rules
+
+Tightens the wording of the commit timestamp inheritance rules: states
+that snapshot_timestamp holds timestamp-ms converted to microseconds,
+drops redundant rationale from the column-file bullet, says that other
+carried-over entries keep their previously persisted value, and requires
+rows from data files added or updated before the v4 upgrade to have a
+null _last_updated_time.
+
+Generated-by: Cursor
+
+* Spec: Assign upgrade commit time to rows added before v4
+
+Root manifest entries for pre-v4 manifests are written with a null
+snapshot_timestamp in the upgrade snapshot and inherit its timestamp-ms,
+and entries in those manifests inherit from the root entry. Rows added
+before the upgrade get the upgrade commit time as _last_updated_time,
+an upper bound of when they were last updated, which survives rewrites
+and deletion vector updates. With every carried-over entry persisting a
+non-null value, readers inherit any null snapshot_timestamp regardless
+of entry status.
+
+Co-authored-by: Russell Spitzer <russell.spitzer@GMAIL.COM>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>
+Co-authored-by: Ryan Blue <blue@apache.org>",bcbd0a3ee1ce77a446200339cb09133c2f4190c3,18526,false,Russell Spitzer; Huaxin Gao; Ryan Blue,1,36,8,format,107,8,115,"base; feature/api verb; important area: spec; strategic: deletion vector, manifest, row lineage, v4; summary signal: deletion vector; deletion vector signal; co-authored; has PR number; LanceDB similarity 0.26",Core: Add properties to InMemoryFileIO,"- Spec: add _last_updated_timestamp metadata column to row lineage in v4 (#18526) (Thanks Steven Zhen Wu, Russell Spitzer, Huaxin Gao, and Ryan Blue!)"
+apache/iceberg,dc6b122f67540f930f9926fd75f01fa58d3a9ed2,dc6b122,Hongyue Zhang,hongyue.apache@gmail.com,2026-12-21T08:51:03-08:00,GitHub,noreply@github.com,2026-12-21T08:51:03-08:00,"API, Core, Spark 4.2: Add targetTable to RewriteTablePath (#19465)","* API, Core, Spark 4.2: Add targetTable to RewriteTablePath
+
+An incremental copy rewrites only the manifests its new snapshots added, so the
+manifests carried over from an earlier copy keep their source length, which is wrong
+at the target when the prefixes differ in length. targetTable resumes from the target
+table's current version once it matches the source version of the same name by
+current snapshot and location, and records each carried-over manifest's length at the
+target. A mismatch or a missing manifest fails the copy. The rewriteManifestList
+overload without target lengths is deprecated.
+
+Generated-by: Claude Code",7d7a06895010ca3fca362b2da9dac5bbbab4148a,19465,false,,5,655,28,api; core; spark,85,15,100,"base; feature/api verb; important area: api, core; strategic: manifest; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.49","API, Core: Add FileIO to Scan API","- API, Core, Spark 4.2: Add targetTable to RewriteTablePath (#19465) (Thanks Hongyue Zhang!)"
+apache/iceberg,8224af8c6628099564f01240072cf823d5f4a9b5,8224af8,yyanyy,yan.yan@databricks.com,2026-12-10T18:09:19-08:00,GitHub,noreply@github.com,2026-12-10T18:09:19-08:00,SPEC: Add vector type to v4 spec (#18416),"Spec: Add the vector type to v4
+
+Add vector(E, D), a fixed-length type whose non-null values contain
+exactly D finite numeric elements, for storing dense embeddings.
+Element types (int8, int16, int32, int64, float16, float32, float64)
+are distinct from primitive types and are valid only inside a vector.
+Vectors support only = and !=; ordering is not defined, vector fields
+cannot be referenced by unique or primary-key constraints, and they do
+not carry lower or upper bounds.
+
+Parquet uses FINITE_VECTOR(D) over a 3-level list, Avro uses arrays of
+the mapped element type, and ORC is not supported.
+
+Generated-by: Codex
+Generated-by: Claude Code
+Co-authored-by: Péter Váry <peter.vary.apache@gmail.com>
+Co-authored-by: Ryan Blue <blue@apache.org>
+Co-authored-by: Daniel Weeks <daniel.c.weeks@gmail.com>
+Co-authored-by: Russell Spitzer <russell.spitzer@GMAIL.COM>
+Co-authored-by: Steven Zhen Wu <stevenz3wu@gmail.com>",14c4b2f772188a383af62ba3f2207ababf455803,18416,false,Péter Váry; Ryan Blue; Daniel Weeks; Russell Spitzer; Steven Zhen Wu,3,62,5,docs; format,80,17,97,base; feature/api verb; important area: spec; strategic: v4; multi-area change; co-authored; has PR number; LanceDB similarity 0.57,[SPEC] Add relative paths to v4 spec,"- SPEC: Add vector type to v4 spec (#18416) (Thanks yyanyy, Péter Váry, Ryan Blue, Daniel Weeks, Russell Spitzer, and Steven Zhen Wu!)"
+apache/iceberg,99a95e32f5080a6fc50c70ba54dd799684c2473b,99a95e3,Philipp Fischbeck,mail@pfischbeck.de,2026-12-18T22:32:47+01:00,GitHub,noreply@github.com,2026-12-18T15:32:47-06:00,"API, Core: Add VectorType for fixed-length vectors (#18676)",,84db8e1f1296f1ead79ab6bd8361147856f609e0,18676,false,,14,321,10,api; core,65,16,81,"base; feature/api verb; important area: api, core; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.54","API, Core: Add FileIO to Scan API","- API, Core: Add VectorType for fixed-length vectors (#18676) (Thanks Philipp Fischbeck!)"
+apache/iceberg,d127a917065a80e5c6efdddbb1937d38d15d7cbc,d127a91,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-17T12:51:57-08:00,GitHub,noreply@github.com,2026-12-17T12:51:57-08:00,"API, Core: Rename snapshotTimestampMicros to timestampMicros and limit it to data files (#19581)","Also stop inheriting the last updated timestamp for delete files, since
+it only applies to data rows.
+
+Remove snapshot timestamp from ManifestEntry.",b1c7c83ab81e3761ab9b19517e24b154a000d9f5,19581,false,,28,117,192,api; core,64,12,76,"base; important area: api, core; strategic: manifest; large file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.39","API, Core, Orc: Implement project() for partition statistics scan API","- API, Core: Rename snapshotTimestampMicros to timestampMicros and limit it to data files (#19581) (Thanks Steven Zhen Wu!)"
+apache/iceberg,a1066a468d3e648e2933fc3ff77f4a2577e5ec31,a1066a4,Mansehaj Singh,msehajs@gmail.com,2026-12-20T22:06:38-06:00,GitHub,noreply@github.com,2026-12-20T20:06:38-08:00,Snowflake: Add SnowflakeKeyManagementClient (#19585),"Lets tables keep their master keys in Snowflake, as they can with the AWS, Azure, GCP and Aliyun KMS clients. Selected with encryption.kms-type=snowflake or encryption.kms-impl.",5fea59b0c7052440be63d53cdd1fda4d04ca9b34,19585,false,,10,786,1,build.gradle; core; docs; snowflake,70,5,75,base; feature/api verb; strategic: encryption; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.18,Docs: Add informational properties section for table comment,- Snowflake: Add SnowflakeKeyManagementClient (#19585) (Thanks Mansehaj Singh!)
+apache/iceberg,4f8198dea907ea7cfa6e4b5baff483e1561ee2dd,4f8198d,GuoYu,511955993@qq.com,2026-12-14T23:56:03+08:00,GitHub,noreply@github.com,2026-12-14T16:56:03+01:00,Flink: Lookup join cache support incremental reload via snapshot deltas (#19115),,474a83c2e2524af362feac78cd8bbb7591388446,19115,false,,6,543,30,docs; flink,65,10,75,base; feature/api verb; important area: flink; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.34,Flink: Support Variant to Flink 2.1,- Flink: Lookup join cache support incremental reload via snapshot deltas (#19115) (Thanks GuoYu!)
+apache/iceberg,998ad345a7df6506c2455b22b0689516c9ca6626,998ad34,Russell Spitzer,russell.spitzer@GMAIL.COM,2026-12-10T12:11:24-06:00,GitHub,noreply@github.com,2026-12-10T10:11:24-08:00,"API, Core: Handle File Type Schema Evolution (#18935)","* API, Core: Reserve the file type's derived field ID block
+
+A file column owns the field IDs immediately following its own, because its
+nested fields are derived from the enclosing ID rather than assigned. Reject a
+file column whose type does not derive from its field ID, and reserve the
+block when a file column is added or reassigned so later additions cannot
+collide.
+
+Nested fields of a file column cannot be renamed, deleted, promoted, moved, or
+otherwise updated, since the type fixes them.
+
+Generated-by: Cursor (Claude Opus 5.5)
+
+* API, Core: Address review feedback on the file type ID block
+
+Default inferred metrics for a file column to the uri, size, and
+content_type fields so a file uses three slots of the inferred-column
+limit instead of six. The remaining nested fields default to counts
+only. Validate file base IDs with a schema walk instead of forcing the
+ID index, and tighten and split the tests that review flagged.
+
+Generated-by: Cursor
+
+* API, Core: Expose file nested field ID offsets
+
+Make the file type's nested field ID offsets public alongside
+NUM_NESTED_FIELDS, and keep the choice of which fields get inferred
+metrics private to MetricsConfig instead of on the type.
+
+Generated-by: Cursor
+
+* API, Core: Allow ID-preserving GetID functions with file columns
+
+A GetID that only implements get(int) now works on schemas with file
+columns as long as it keeps the file field's ID, so metadata table
+schemas that re-ID partition fields no longer fail for tables with file
+columns. Also simplifies ID reassignment tracking in Schema and renames
+a SchemaUpdate test to describe the rejected type update.
+
+Generated-by: Cursor
+
+* API, Core: Keep file nested field ID offsets private
+
+MetricsConfig defines the offsets of the file fields that get inferred
+metrics itself, so FileType does not need to expose its ID layout.
+
+Generated-by: Cursor
+
+* Core: Keep file column IDs in position deletes table schema
+
+The position_deletes table re-IDs fields whose IDs match partition field
+IDs, which included table columns in the row struct. A file column with
+such an ID failed to reassign; partition fields are never files, so file
+columns now keep their IDs. Also adds schema update tests for a file
+nested in a struct.
+
+Generated-by: Cursor
+
+* Core: Reject file columns that collide with partition IDs in position deletes
+
+Instead of special-casing file columns in the position_deletes GetID,
+rely on the general rule that a GetID cannot move a file's ID without
+reserving its nested IDs, and test that the table fails for a file
+column that shares a partition field's ID.
+
+Generated-by: Cursor
+
+* API, Core: Apply the configured metrics default to filterable file fields
+
+A file's uri, size, and content_type now fall back to the configured
+default metrics mode past the inferred column limit, like any other
+column; only offset, checksum, and inline default to counts. Also drops
+the position_deletes collision test, which asserted pre-existing broken
+behavior, and tidies Schema and TestSchema.
+
+Generated-by: Cursor
+
+* API, Core: Test inferred metrics limit within a file and typed GetID forwarding
+
+Generated-by: Cursor",bcae086efbde0ccf907d0bb0918d2d8f6ceec944,18935,false,,14,761,21,api; core,60,15,75,"base; important area: api, core; medium file count; medium churn; multi-area change; release/security/notice signal; has PR number; LanceDB similarity 0.50","API, Core: Add FileIO to Scan API","- API, Core: Handle File Type Schema Evolution (#18935) (Thanks Russell Spitzer!)"
+apache/iceberg,7c37dbad8b7f95d1a329cc9dfd94d004e709a4c7,7c37dba,Neelesh Salian,nssalian@users.noreply.github.com,2026-12-11T14:47:46-08:00,GitHub,noreply@github.com,2026-12-11T14:47:46-08:00,"Arrow, Spark 4.2: Support vectorized Parquet reads for struct type (#19039)","* Arrow, Spark 4.2: Support vectorized Parquet reads for struct type
+
+* Match the row reader for struct presence with constants and defaults
+
+* Skip structs in lists, read structs with no presence leaf like the  row reader
+
+* Address review: share the presence column rule, simplify struct reader types, reject lists in structs, tidy tests
+
+* document ParquetSchemaUtil.presenceColumn and drop its readsFileField flag",0083b11d17ce4858aafece4573ad047fa8df15ca,19039,false,,24,1337,151,arrow; data; parquet; spark,58,16,74,base; feature/api verb; large file count; large churn; multi-area change; has PR number; LanceDB similarity 0.53,"Spark, Arrow, Parquet: Add vectorized parquet read support for `DELTA_LENGTH_BYTE_ARRAY` & `DELTA_BYTE_ARRAY` encodings","- Arrow, Spark 4.2: Support vectorized Parquet reads for struct type (#19039) (Thanks Neelesh Salian!)"
+apache/iceberg,bcbd0a3ee1ce77a446200339cb09133c2f4190c3,bcbd0a3,Anoop Johnson,anoop@apache.org,2026-12-14T14:23:27-08:00,GitHub,noreply@github.com,2026-12-14T14:23:27-08:00,Core: Extract commit-conflict validations into CommitValidator (#18699),"Relocate the conflict validations out of `MergingSnapshotProducer`
+into a new `SnapshotValidator` class.
+
+The protected validate* methods become thin delegators, so this
+is a behavior-preserving relocation.
+
+Follow-up: migrate the producer call sites to build a single
+`SnapshotValidator` and reuse it across the commit retry loop
+instead of constructing one per call.",56dca43696777990b2bd20822d500d2311c3f8d9,18699,false,,3,755,625,core,67,6,73,"base; important area: core; strategic: commit-conflict, conflict validation; summary signal: commit-conflict; large churn; has PR number; LanceDB similarity 0.21",Core: Move Hadoop conf serialization into SerializableConfiguration,- Core: Extract commit-conflict validations into CommitValidator (#18699) (Thanks Anoop Johnson!)
+apache/iceberg,2abf65c6461500228b6396a0a08a809c6d0f1519,2abf65c,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-18T14:22:46-08:00,GitHub,noreply@github.com,2026-12-18T14:22:46-08:00,"Arrow, Core, Parquet: Populate _last_updated_timestamp on row-level reads (#19554)","* Arrow, Core, Parquet: Populate _last_updated_timestamp on row-level reads
+
+Rows with a null _last_updated_timestamp read the data file's inherited
+snapshot timestamp, and values stored in the file are kept. Files without
+a timestamp, such as those in v1-v3 tables, read the column as null.
+
+Generated-by: Cursor
+
+* Core: Test row lineage constants on planned v4 tasks
+
+Generated-by: Cursor
+
+* Core: Test pre-upgrade snapshot has no last updated timestamp constant
+
+Generated-by: Cursor
+
+* Arrow, Core, Parquet: Fail reads of stored lineage columns with no value to inherit
+
+When a data file stores _row_id, _last_updated_sequence_number or
+_last_updated_timestamp but the task provides no value to inherit, the
+readers silently returned nulls (and in Avro left the decoder out of
+sync). Fail with a clear error instead, and run the ORC tests for
+_last_updated_timestamp now that the constant is available.
+
+Generated-by: Cursor
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+* Core: Check the timestamp constant type in TestFilePlanner
+
+Run constantsMap through the identity partition converter so the
+timestamptz type passed for _last_updated_timestamp is verified, and
+assert the constants with containsEntry.
+
+Generated-by: Cursor
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+* Arrow, Core, Parquet: Require first row ID for stored sequence number
+
+Reading a stored _last_updated_sequence_number now also requires a first
+row ID, since inheriting the value needs both. Simplify the failure tests
+to read through the reader builder directly and use hasMessage.
+
+Generated-by: Cursor
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+---------
+
+Co-authored-by: Grok Build <cursoragent@cursor.com>",99a95e32f5080a6fc50c70ba54dd799684c2473b,19554,false,Grok Build,7,382,58,arrow; core; data; parquet,63,9,72,"base; important area: core; strategic: row lineage, v3, v4; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.30","Core, Parquet: Allow for Writing Parquet/Avro Manifests in V4","- Arrow, Core, Parquet: Populate _last_updated_timestamp on row-level reads (#19554) (Thanks Steven Zhen Wu and Grok Build!)"
+apache/iceberg,db3211b2ba645de6c8c10d3eec5c26f2c5900c96,db3211b,Amogh Jahagirdar,amoghj@apache.org,2026-12-22T20:46:07-07:00,GitHub,noreply@github.com,2026-12-22T20:46:07-07:00,Core: Fill partition source column stats for order preserving transforms when adapting data files to v4 (#18925),"Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Co-authored-by: Isaac <no-reply@databricks.com>",30b38843d4daa4f4dbf5bb76c4a645c53bd8f22d,18925,false,Claude Opus 5.5; Isaac,9,849,65,api; core,63,8,71,base; important area: core; strategic: v4; medium file count; medium churn; multi-area change; co-authored; has PR number; LanceDB similarity 0.28,Core: Drop support for Java 11,"- Core: Fill partition source column stats for order preserving transforms when adapting data files to v4 (#18925) (Thanks Amogh Jahagirdar, Claude Opus 5.5, and Isaac!)"
+apache/iceberg,ef595f711833a6c6ee1f9611aba5ba40057b0de9,ef595f7,Neelesh Salian,nssalian@users.noreply.github.com,2026-12-17T16:43:18-08:00,GitHub,noreply@github.com,2026-12-17T16:43:18-08:00,Core: Fix invalid variant decimals written by Variants.of(BigDecimal) (#19494),"* Core: Fix invalid variant decimals written by Variants.of(BigDecimal)
+
+* Keep one decimal conversion test in TestRecordConverter",5e43607fb47d687c039f28c3333939ca400509ec,19494,false,,4,135,12,core; kafka-connect,60,9,69,base; fix; important area: core; strategic: variant; multi-area change; has PR number; LanceDB similarity 0.31,Core: Fix compute_table_stats failures with concurrent writes,- Core: Fix invalid variant decimals written by Variants.of(BigDecimal) (#19494) (Thanks Neelesh Salian!)
+apache/iceberg,b00492052671368f3492913719c5ad65ca4ccc6e,b004920,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-11T14:53:28-08:00,GitHub,noreply@github.com,2026-12-11T14:53:28-08:00,Core: Carry snapshot timestamp through v4 reads and commits (#19266),"Implements snapshot timestamp tracking for v4 _last_updated_timestamp
+(spec #18526). Added and data-updated modified entries are written with
+a null timestamp and inherit it on read: root entries from the snapshot's
+timestamp-ms, leaf entries from their root entry. Writers reject a
+timestamp on added entries and require one for other statuses. Pre-v4
+manifests carried into the first v4 root take the parent snapshot's
+timestamp, and scan planning projects the stored timestamp.",7c37dbad8b7f95d1a329cc9dfd94d004e709a4c7,19266,false,,14,408,105,api; core,60,9,69,"base; important area: core; strategic: manifest, v4; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.31",Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- Core: Carry snapshot timestamp through v4 reads and commits (#19266) (Thanks Steven Zhen Wu!)
+apache/iceberg,3c9c63e64aea7c51fc8d824cf27e14a312fccba6,3c9c63e,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-15T14:24:27-08:00,GitHub,noreply@github.com,2026-12-15T14:24:27-08:00,"API, Core: Read projected v4 geo bounds with GeoBoundStruct (#19079)","Readers that project only some geo bound coordinates, such as only m,
+received compacted structs, so positional access returned m in the x
+slot. Read geo lower and upper bounds into GeoBoundStruct, which maps
+projected positions back to x, y, z, m, so a projected read no longer
+needs the full bound struct.
+
+Add a GeoBound interface in api, implemented by both GeospatialBound
+(write path) and GeoBoundStruct (read path), so consumers of geo bounds
+can accept either.",f933311e66eca3f084610b0c317b0074d58d2c88,19079,false,,10,392,24,api; core,60,8,68,"base; important area: api, core; strategic: v4; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.28","API, Core: Add FileIO to Scan API","- API, Core: Read projected v4 geo bounds with GeoBoundStruct (#19079) (Thanks Steven Zhen Wu!)"
+apache/iceberg,b8c35c83b3aad4dab9dd069c79eed56fa0d761f0,b8c35c8,kumarpritam863,148938310+kumarpritam863@users.noreply.github.com,2026-12-17T15:28:10+05:30,GitHub,noreply@github.com,2026-12-17T10:58:10+01:00,Flink: Dynamic Sink: Close the catalogs loaded by the sink operators (#18894),,6fe34620fd7a10c18f0dd2bf65cdab2fbc1d63d6,18894,false,,12,267,8,flink,55,11,66,base; important area: flink; strategic: catalog; medium file count; medium churn; has PR number; LanceDB similarity 0.37,Flink: Dynamic Sink: Add case-insensitive field matching,- Flink: Dynamic Sink: Close the catalogs loaded by the sink operators (#18894) (Thanks kumarpritam863!)
+apache/iceberg,e2c02cb84776538f89194d4a8e6729775c038daa,e2c02cb,Ryan Blue,blue@apache.org,2026-12-16T15:28:37-07:00,GitHub,noreply@github.com,2026-12-16T14:28:37-08:00,Core: Implement Iterable on MumblingBitmap (#19452),,1206dce6e7ce2deedeb511b5db12a4e9561ca2a9,19452,false,,2,478,1,core,56,10,66,base; feature/api verb; important area: core; medium churn; has PR number; LanceDB similarity 0.32,Core: Make sequence number conflicts retryable when there are concurrent commits,- Core: Implement Iterable on MumblingBitmap (#19452) (Thanks Ryan Blue!)
+apache/iceberg,f875c6ddde0a85b945ab7e0053d8f3f38199600e,f875c6d,Neelesh Salian,nssalian@users.noreply.github.com,2026-12-11T16:59:53-08:00,GitHub,noreply@github.com,2026-12-11T16:59:53-08:00,"Spark 4.0, 4.1: Support vectorized Parquet reads for struct type (#19485)",,b00492052671368f3492913719c5ad65ca4ccc6e,19485,false,,26,1090,199,spark,53,13,66,base; feature/api verb; large file count; large churn; has PR number; LanceDB similarity 0.45,"Spark, Arrow, Parquet: Add vectorized parquet read support for `DELTA_LENGTH_BYTE_ARRAY` & `DELTA_BYTE_ARRAY` encodings","- Spark 4.0, 4.1: Support vectorized Parquet reads for struct type (#19485) (Thanks Neelesh Salian!)"
+apache/iceberg,bcae086efbde0ccf907d0bb0918d2d8f6ceec944,bcae086,Anoop Johnson,anoop@apache.org,2026-12-10T09:02:39-08:00,GitHub,noreply@github.com,2026-12-10T10:02:39-07:00,Core: v4 Tracking return ManifestBitmap instead of ByteBuffer (#19362),,fed6f30e19275a32f6619ed66bcf00d884c9662b,19362,false,,9,147,74,core,55,10,65,"base; important area: core; strategic: manifest, v4; medium file count; medium churn; has PR number; LanceDB similarity 0.32",Core: Drop support for Java 11,- Core: v4 Tracking return ManifestBitmap instead of ByteBuffer (#19362) (Thanks Anoop Johnson!)
+apache/iceberg,f933311e66eca3f084610b0c317b0074d58d2c88,f933311,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-15T13:17:10-08:00,GitHub,noreply@github.com,2026-12-15T13:17:10-08:00,Core: carry inherited snapshot timestamp through v1-v3 manifest entries (#19487),"Entries in v1-v3 manifests never persist the snapshot timestamp, so they inherit it from the manifest when read. The value is carried on ManifestEntry and BaseFile so the v1-v3 entry adapters can expose it as tracking. A legacy manifest referenced from a v4 root manifest now reports the partition spec ID stored on its root entry, so it can be opened with the v1-v3 reader.",430e95b63c29002e69d179b4703f7cf5bcd12126,19487,false,,14,280,14,core,55,9,64,"base; important area: core; strategic: manifest, v3, v4; medium file count; medium churn; has PR number; LanceDB similarity 0.28",Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- Core: carry inherited snapshot timestamp through v1-v3 manifest entries (#19487) (Thanks Steven Zhen Wu!)
+apache/iceberg,d0175af42555aa2d34a2bd550a5a765b4e252a04,d0175af,Gengliang Wang,gengliang@apache.org,2026-12-11T09:50:25-08:00,GitHub,noreply@github.com,2026-12-11T09:50:25-08:00,Core: Keep the data sequence number of added entries in RewriteTablePathUtil (#19444),"* Core: Keep the data sequence number of added entries in RewriteTablePathUtil
+
+RewriteTablePathUtil wrote every ADDED entry of a rewritten manifest with
+ManifestWriter.add(file), so the entry inherited the sequence number of its manifest
+again. A file that a rewrite of data files commits with the sequence number at which
+the rewrite started had the sequence number of its snapshot in the copied table, and
+equality deletes committed while the rewrite ran no longer applied to it.
+
+An added entry whose data sequence number differs from its manifest's is now written
+with that number. Entries that inherit their sequence number are written as before.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>",a69f93a9cb39f3fb5fc3cc831483bf7af14fd306,19444,false,Isaac,3,177,1,core; spark,55,8,63,base; important area: core; strategic: manifest; multi-area change; co-authored; has PR number; LanceDB similarity 0.27,Core: Fix rewriting delete manifests in RewriteTablePathUtil,- Core: Keep the data sequence number of added entries in RewriteTablePathUtil (#19444) (Thanks Gengliang Wang and Isaac!)
+apache/iceberg,5e43607fb47d687c039f28c3333939ca400509ec,5e43607,Params10,48449191+Params10@users.noreply.github.com,2026-12-17T15:55:46-08:00,GitHub,noreply@github.com,2026-12-17T15:55:46-08:00,AWS: Cache Lake Formation table credentials in LakeFormationAwsClientFactory (#19366),"* AWS: Cache Lake Formation table credentials in LakeFormationAwsClientFactory
+
+LakeFormationCredentialsProvider called GetTemporaryGlueTableCredentials on
+every credential resolution, which happens on every S3 request. Iceberg
+also builds a new client factory per FileIO, so the Lake Formation call
+rate matched the S3 request rate and throttled the account quota.
+
+Share credentials in a JVM-wide cache keyed by table ARN and catalog
+properties, refreshed before the expiration returned by Lake Formation.
+
+Generated-by: Claude (Kiro)
+
+* AWS: Keep idle Lake Formation credentials for an hour and test stale refresh
+
+Idle entries were evicted after 5 minutes, so a table read less often
+lost its cached credentials and called Lake Formation again. Entries now
+stay for an hour; the credential expiration still bounds their use.
+
+The stale-refresh failure test now keeps the entry active, fails a
+prefetch first, and checks recovery after the stale refresh fails.
+
+Generated-by: Claude (Kiro)
+
+* AWS: Back off Lake Formation credential fetches after failures
+
+A failed prefetch left the prefetch time in the past, so every resolution
+retried it until the credentials went stale. Without usable credentials,
+every resolution after a failure fetched again. Both turned a throttled
+Lake Formation back into one call per request.
+
+A failed prefetch now keeps the valid credentials and retries after 30
+seconds, capped at the stale time. A failure with no usable credentials
+rethrows without fetching until a back-off ends, from 1 second doubling
+to 30 seconds, reset on success.
+
+Generated-by: Claude (Kiro)
+
+* AWS: Skip redundant Lake Formation refresh and read time after fetch
+
+A caller that waited on a refresh fetched again even though the first
+caller had just refreshed. The refresh now returns the current result
+when the credentials are not yet due for prefetch.
+
+The time used after a failed fetch was read before the fetch started,
+so credentials could be served after they went stale if the fetch was
+slow. It is now read again after the failure.
+
+Generated-by: Claude (Kiro)",d127a917065a80e5c6efdddbb1937d38d15d7cbc,19366,false,,4,923,13,aws,54,7,61,base; strategic: catalog; community signal: fileio; medium churn; has PR number; LanceDB similarity 0.24,Docs: Add informational properties section for table comment,- AWS: Cache Lake Formation table credentials in LakeFormationAwsClientFactory (#19366) (Thanks Params10!)
+apache/iceberg,84db8e1f1296f1ead79ab6bd8361147856f609e0,84db8e1,Edgar Rodriguez,edgar.rd@gmail.com,2026-12-18T19:32:23+01:00,GitHub,noreply@github.com,2026-12-18T19:32:23+01:00,Spark: Broadcast the table and FileIO once per scan (#18904),,f1e6112ecf88197c44daaac20c07018f08cf842b,18904,false,,5,196,24,spark,53,7,60,base; important area: spark; community signal: fileio; medium file count; medium churn; has PR number; LanceDB similarity 0.25,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>",- Spark: Broadcast the table and FileIO once per scan (#18904) (Thanks Edgar Rodriguez!)
+apache/iceberg,2c0e8dcf33fe72b4dee9f70d284f4fcd9912ab61,2c0e8dc,Steven Zhen Wu,stevenz3wu@gmail.com,2026-12-17T09:09:42-08:00,GitHub,noreply@github.com,2026-12-17T09:09:42-08:00,Core: Pass through manifest snapshot timestamp in TrackedFile adapter (#19572),"The TrackedFile adapter for pre-v4 manifests required a timestamp and
+returned it for every wrapped manifest, so appended manifests could not
+be wrapped. It now passes through ManifestFile.snapshotTimestampMicros(),
+and the v3 to v4 upgrade commit sets the parent snapshot's timestamp on
+copies of the legacy manifests.",7378620b3946bf8d3d8aecee4bfc9c93bfc21723,19572,false,,11,54,26,core,51,7,58,"base; important area: core; strategic: manifest, v3, v4; medium file count; has PR number; LanceDB similarity 0.24",Core: Add implementations of v4 TrackedFile interfaces,- Core: Pass through manifest snapshot timestamp in TrackedFile adapter (#19572) (Thanks Steven Zhen Wu!)
+apache/iceberg,83f3de5a74f9082670567f3598f6639d9e870bdf,83f3de5,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-17T11:20:05+09:00,GitHub,noreply@github.com,2026-12-16T18:20:05-08:00,"Core: Deprecate SnapshotUtil.schemaFor(TableMetadata, String) (#19569)","* Core: Look up the snapshot schema by id in SnapshotUtil.schemaFor(TableMetadata, String)
+
+schemaFor(TableMetadata, String) called metadata.schemas().get(schemaId),
+which treats the schema id as an index into the schema list. The ids and
+the indexes stop matching once unused schemas are removed, for example by
+ExpireSnapshots with cleanExpiredMetadata, so the call returned the wrong
+schema or threw IndexOutOfBoundsException. It also threw a
+NullPointerException for snapshots without a schema id. Look the schema up
+by id and fall back to the table schema when the snapshot has no schema id,
+as schemaFor(Table, long) does.
+
+Generated-by: Claude Code
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Core: Fail when the tag's snapshot has no schema id in SnapshotUtil.schemaFor
+
+Russell Spitzer's review of #19569: falling back to the table schema for
+a snapshot without a schema id silently returns the current schema, which
+may be wrong for an old snapshot. Fail with IllegalStateException instead
+and keep only the schemasById lookup, so the method errors rather than
+resolving a snapshot to the wrong schema.
+
+Generated-by: Claude Code (GLM-5.3 Flash, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Core: Use the current schema in ManifestListProducer and deprecate SnapshotUtil.schemaFor(TableMetadata, String)
+
+Per Russell Spitzer's review of #19569: the branch overload resolves to
+the table schema for branches anyway, and the new snapshot always records
+base.currentSchemaId(), so base.schema() is the right schema for manifest
+filtering regardless of the ref. Keep one schemaFor path and drop the
+differently-behaving TableMetadata overload: its only caller,
+package-private ManifestListProducer, now uses base.schema() directly,
+and the overload is deprecated since 1.13.0 with removal planned in
+1.14.0.
+
+Generated-by: Claude Code (GLM-5.3 Flash, Claude Opus 5.5)
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",e2c02cb84776538f89194d4a8e6729775c038daa,19569,false,Isaac,3,7,7,core,50,7,57,base; important area: core; strategic: manifest; co-authored; has PR number; LanceDB similarity 0.23,"Core, Spark: Adds a Table Property for Relying on Identifier Fields","- Core: Deprecate SnapshotUtil.schemaFor(TableMetadata, String) (#19569) (Thanks Hyukjin Kwon and Isaac!)"
+apache/iceberg,56dca43696777990b2bd20822d500d2311c3f8d9,56dca43,gaborkaszab,gaborkaszab@gmail.com,2026-12-14T22:37:52+01:00,GitHub,noreply@github.com,2026-12-14T13:37:52-08:00,Spec: Store root manifest encryption key directly in V4 snapshots (#18503),"V4 snapshots get an optional `encryption-key` struct that holds the
+root manifest encryption key directly. It is mutually exclusive with
+`key-id`, and writers must use `encryption-key` for snapshots committed
+at version 4 or higher. `key-id` in v4 encryption keys becomes optional
+because it is only needed when a key is referenced from the table
+metadata `encryption-keys` list.",ed45c18c02f9b67b8cad871abc94da711fe2f1e9,18503,false,,1,8,1,format,47,10,57,"base; important area: spec; strategic: encryption, manifest, v4; has PR number; LanceDB similarity 0.34",Core: v4 table metadata location should be optional,- Spec: Store root manifest encryption key directly in V4 snapshots (#18503) (Thanks gaborkaszab!)
+apache/iceberg,576564b5172101814c5a9f0450a73a170accb5bd,576564b,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-15T07:19:32-08:00,GitHub,noreply@github.com,2026-12-15T08:19:32-07:00,Spark 4.2: Add repair_table procedure (#19303),,da8578e83f0ed84a9493c1d6bf62154f160c7c05,19303,false,,4,301,0,docs; spark,46,10,56,base; feature/api verb; medium churn; multi-area change; has PR number; LanceDB similarity 0.34,Spark: Fix javadoc mentioning Spark 3.3 in Spark 3.4 benchmark classes,- Spark 4.2: Add repair_table procedure (#19303) (Thanks Rahul Shivu Mahadev!)
+apache/iceberg,92b8ed7cc5ef9ccf4c67ab48c362ba690fbf4c0e,92b8ed7,Sreesh Maheshwar,maheshwarsreesh@gmail.com,2026-12-14T16:50:38Z,GitHub,noreply@github.com,2026-12-14T08:50:38-08:00,Core: Throw IllegalArgumentException for invalid encryption properties (#19203),"* Core: Throw IllegalArgumentException for invalid encryption properties
+
+* Core: Remove duplicate data key length check
+
+The StandardEncryptionManager constructor already rejects these lengths with the same IllegalArgumentException and message.
+
+* Retrigger CI",4f8198dea907ea7cfa6e4b5baff483e1561ee2dd,19203,false,,3,12,7,core,47,9,56,base; important area: core; strategic: encryption; has PR number; LanceDB similarity 0.29,Core: Drop support for Java 11,- Core: Throw IllegalArgumentException for invalid encryption properties (#19203) (Thanks Sreesh Maheshwar!)
+apache/iceberg,a51e57f996cf1d8a22562fc60288cbb4da942fbd,a51e57f,Kevin Liu,kevinjqliu@users.noreply.github.com,2026-12-28T14:15:21-05:00,GitHub,noreply@github.com,2026-12-28T14:15:21-05:00,Spec: Forbid adding ORC files to v4 tables (#19241),,06b44ea4e290e3a109ebafeee6c2daa5b6c6d8d9,19241,false,,1,7,4,format,47,8,55,base; important area: spec; strategic: v4; has PR number; LanceDB similarity 0.25,[SPEC] Add relative paths to v4 spec,- Spec: Forbid adding ORC files to v4 tables (#19241) (Thanks Kevin Liu!)
+apache/iceberg,6fe34620fd7a10c18f0dd2bf65cdab2fbc1d63d6,6fe3462,Artemii Dubovoi,31593103+amdubovoi@users.noreply.github.com,2026-12-17T08:25:16+01:00,GitHub,noreply@github.com,2026-12-17T08:25:16+01:00,GCP: Select refreshed GCS credential by storage prefix (#18716),,83f3de5a74f9082670567f3598f6639d9e870bdf,18716,false,,7,219,18,core; gcp,45,9,54,base; strategic: storage; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.29,GCP: Add scheduled refresh for storage credentials held by GCSFileIO,- GCP: Select refreshed GCS credential by storage prefix (#18716) (Thanks Artemii Dubovoi!)
+apache/iceberg,750eb30580f8542576416b967c555c014d9d36c7,750eb30,Xin Huang,42597328+huan233usc@users.noreply.github.com,2026-12-11T07:10:19-08:00,GitHub,noreply@github.com,2026-12-11T07:10:19-08:00,Spark 4.2: Extract changelog lifecycle and add CDC skeleton (#19413),,3ce66c60eb9f657607d4e773ff7c003286d9b759,19413,false,,5,252,26,spark,45,8,53,base; feature/api verb; medium file count; medium churn; has PR number; LanceDB similarity 0.26,Spark: Add ExecutorService support to RewriteTablePath,- Spark 4.2: Extract changelog lifecycle and add CDC skeleton (#19413) (Thanks Xin Huang!)
+apache/iceberg,3892aebdd504545d3c741360fb260e1badd05a6b,3892aeb,Sung Yun,107272191+sungwy@users.noreply.github.com,2026-12-18T18:20:24-05:00,GitHub,noreply@github.com,2026-12-18T18:20:24-05:00,Core: Build the REST server-planned scan FileIO through ioBuilder (#19144),"* use ioBuilder in RESTTableScan
+
+* Build the server-planned scan FileIO from the load's properties
+
+The scan FileIO now receives the same merged properties as the table
+FileIO, plus the plan ID. TestIoBuilderExchangedToken is replaced by
+a test in TestRESTScanPlanning.
+
+Generated-by: Claude Code
+
+* Check the SessionContext passed to the scan FileIO builder
+
+The test now loads the table with a user context and asserts that the
+ioBuilder call for the server-planned scan receives that context.
+
+Generated-by: Claude Code
+
+* Don't close a FileIO shared by a table and its scan",2abf65c6461500228b6396a0a08a809c6d0f1519,19144,false,,4,273,32,core,49,3,52,base; important area: core; community signal: fileio; medium churn; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,Core: Fix useSnapshotSchema logic and projection in RESTTableScan,- Core: Build the REST server-planned scan FileIO through ioBuilder (#19144) (Thanks Sung Yun!)
+apache/iceberg,3ce66c60eb9f657607d4e773ff7c003286d9b759,3ce66c6,gaborkaszab,gaborkaszab@gmail.com,2026-12-11T10:22:11+01:00,GitHub,noreply@github.com,2026-12-11T10:22:11+01:00,"Core, Spark 4.2: Refactor: Wire in InputFilesDecryptor into Spark readers (#18486)",,7e19b5b0eb603cbb75019ebcda08f580afa60d44,18486,false,,9,119,97,core; spark,40,12,52,base; important area: core; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.39,"Core, Spark: Unify bulk deletion","- Core, Spark 4.2: Refactor: Wire in InputFilesDecryptor into Spark readers (#18486) (Thanks gaborkaszab!)"
+apache/iceberg,55510743ee924462bd831e3741b7205c41741577,5551074,gaborkaszab,gaborkaszab@gmail.com,2026-12-09T14:32:12+01:00,GitHub,noreply@github.com,2026-12-09T14:32:12+01:00,Flink 2.3: Support for encrypted files in EqualityConvertReader (#19121),,2e9fc7a7690dbafc2f12b1d61e41709c08f76bc7,19121,false,,2,210,6,flink,41,11,52,base; feature/api verb; medium churn; has PR number; LanceDB similarity 0.36,Flink: Support writing shredded variant,- Flink 2.3: Support for encrypted files in EqualityConvertReader (#19121) (Thanks gaborkaszab!)
+apache/iceberg,b1c7c83ab81e3761ab9b19517e24b154a000d9f5,b1c7c83,Russell Spitzer,russell.spitzer@GMAIL.COM,2026-12-17T13:50:00-06:00,GitHub,noreply@github.com,2026-12-17T11:50:00-08:00,"API, Core: Handle the file type in type switches and struct views (#19552)","* API, Core: Handle the file type in type switches and struct views
+
+Visitors and type switches that walk nested types now handle a file column by
+reusing the struct path, so accessors, comparators, hashes, name and parent
+indexes, projection, ID reassignment, metrics eligibility, name mapping, and
+record wrapping all work on file columns.
+
+Projecting a subset of a file's nested fields yields a struct rather than a
+file, because a partial file is no longer a file. ID reassignment accepts a
+struct in place of a file column only when its fields match the file's fields
+exactly, and rejects it otherwise.
+
+Generated-by: Claude Code
+
+* Address review: includeInShortName, project() takes the NestedType, reject a non-file source in ReassignIds
+
+Generated-by: Claude Code",77ca8127df26386d256b24f73ce0672d048b56a8,19552,false,,19,485,40,api; core,40,9,49,"base; important area: api, core; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.32","API, Core: Add FileIO to Scan API","- API, Core: Handle the file type in type switches and struct views (#19552) (Thanks Russell Spitzer!)"
+apache/iceberg,17c93cf0955ebd8e734d7d2c69378459de07d0d2,17c93cf,Maximilian Michels,mxm@apache.org,2026-12-15T17:33:36+01:00,GitHub,noreply@github.com,2026-12-15T17:33:36+01:00,Flink: ConvertEqualityDeletes: Keep one state entry per key in the key index and resolve deletes on arrival (#19357),,f9f8b28920334ffe1452cd79cf71554c36673009,19357,false,,10,809,178,flink,43,6,49,base; fix; important area: flink; medium file count; medium churn; has PR number; LanceDB similarity 0.19,Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- Flink: ConvertEqualityDeletes: Keep one state entry per key in the key index and resolve deletes on arrival (#19357) (Thanks Maximilian Michels!)
+apache/iceberg,f9f8b28920334ffe1452cd79cf71554c36673009,f9f8b28,Sung Yun,107272191+sungwy@users.noreply.github.com,2026-12-15T11:23:33-05:00,GitHub,noreply@github.com,2026-12-15T11:23:33-05:00,Core: Respect token-exchange-enabled when refreshing OAuth2 sessions (#19531),"* Respect token-exchange-enabled when refreshing OAuth2 sessions
+
+* fix test",576564b5172101814c5a9f0450a73a170accb5bd,19531,false,,5,363,4,aws; core,40,9,49,base; important area: core; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.31,Core: Make sequence number conflicts retryable when there are concurrent commits,- Core: Respect token-exchange-enabled when refreshing OAuth2 sessions (#19531) (Thanks Sung Yun!)
+apache/iceberg,7e19b5b0eb603cbb75019ebcda08f580afa60d44,7e19b5b,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-11T08:33:45+01:00,GitHub,noreply@github.com,2026-12-11T08:33:45+01:00,Docs: Add agent review skills distilled from PMC review history (#19375),,8224af8c6628099564f01240072cf823d5f4a9b5,19375,false,,23,1445,3,.agents; .claude; .gitattributes; .gitignore; AGENTS.md; dev,46,3,49,base; feature/api verb; large file count; large churn; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Docs: Add informational properties section for table comment,- Docs: Add agent review skills distilled from PMC review history (#19375) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,5a1f5a508e55e42a183e03652129b3365f339adc,5a1f5a5,ChangHyeon Im,uckdekf@gmail.com,2026-12-24T18:45:19+09:00,GitHub,noreply@github.com,2026-12-24T10:45:19+01:00,Hive: Filter views from HiveCatalog listTables (#17739),,9b1c132691bd07249c30a5c40ef13684598c4b7a,17739,false,,8,53,17,hive-metastore; spark,41,6,47,base; strategic: catalog; medium file count; multi-area change; has PR number; LanceDB similarity 0.21,"Core, Spark: Rename RequiresRemoteScanPlanning to SupportsDistributedScanPlanning",- Hive: Filter views from HiveCatalog listTables (#17739) (Thanks ChangHyeon Im!)
+apache/iceberg,9b1c132691bd07249c30a5c40ef13684598c4b7a,9b1c132,Yuya Ebihara,ebyhry@gmail.com,2026-12-24T09:27:07+09:00,GitHub,noreply@github.com,2026-12-23T16:27:07-08:00,Spark: Stop streams before dropping table in TestStructuredStreamingRead3 (#19671),Async planner's metastore polling deadlocks DROP TABLE for Derby's 20s deadlock timeout.,4243946013c981aa7b49835e66ea1dd863899a5d,19671,false,,4,28,24,spark,39,7,46,base; important area: spark; correctness signal; has PR number; LanceDB similarity 0.25,Core: Reduce manifest logging noise on drop table,- Spark: Stop streams before dropping table in TestStructuredStreamingRead3 (#19671) (Thanks Yuya Ebihara!)
+apache/iceberg,420032016591094ebc0b4c7ac072b50d4b184a30,4200320,Manu Zhang,OwenZhang1990@gmail.com,2026-12-19T15:38:43+08:00,GitHub,noreply@github.com,2026-12-19T15:38:43+08:00,Site: Add Iceberg C++ 0.5.0 release blog post (#19597),,3892aebdd504545d3c741360fb260e1badd05a6b,19597,false,,1,121,0,site,37,9,46,base; feature/api verb; has PR number; LanceDB similarity 0.31,Core: Add properties to InMemoryFileIO,- Site: Add Iceberg C++ 0.5.0 release blog post (#19597) (Thanks Manu Zhang!)
+apache/iceberg,d3a687de11f78a220a9683a730672351e3488320,d3a687d,Anoop Johnson,anoop@apache.org,2026-12-15T10:09:15-08:00,GitHub,noreply@github.com,2026-12-15T10:09:15-08:00,Core: Fix MumblingBitmap reads after a caller consumes its buffer (#19365),,68c479f3d9f125f40987f5d504b1bbbce0a798b2,19365,false,,3,33,6,core,35,10,45,base; fix; important area: core; has PR number; LanceDB similarity 0.32,Core: Fix compute_table_stats failures with concurrent writes,- Core: Fix MumblingBitmap reads after a caller consumes its buffer (#19365) (Thanks Anoop Johnson!)
+apache/iceberg,0a54a107c0ecbb9fc853f5b8b5a401a6335268c7,0a54a10,pvary,peter.vary.apache@gmail.com,2026-12-14T14:42:30+01:00,GitHub,noreply@github.com,2026-12-14T14:42:30+01:00,Flink: Reject unaligned checkpoints during sink creation (#19475),,3fabf2a2421062cf45b7822adfd3b6d874d1a5db,19475,false,,8,88,1,docs; flink,36,8,44,base; important area: flink; medium file count; multi-area change; has PR number; LanceDB similarity 0.25,Flink: Support Variant to Flink 2.1,- Flink: Reject unaligned checkpoints during sink creation (#19475) (Thanks pvary!)
+apache/iceberg,d40bbad3a00881d18f3b42d890b0fa0cc4af0ee4,d40bbad,gaborkaszab,gaborkaszab@gmail.com,2026-12-09T14:36:05+01:00,GitHub,noreply@github.com,2026-12-09T14:36:05+01:00,Arrow: Use InputFilesDecryptor to support mixed encrypted and plaintext files (#19123),,55510743ee924462bd831e3741b7205c41741577,19123,false,,2,11,47,arrow,37,7,44,base; feature/api verb; has PR number; LanceDB similarity 0.22,Core: Fix BinPackRewriteFilePlanner producing incorrect output file count with max-files-to-rewrite,- Arrow: Use InputFilesDecryptor to support mixed encrypted and plaintext files (#19123) (Thanks gaborkaszab!)
+apache/iceberg,7c462032a764b034d54d3c74dd67f9cb7338f4e2,7c46203,Hongyue Zhang,hongyue.apache@gmail.com,2026-12-21T10:41:17-08:00,GitHub,noreply@github.com,2026-12-21T10:41:17-08:00,"Spark 3.5, 4.0, 4.1: Backport: Add targetTable to RewriteTablePath (#19656)","The action and its tests in these versions matched Spark 4.2 before
+#19465, so they now match the merged 4.2 versions and no longer call
+the deprecated rewriteManifestList overload.
+
+Generated-by: Claude Code",dc6b122f67540f930f9926fd75f01fa58d3a9ed2,19656,false,,6,1674,72,spark,34,8,42,base; feature/api verb; strategic: manifest; medium file count; large churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.26,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>","- Spark 3.5, 4.0, 4.1: Backport: Add targetTable to RewriteTablePath (#19656) (Thanks Hongyue Zhang!)"
+apache/iceberg,a0d17760090792297cc3908920ff11dbdc4520dd,a0d1776,Robert Yokota,rayokota@gmail.com,2026-12-18T01:37:08-08:00,GitHub,noreply@github.com,2026-12-18T10:37:08+01:00,Flink: Abort the writers in IcebergStreamWriter and DynamicWriter close (#19489),,ef595f711833a6c6ee1f9611aba5ba40057b0de9,19489,false,,5,121,27,flink,31,10,41,base; important area: flink; medium file count; has PR number; LanceDB similarity 0.32,Flink: Support UUID type in Avro and Parquet readers and writers,- Flink: Abort the writers in IcebergStreamWriter and DynamicWriter close (#19489) (Thanks Robert Yokota!)
+apache/iceberg,9747366a0fa63dbcd25c565370989959296e5293,9747366,Krish,krisnaru@gmail.com,2026-12-14T09:01:42-08:00,GitHub,noreply@github.com,2026-12-14T09:01:42-08:00,Spark 4.2: Skip files already in the target in v1 incremental RewriteTablePath (#16220),"* Core, Spark 4.2: Skip files already in the target in v1 incremental RewriteTablePath
+
+Read the start version's manifests and live entries through the
+all_manifests and all_entries metadata tables instead of a new core
+helper, so both reads are distributed and core is unchanged. Rename the
+method to snapshotIdsCommittedBeforeStart, drop a test that repeated
+existing coverage, and reduce the test for a manifest written by an
+expired manifest rewrite to the steps it needs.
+
+Generated-by: Claude Code",92b8ed7cc5ef9ccf4c67ab48c362ba690fbf4c0e,16220,false,,2,162,19,spark,32,9,41,base; strategic: manifest; has PR number; LanceDB similarity 0.29,"Core, REST: Add support for overwrite in RegisterTableRequest",- Spark 4.2: Skip files already in the target in v1 incremental RewriteTablePath (#16220) (Thanks Krish!)
+apache/iceberg,70e9412315cc3cd21d6d2a350d644513849bdb74,70e9412,Wei Luo,wluo416@gmail.com,2026-12-10T02:26:54-08:00,GitHub,noreply@github.com,2026-12-10T11:26:54+01:00,"AWS, GCP: Skip scheduled credential refresh in deserialized FileIO copies (#18818)",Generated-by: Claude Code,9426572029cc165b379f2906063fa75ce288d11a,18818,false,,4,103,0,aws; gcp,35,5,40,base; community signal: fileio; multi-area change; has PR number; LanceDB similarity 0.16,AWS: Add scheduled refresh for the S3FileIO held storage credentials,"- AWS, GCP: Skip scheduled credential refresh in deserialized FileIO copies (#18818) (Thanks Wei Luo!)"
+apache/iceberg,2a231eb24fce8859c591c0d67ed406915451c8e1,2a231eb,GuoYu,511955993@qq.com,2026-12-15T14:51:14+08:00,GitHub,noreply@github.com,2026-12-15T07:51:14+01:00,Flink: Flink: Backport Lookup join cache support incremental reload via snapshot deltas to 2.2 and 1.20 (#19539),Backports #19115,61fbae0881737526519cfd5e2cc2dd5aa2b59b28,19539,false,,8,1078,56,flink,29,10,39,base; feature/api verb; important area: flink; medium file count; large churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.32,Flink: Support Variant to Flink 2.1,- Flink: Flink: Backport Lookup join cache support incremental reload via snapshot deltas to 2.2 and 1.20 (#19539) (Thanks GuoYu!)
+apache/iceberg,fed6f30e19275a32f6619ed66bcf00d884c9662b,fed6f30,Viacheslav Inozemtsev,viacheslav.inozemtsev@gmail.com,2026-12-10T19:26:52+03:00,GitHub,noreply@github.com,2026-12-10T09:26:52-07:00,Parquet: Fix reading structs without projected fields (#19153),,2b072dc7e14c07ae7b7a06169746e69745d2f413,19153,false,,4,340,10,data; parquet,29,10,39,base; fix; medium churn; multi-area change; has PR number; LanceDB similarity 0.33,Bump to Parquet 1.17.0,- Parquet: Fix reading structs without projected fields (#19153) (Thanks Viacheslav Inozemtsev!)
+apache/iceberg,79574fa526a2326424a0abb0a890ee68cf7c8533,79574fa,Gera Shegalov,gshegalov@nvidia.com,2026-12-15T22:27:31-08:00,GitHub,noreply@github.com,2026-12-16T14:27:31+08:00,Core: Do not warn about unclosed ResolvingFileIO instances restored by serialization (#19398),"* Core: Do not warn about unclosed ResolvingFileIO instances restored by serialization
+
+ResolvingFileIO captured its creation stack in the no-arg constructor.
+Kryo invokes that constructor when it deserializes an instance, while
+Java serialization does not, so only Kryo-restored copies (for example
+a broadcast table on a Spark executor) logged ""Unclosed ResolvingFileIO
+instance created by:"" with the deserialization stack when finalized.
+Nothing that holds such a copy can close it, so the warning is noise.
+
+Capture the creation stack in initialize() instead, like S3FileIO does,
+so only explicitly initialized instances report their creator. The
+finalizer still closes any unclosed instance.
+
+Fixes #19397
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+* Core: Use a test-only accessor for ResolvingFileIO's creation stack
+
+Replace the reflective field access in TestResolvingIO with a
+package-private @VisibleForTesting getCreateStack(), as requested in
+review.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+---------
+
+Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>",3c9c63e64aea7c51fc8d824cf27e14a312fccba6,19398,false,Claude Sonnet 5.5,2,25,4,core,30,8,38,base; important area: core; co-authored; has PR number; LanceDB similarity 0.27,Core: Do not cleanup when CREATE transactions fail with 503,- Core: Do not warn about unclosed ResolvingFileIO instances restored by serialization (#19398) (Thanks Gera Shegalov and Claude Sonnet 5.5!)
+apache/iceberg,fa7202f6d2830f1b72680a6b7178f701c33fafb1,fa7202f,Tim,timur.rakhmatullin86@gmail.com,2026-12-17T08:06:39-08:00,GitHub,noreply@github.com,2026-12-17T17:06:39+01:00,Flink: Restore interrupt status in DataStatisticsCoordinator (#19530),,e9d67625c4d1e24bee9af20b9448b2e7840e69b3,19530,false,,3,12,3,flink,27,10,37,base; important area: flink; has PR number; LanceDB similarity 0.32,Flink: Support writing shredded variant,- Flink: Restore interrupt status in DataStatisticsCoordinator (#19530) (Thanks Tim!)
+apache/iceberg,cf57121ac3ee362ed7631660cda793b22c9b2244,cf57121,wzhuo,wngzhuo@gmail.com,2026-12-14T16:39:41+08:00,GitHub,noreply@github.com,2026-12-14T09:39:41+01:00,Core: Accept any JSON number for float and double in SingleValueParser (#19279),,213ae8eb5405bbcb2fce2a989773cc331b57e661,19279,false,,2,61,6,core,27,10,37,base; important area: core; has PR number; LanceDB similarity 0.32,Core: Drop support for Java 11,- Core: Accept any JSON number for float and double in SingleValueParser (#19279) (Thanks wzhuo!)
+apache/iceberg,720ab3d0729c319af450b9218a15326aa1f6642c,720ab3d,Maximilian Michels,mxm@apache.org,2026-12-16T10:38:58+01:00,GitHub,noreply@github.com,2026-12-16T10:38:58+01:00,Flink: Keep trigger timestamps monotonic in TriggerManager (#19516),,6125218b80c82e27e376fc1f00802335dfd176a4,19516,false,,4,157,5,flink,27,9,36,base; important area: flink; has PR number; LanceDB similarity 0.31,Flink: TableMaintenance Support Coordinator Lock,- Flink: Keep trigger timestamps monotonic in TriggerManager (#19516) (Thanks Maximilian Michels!)
+apache/iceberg,430e95b63c29002e69d179b4703f7cf5bcd12126,430e95b,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-16T03:41:23+09:00,GitHub,noreply@github.com,2026-12-15T10:41:23-08:00,"Core, REST: Read nested JSON trees with the deserialization context (#19462)",,d3a687de11f78a220a9683a730672351e3488320,19462,false,,2,127,29,core,27,9,36,"base; important area: core, rest; has PR number; LanceDB similarity 0.30",Core: Fix compute_table_stats failures with concurrent writes,"- Core, REST: Read nested JSON trees with the deserialization context (#19462) (Thanks Hyukjin Kwon!)"
+apache/iceberg,e1be9aa11a19917a0d267dbd984bd18c2d6a3c56,e1be9aa,Tim,timur.rakhmatullin86@gmail.com,2026-12-18T07:38:05-08:00,GitHub,noreply@github.com,2026-12-18T16:38:05+01:00,Core: Restore interrupt status in InterruptedException catch blocks (#19525),,836c852d2a7f6de6a559aa359f66c58e071b3a3b,19525,false,,2,2,0,core,27,8,35,base; important area: core; has PR number; LanceDB similarity 0.25,Core: Freshness-aware table loading in REST catalog,- Core: Restore interrupt status in InterruptedException catch blocks (#19525) (Thanks Tim!)
+apache/iceberg,e9d67625c4d1e24bee9af20b9448b2e7840e69b3,e9d6762,chenjian2664,chenjian2664@gmail.com,2026-12-17T23:24:19+08:00,GitHub,noreply@github.com,2026-12-17T16:24:19+01:00,Core: Delegate Table-based SnapshotUtil.isAncestorOf to the lookup overload (#19515),,9dcc24c1a62f43148298227c80646a2010ebb557,19515,false,,1,1,7,core,27,8,35,base; important area: core; has PR number; LanceDB similarity 0.26,"Core, Spark: Rename read.identifier-fields.rely to identifier-fields.rely",- Core: Delegate Table-based SnapshotUtil.isAncestorOf to the lookup overload (#19515) (Thanks chenjian2664!)
+apache/iceberg,68c479f3d9f125f40987f5d504b1bbbce0a798b2,68c479f,Anoop Johnson,anoop@apache.org,2026-12-15T10:08:10-08:00,GitHub,noreply@github.com,2026-12-15T10:08:10-08:00,Core: Reject null table metadata in CommitValidator (#19535),Addresses https://github.com/apache/iceberg/pull/18699#discussion_r4920887842,b1ec2630fa93fabf9f2b9a1ae548ca3c1f556dbf,19535,false,,2,10,2,core,27,8,35,base; important area: core; has PR number; LanceDB similarity 0.25,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- Core: Reject null table metadata in CommitValidator (#19535) (Thanks Anoop Johnson!)
+apache/iceberg,474a83c2e2524af362feac78cd8bbb7591388446,474a83c,drexler-sky,evan123wu@gmail.com,2026-12-14T07:26:51-08:00,GitHub,noreply@github.com,2026-12-14T16:26:51+01:00,API: Handle null values in BoundLiteralPredicate startsWith and notStartsWith (#19371),,eaad86b1e86c78d910ade2fe15b4faf75ece373e,19371,false,,2,26,2,api,27,8,35,base; important area: api; has PR number; LanceDB similarity 0.26,API: Optimize NOT IN and != predicates for single-value partition manifests,- API: Handle null values in BoundLiteralPredicate startsWith and notStartsWith (#19371) (Thanks drexler-sky!)
+apache/iceberg,8c916049b024c927638f90680d7701bd51bd4409,8c91604,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-12T00:11:17+09:00,GitHub,noreply@github.com,2026-12-11T07:11:17-08:00,Core: Reject adding columns inside fields that the same schema update deletes (#19463),,750eb30580f8542576416b967c555c014d9d36c7,19463,false,,2,146,2,core,27,8,35,base; important area: core; has PR number; LanceDB similarity 0.28,"API, Core: Add overwrite-aware table registration",- Core: Reject adding columns inside fields that the same schema update deletes (#19463) (Thanks Hyukjin Kwon!)
+apache/iceberg,2b072dc7e14c07ae7b7a06169746e69745d2f413,2b072dc,Robert Yokota,rayokota@gmail.com,2026-12-10T08:57:57-06:00,GitHub,noreply@github.com,2026-12-10T15:57:57+01:00,Flink: Abort the writer in IcebergSinkWriter.close and do not fail task cleanup (#19352),,6f341e757ab6e35ea8678db1cbfd809c3969c03f,19352,false,,2,141,2,flink,27,8,35,base; important area: flink; has PR number; LanceDB similarity 0.26,Core: Do not cleanup when CREATE transactions fail with 503,- Flink: Abort the writer in IcebergSinkWriter.close and do not fail task cleanup (#19352) (Thanks Robert Yokota!)
+apache/iceberg,be8f7cd8ac4c860bfdf2fad5a8dabe9e27fb623d,be8f7cd,Wei Luo,wluo416@gmail.com,2026-12-10T01:55:22-08:00,GitHub,noreply@github.com,2026-12-10T10:55:22+01:00,Core: Stop ResolvingFileIO from resetting delegate credentials (#18817),Generated-by: Claude Code,e6bd7e75371b2b33f698db968ac375a5c5d72259,18817,false,,2,130,5,core,27,8,35,base; important area: core; has PR number; LanceDB similarity 0.27,"Core, Spark: Unify bulk deletion",- Core: Stop ResolvingFileIO from resetting delegate credentials (#18817) (Thanks Wei Luo!)
+apache/iceberg,ab266a3439f582b42a412b2719c7cbc310cd2c44,ab266a3,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T07:25:54+09:00,GitHub,noreply@github.com,2026-12-10T14:25:54-08:00,"Core, REST: Merge request headers case-insensitively (#19432)",Core: Merge REST request headers case-insensitively,a7d2285ab8a78d2a426ef1053e734c308bbec77d,19432,false,,2,78,1,core,27,7,34,"base; important area: core, rest; has PR number; LanceDB similarity 0.22",Fix NPE in `ParquetAvroWriter` when schema contains variant type,"- Core, REST: Merge request headers case-insensitively (#19432) (Thanks Hyukjin Kwon!)"
+apache/iceberg,eebc12f4c9b70f0417f11f539494bce4bcb9885a,eebc12f,Fei Wang,feiwang@apache.org,2026-12-10T03:37:43-08:00,GitHub,noreply@github.com,2026-12-10T12:37:43+01:00,Flink: Log the per-key index generation change of ConvertEqualityDeletes at debug level (#19169),,70e9412315cc3cd21d6d2a350d644513849bdb74,19169,false,,1,1,1,flink,27,7,34,base; important area: flink; has PR number; LanceDB similarity 0.23,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- Flink: Log the per-key index generation change of ConvertEqualityDeletes at debug level (#19169) (Thanks Fei Wang!)
+apache/iceberg,30b38843d4daa4f4dbf5bb76c4a645c53bd8f22d,30b3884,kumarpritam863,148938310+kumarpritam863@users.noreply.github.com,2026-12-23T02:27:15+05:30,GitHub,noreply@github.com,2026-12-22T21:57:15+01:00,Flink: Backport: Dynamic Sink: Close the catalogs loaded by the sink operators (#18894) (#19605),,33db10cdfd944352720d026044662f64ec8e3c63,19605,false,,24,534,16,flink,24,9,33,base; important area: flink; strategic: catalog; large file count; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.30,Flink: Dynamic Sink: Add case-insensitive field matching,- Flink: Backport: Dynamic Sink: Close the catalogs loaded by the sink operators (#18894) (#19605) (Thanks kumarpritam863!)
+apache/iceberg,ffb2fd8823ae1308603bb1947f566f04a61e8f7a,ffb2fd8,Russell Spitzer,russell.spitzer@GMAIL.COM,2026-12-14T13:16:51-06:00,GitHub,noreply@github.com,2026-12-14T11:16:51-08:00,Core: Serialize the file type in schema JSON (#19464),"A file column serializes as the type name alone, because its nested fields are
+derived rather than stored. Parsing needs the enclosing field ID to rebuild
+them, so pass the ID of the field, list element, or map key or value that holds
+the type.
+
+Generated-by: Cursor",a1a5e6dd72dc4e32a1a78a41b9cdc49ae0683aaf,19464,false,,3,108,6,core,27,6,33,base; important area: core; has PR number; LanceDB similarity 0.20,Spark: Add ordering to TestSelect to remove flakiness <Huaxin Gao>,- Core: Serialize the file type in schema JSON (#19464) (Thanks Russell Spitzer!)
+apache/iceberg,0bf3f3b1dc4f706bb6444892c37b3c7ed17a7f96,0bf3f3b,gaborkaszab,gaborkaszab@gmail.com,2026-12-09T17:52:51+01:00,GitHub,noreply@github.com,2026-12-09T17:52:51+01:00,Flink: Backport: Support for encrypted files in EqualityConvertReader (#19422),Backport of #19121,d40bbad3a00881d18f3b42d890b0fa0cc4af0ee4,19422,false,,4,420,12,flink,21,12,33,base; feature/api verb; important area: flink; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.40,Flink: Backport SQL support for dynamic iceberg sink,- Flink: Backport: Support for encrypted files in EqualityConvertReader (#19422) (Thanks gaborkaszab!)
+apache/iceberg,f1e6112ecf88197c44daaac20c07018f08cf842b,f1e6112,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-19T02:28:59+08:00,GitHub,noreply@github.com,2026-12-18T10:28:59-08:00,Flink: Backport session watermark column support to 1.20 and 2.2 (#19477) (#19594),,1982803bd0f2eaf52effdf42287a6ca1230d3af2,19594,false,,4,56,18,flink,17,14,31,base; feature/api verb; important area: flink; downrank low-signal sync item; has PR number; LanceDB similarity 0.48,Flink: Backport TableMaintenance Support Coordinator Lock to 1.20 and 2.0,- Flink: Backport session watermark column support to 1.20 and 2.2 (#19477) (#19594) (Thanks slfan1989!)
+apache/iceberg,836c852d2a7f6de6a559aa359f66c58e071b3a3b,836c852,Deepak Jain (DJ),deepujain@users.noreply.github.com,2026-12-18T07:30:41-08:00,GitHub,noreply@github.com,2026-12-18T16:30:41+01:00,Parquet: Convert TIME_MILLIS bounds to microseconds (#19547),,d8eb505662426215e715ecff58c55718610bfa97,19547,false,,5,125,1,parquet,16,14,30,base; medium file count; has PR number; LanceDB similarity 0.46,Bump to Parquet 1.17.0,- Parquet: Convert TIME_MILLIS bounds to microseconds (#19547) (Thanks Deepak Jain (DJ)!)
+apache/iceberg,d8eb505662426215e715ecff58c55718610bfa97,d8eb505,GuoYu,511955993@qq.com,2026-12-18T22:30:17+08:00,GitHub,noreply@github.com,2026-12-18T15:30:17+01:00,Flink: Avoid starting MiniCluster for pure maintenance operator tests (#19563),,7c912951077b1d773b72768f3617fc14206433f1,19563,false,,12,64,38,flink,27,3,30,base; fix; important area: flink; medium file count; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,Flink: Support Variant to Flink 2.1,- Flink: Avoid starting MiniCluster for pure maintenance operator tests (#19563) (Thanks GuoYu!)
+apache/iceberg,a69f93a9cb39f3fb5fc3cc831483bf7af14fd306,a69f93a,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-12T01:37:38+09:00,GitHub,noreply@github.com,2026-12-11T09:37:38-07:00,Spark 4.2: Fix rewrites to an older partition spec on sorted tables (#19431),,5ea5fcddbef04e07b4172bc1bf9b2ff5a119ac42,19431,false,,4,179,18,spark,20,10,30,base; fix; has PR number; LanceDB similarity 0.32,Spark: Add Spark app name to env context <Stas Pak>,- Spark 4.2: Fix rewrites to an older partition spec on sorted tables (#19431) (Thanks Hyukjin Kwon!)
+apache/iceberg,9426572029cc165b379f2906063fa75ce288d11a,9426572,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-10T11:26:01+01:00,GitHub,noreply@github.com,2026-12-10T11:26:01+01:00,Docs: Remove AI disclosure block requirements (#19440),Generated-by: Claude Code,be8f7cd8ac4c860bfdf2fad5a8dabe9e27fb623d,19440,false,,2,3,28,AGENTS.md; site,25,5,30,base; multi-area change; release/security/notice signal; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.17,Fix Internal to Generic conversion of TIMESTAMP_NANO,- Docs: Remove AI disclosure block requirements (#19440) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,eaad86b1e86c78d910ade2fe15b4faf75ece373e,eaad86b,Tobias Riemenschneider,tobias.riemenschneider@cumulocity.com,2026-12-14T15:41:30+01:00,GitHub,noreply@github.com,2026-12-14T15:41:30+01:00,Azure: Fix NullPointerException in VendedAzureSasCredentialPolicy on concurrent first requests (#18788),,0a54a107c0ecbb9fc853f5b8b5a401a6335268c7,18788,false,,1,4,4,azure,20,9,29,base; fix; has PR number; LanceDB similarity 0.30,Core: Fix rewriting delete manifests in RewriteTablePathUtil,- Azure: Fix NullPointerException in VendedAzureSasCredentialPolicy on concurrent first requests (#18788) (Thanks Tobias Riemenschneider!)
+apache/iceberg,9dcc24c1a62f43148298227c80646a2010ebb557,9dcc24c,pvary,peter.vary.apache@gmail.com,2026-12-17T16:09:55+01:00,GitHub,noreply@github.com,2026-12-17T16:09:55+01:00,Docs: Add check and post follow-ups to iceberg-review skill (#19521),,a1c7e0cb9d3205f45331c53b1a97a99193cc8ba6,19521,false,,1,22,8,.agents,25,3,28,base; feature/api verb; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Core: Add properties to InMemoryFileIO,- Docs: Add check and post follow-ups to iceberg-review skill (#19521) (Thanks pvary!)
+apache/iceberg,b1ec2630fa93fabf9f2b9a1ae548ca3c1f556dbf,b1ec263,Krish,k_narukulla@apple.com,2026-12-15T08:57:40-08:00,GitHub,noreply@github.com,2026-12-15T08:57:40-08:00,"Spark 3.5, 4.0, 4.1: Skip files already in the target in v1 incremental RewriteTablePath (#19523)","Backport #16220. The action and its tests in these versions matched
+Spark 4.2 before that change, so they now match the merged 4.2 versions.
+
+Generated-by: Claude Code",17c93cf0955ebd8e734d7d2c69378459de07d0d2,19523,false,,6,486,57,spark,20,8,28,base; medium file count; medium churn; has PR number; LanceDB similarity 0.26,"Core, Spark: Moving Spark to use the new FormatModel API","- Spark 3.5, 4.0, 4.1: Skip files already in the target in v1 incremental RewriteTablePath (#19523) (Thanks Krish!)"
+apache/iceberg,3fabf2a2421062cf45b7822adfd3b6d874d1a5db,3fabf2a,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-14T12:02:59+01:00,GitHub,noreply@github.com,2026-12-14T12:02:59+01:00,Docs: Add triage-issues skill (#19472),Maintainers need a repeatable way to rank the issue backlog and PRs by real production impact. The skill should separate those from contrived reproductions,656e3a1cc45365342bd2fe4695a2b0708db7df75,19472,false,,1,97,0,.agents,25,3,28,base; feature/api verb; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- Docs: Add triage-issues skill (#19472) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,da8578e83f0ed84a9493c1d6bf62154f160c7c05,da8578e,Gaurab Dey,14080713+degaurab@users.noreply.github.com,2026-12-15T02:17:05-08:00,GitHub,noreply@github.com,2026-12-15T11:17:05+01:00,Dell: Fix NPE in EcsFileIO.close() when no client was created (#19533),,5398de886a3466722820173289188809d51724cd,19533,false,,2,36,1,dell,20,7,27,base; fix; has PR number; LanceDB similarity 0.24,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Dell: Fix NPE in EcsFileIO.close() when no client was created (#19533) (Thanks Gaurab Dey!)
+apache/iceberg,a1a5e6dd72dc4e32a1a78a41b9cdc49ae0683aaf,a1a5e6d,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-14T19:55:54+01:00,GitHub,noreply@github.com,2026-12-14T19:55:54+01:00,"Core, Hive: Speed up slow tests (#19514)",,9747366a0fa63dbcd25c565370989959296e5293,19514,false,,6,90,26,core; hive-metastore,24,3,27,base; important area: core; medium file count; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.31; capped LanceDB boost for routine/low-signal commit,Core: Fix compute_table_stats failures with concurrent writes,"- Core, Hive: Speed up slow tests (#19514) (Thanks Eduard Tudenhoefner!)"
+apache/iceberg,656e3a1cc45365342bd2fe4695a2b0708db7df75,656e3a1,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-14T20:01:56+09:00,GitHub,noreply@github.com,2026-12-14T12:01:56+01:00,"AWS, Azure, GCP: Close the root HTTP client of credential refresh clients (#19480)",,cf57121ac3ee362ed7631660cda793b22c9b2244,19480,false,,6,125,9,aws; azure; gcp,21,6,27,base; medium file count; multi-area change; has PR number; LanceDB similarity 0.22,Site: Updates for 1.10.1 Release <Huaxin Gao>,"- AWS, Azure, GCP: Close the root HTTP client of credential refresh clients (#19480) (Thanks Hyukjin Kwon!)"
+apache/iceberg,d9be96706fc3be4c43d55a2749b16fe60b956af4,d9be967,Seunggabi Kim,seunggabi@gmail.com,2026-12-23T15:12:05Z,GitHub,noreply@github.com,2026-12-23T16:12:05+01:00,Kafka Connect: Honor schema-case-insensitive for id-columns (#19042),"caseInsensitiveFindField indexes every name in the schema and throws on any
+case collision, so a table that resolved its id columns on main could stop
+creating writers. Look up the exact name first, build the not-found message
+only on failure, and assert which field ids the id columns resolve to.
+
+When an id column has no exact match, the case-insensitive lookup builds
+a lower-case index of the schema and fails on any case collision with only
+""Cannot build lower case index: X and Y collide"". Rethrow that error with
+the ID column and table so the failing connector config is clear.
+
+---------
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",db3211b2ba645de6c8c10d3eec5c26f2c5900c96,19042,false,Claude Opus 5.5,3,134,12,docs; kafka-connect,20,6,26,base; multi-area change; co-authored; has PR number; LanceDB similarity 0.19,OpenAPI: Promote the S3 signing endpoint to the main spec,- Kafka Connect: Honor schema-case-insensitive for id-columns (#19042) (Thanks Seunggabi Kim and Claude Opus 5.5!)
+apache/iceberg,0a35a5de6804439e0aa03ccfa412fdae680174ca,0a35a5d,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-10T10:14:20+01:00,GitHub,noreply@github.com,2026-12-10T10:14:20+01:00,Spark 4.1: Fail reading stale views instead of returning wrong columns (#19277),,0bf3f3b1dc4f706bb6444892c37b3c7ed17a7f96,19277,false,,3,469,1,spark,16,10,26,base; medium churn; has PR number; LanceDB similarity 0.32,"API, Core: Add FileIO to Scan API",- Spark 4.1: Fail reading stale views instead of returning wrong columns (#19277) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,3c3e5f3358cd5e73f6c4786c540893c25a1c8594,3c3e5f3,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-14T20:53:40+01:00,GitHub,noreply@github.com,2026-12-14T20:53:40+01:00,Azure: Speed up TestVendedAdlsCredentialProvider (#19513),,ffb2fd8823ae1308603bb1947f566f04a61e8f7a,19513,false,,3,13,6,azure; build.gradle; gradle,17,8,25,base; multi-area change; has PR number; LanceDB similarity 0.27,Docs: Add informational properties section for table comment,- Azure: Speed up TestVendedAdlsCredentialProvider (#19513) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,4243946013c981aa7b49835e66ea1dd863899a5d,4243946,Yuya Ebihara,ebyhry@gmail.com,2026-12-24T01:23:04+09:00,GitHub,noreply@github.com,2026-12-23T08:23:04-08:00,Spark: Speed up dictionary fallback vectorized read test (#19641),,d9be96706fc3be4c43d55a2749b16fe60b956af4,19641,false,,4,188,32,spark,19,3,22,base; important area: spark; medium churn; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.36; capped LanceDB boost for routine/low-signal commit,Spark: Fix javadoc mentioning Spark 3.3 in Spark 3.4 benchmark classes,- Spark: Speed up dictionary fallback vectorized read test (#19641) (Thanks Yuya Ebihara!)
+apache/iceberg,6125218b80c82e27e376fc1f00802335dfd176a4,6125218,Maximilian Michels,mxm@apache.org,2026-12-16T09:47:03+01:00,GitHub,noreply@github.com,2026-12-16T09:47:03+01:00,Flink: Backport: ConvertEqualityDeletes: Keep one state entry per key in the key index and resolve deletes on arrival (#19357) (#19548),,79574fa526a2326424a0abb0a890ee68cf7c8533,19548,false,,21,1622,360,flink,16,6,22,base; fix; important area: flink; large file count; large churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.20,Flink: Backport SQL support for dynamic iceberg sink,- Flink: Backport: ConvertEqualityDeletes: Keep one state entry per key in the key index and resolve deletes on arrival (#19357) (#19548) (Thanks Maximilian Michels!)
+apache/iceberg,7c912951077b1d773b72768f3617fc14206433f1,7c91295,slfan1989,55643692+slfan1989@users.noreply.github.com,2026-12-18T22:09:04+08:00,GitHub,noreply@github.com,2026-12-18T15:09:04+01:00,Flink 2.3: Honor the session watermark column in SQL sources (#19477),,a0d17760090792297cc3908920ff11dbdc4520dd,19477,false,,2,28,9,flink,12,8,20,base; has PR number; LanceDB similarity 0.25,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- Flink 2.3: Honor the session watermark column in SQL sources (#19477) (Thanks slfan1989!)
+apache/iceberg,ed45c18c02f9b67b8cad871abc94da711fe2f1e9,ed45c18,pvary,peter.vary.apache@gmail.com,2026-12-14T21:02:58+01:00,GitHub,noreply@github.com,2026-12-14T12:02:58-08:00,Flink: Backport unaligned checkpoint validation to 1.20 and 2.2 (#19518),"Keep older Flink sinks consistent with #19475 by rejecting unsupported unaligned checkpoints during sink creation. Preserve aligned and non-checkpointed writes and cover the disabled-checkpoint configuration.
+
+Generated-by: GitHub Copilot
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",3c3e5f3358cd5e73f6c4786c540893c25a1c8594,19518,false,Copilot,14,176,0,flink,11,9,20,base; important area: flink; medium file count; co-authored; correctness signal; downrank low-signal sync item; has PR number; LanceDB similarity 0.30,Flink: Backport TableMaintenance Support Coordinator Lock to 1.20 and 2.0,- Flink: Backport unaligned checkpoint validation to 1.20 and 2.2 (#19518) (Thanks pvary and Copilot!)
+apache/iceberg,3af126dd2b76d075c3efb8a87d2de1d18e67a9ac,3af126d,Vladislav Sidorovich,vsidorovich@google.com,2026-12-27T10:14:20+01:00,GitHub,noreply@github.com,2026-12-27T10:14:20+01:00,GCP: thread-safe initialization for GoogleAuthManager (#16848),,810f7d3acf6937e98ef406ea2845193fc19ca0c6,16848,false,,1,35,25,gcp,12,7,19,base; has PR number; LanceDB similarity 0.24,GCP: Add scheduled refresh for storage credentials held by GCSFileIO,- GCP: thread-safe initialization for GoogleAuthManager (#16848) (Thanks Vladislav Sidorovich!)
+apache/iceberg,14c4b2f772188a383af62ba3f2207ababf455803,14c4b2f,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-11T07:30:34+09:00,GitHub,noreply@github.com,2026-12-10T14:30:34-08:00,AWS: Recover only the requested object in S3FileIO.recoverFile (#19433),AWS: Fix recovery of objects with matching prefixes,ab266a3439f582b42a412b2719c7cbc310cd2c44,19433,false,,2,70,1,aws,12,7,19,base; has PR number; LanceDB similarity 0.25,"Core, Spark: add the comment table property key",- AWS: Recover only the requested object in S3FileIO.recoverFile (#19433) (Thanks Hyukjin Kwon!)
+apache/iceberg,1206dce6e7ce2deedeb511b5db12a4e9561ca2a9,1206dce,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-16T12:25:27+01:00,GitHub,noreply@github.com,2026-12-16T12:25:27+01:00,Flink: Share a MiniCluster in the V2 branch sink tests (#19560),,720ab3d0729c319af450b9218a15326aa1f6642c,19560,false,,3,15,0,flink,15,3,18,base; important area: flink; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Flink: Add the possibility to use Coordinator Lock when using Flink SQL,- Flink: Share a MiniCluster in the V2 branch sink tests (#19560) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,6f341e757ab6e35ea8678db1cbfd809c3969c03f,6f341e7,Yuya Ebihara,ebyhry@gmail.com,2026-12-10T23:28:53+09:00,GitHub,noreply@github.com,2026-12-10T15:28:53+01:00,Infra: Replace pull_request_target in labeler workflow (#19316),,eebc12f4c9b70f0417f11f539494bce4bcb9885a,19316,false,,2,73,4,.github,12,6,18,base; has PR number; LanceDB similarity 0.20,Flink: Fix equalityFieldColumns always null in IcebergSink <GuoYu>,- Infra: Replace pull_request_target in labeler workflow (#19316) (Thanks Yuya Ebihara!)
+apache/iceberg,a161959a473293702c07f1ea983ed22f62c2d030,a161959,Huaxin Gao,huaxin.gao11@gmail.com,2026-12-21T11:32:24-08:00,GitHub,noreply@github.com,2026-12-21T11:32:24-08:00,Spark 4.2: Fix flaky concurrent isolation tests (#19635),,9dfede50018082767c7de19ee46c89066d28d300,19635,false,,3,12,12,spark,8,3,11,base; fix; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.39; capped LanceDB boost for routine/low-signal commit,Spark: Fix javadoc mentioning Spark 3.3 in Spark 3.4 benchmark classes,- Spark 4.2: Fix flaky concurrent isolation tests (#19635) (Thanks Huaxin Gao!)
+apache/iceberg,7d7a06895010ca3fca362b2da9dac5bbbab4148a,7d7a068,Yusuf YILDIZ,yusufyildiz86@gmail.com,2026-12-21T02:11:55-05:00,GitHub,noreply@github.com,2026-12-21T08:11:55+01:00,Docs: Fix type mismatch in JDBC catalog Java API example (#18714),,a035a1cef665c13e18a3ea69ee440be2f4af7ba9,18714,false,,1,1,1,docs,8,3,11,base; fix; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Docs: Fix type mismatch in JDBC catalog Java API example (#18714) (Thanks Yusuf YILDIZ!)
+apache/iceberg,7378620b3946bf8d3d8aecee4bfc9c93bfc21723,7378620,Maximilian Michels,mxm@apache.org,2026-12-17T17:29:09+01:00,GitHub,noreply@github.com,2026-12-17T17:29:09+01:00,Flink: Backport: Keep trigger timestamps monotonic in TriggerManager (#19516) (#19578),,fa7202f6d2830f1b72680a6b7178f701c33fafb1,19578,false,,8,314,10,flink,0,10,10,base; important area: flink; medium file count; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.32,Flink: Backport SQL support for dynamic iceberg sink,- Flink: Backport: Keep trigger timestamps monotonic in TriggerManager (#19516) (#19578) (Thanks Maximilian Michels!)
+apache/iceberg,921060cd0a8a42aa4064d45626a1b3c974edb834,921060c,Edgar Rodriguez,edgar@rodr.io,2026-12-20T05:07:13+01:00,GitHub,noreply@github.com,2026-12-19T20:07:13-08:00,"Spark: Backport per-scan broadcast reuse to 3.5, 4.0 and 4.1 (#19606)","Backport #18904 so repeated batch planning for runtime filters does
+not create duplicate broadcasts for the same scan.
+
+Generated-by: Codex",420032016591094ebc0b4c7ac072b50d4b184a30,19606,false,,15,588,39,spark,0,9,9,base; important area: spark; medium file count; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.30,Spark 4.1: New Async Spark Micro Batch Planner,"- Spark: Backport per-scan broadcast reuse to 3.5, 4.0 and 4.1 (#19606) (Thanks Edgar Rodriguez!)"
+apache/iceberg,06b44ea4e290e3a109ebafeee6c2daa5b6c6d8d9,06b44ea,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T03:41:36+09:00,GitHub,noreply@github.com,2026-12-27T10:41:36-08:00,Build: Retry Gradle wrapper JAR download (#19740),,2b99ade5959554237e7dc90cd3423744e7762fcb,19740,false,,1,1,1,gradlew,5,3,8,base; fix; downrank routine build/deps; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,"Core, Parquet: Allow for Writing Parquet/Avro Manifests in V4",- Build: Retry Gradle wrapper JAR download (#19740) (Thanks Yuya Ebihara!)
+apache/iceberg,77ca8127df26386d256b24f73ce0672d048b56a8,77ca812,pvary,peter.vary.apache@gmail.com,2026-12-17T18:20:18+01:00,GitHub,noreply@github.com,2026-12-17T18:20:18+01:00,Docs: Keep conventions of existing test classes for added test methods (#19577),,2c0e8dcf33fe72b4dee9f70d284f4fcd9912ab61,19577,false,,3,3,1,.agents; AGENTS.md; site,5,3,8,base; multi-area change; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,Fix Internal to Generic conversion of TIMESTAMP_NANO,- Docs: Keep conventions of existing test classes for added test methods (#19577) (Thanks pvary!)
+apache/iceberg,5398de886a3466722820173289188809d51724cd,5398de8,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-15T09:49:20+01:00,GitHub,noreply@github.com,2026-12-15T00:49:20-08:00,Spark 3.5: Speed up storage-partitioned join and orphan file tests (#19544),"Spark 3.5: Backport speed up storage-partitioned join and orphan file tests
+
+Backports #19519 to Spark 3.5.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",1728d321f0d51304baa1ffd2cdf4d5725e6156ff,19544,false,Isaac,2,6,4,spark,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>",- Spark 3.5: Speed up storage-partitioned join and orphan file tests (#19544) (Thanks Eduard Tudenhoefner and Isaac!)
+apache/iceberg,1728d321f0d51304baa1ffd2cdf4d5725e6156ff,1728d32,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-15T09:49:06+01:00,GitHub,noreply@github.com,2026-12-15T00:49:06-08:00,Spark 4.0: Speed up storage-partitioned join and orphan file tests (#19543),"Spark 4.0: Backport speed up storage-partitioned join and orphan file tests
+
+Backports #19519 to Spark 4.0.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",ae83515fddf0a14462366a993c8cf19dc707bec6,19543,false,Isaac,2,6,4,spark,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>",- Spark 4.0: Speed up storage-partitioned join and orphan file tests (#19543) (Thanks Eduard Tudenhoefner and Isaac!)
+apache/iceberg,ae83515fddf0a14462366a993c8cf19dc707bec6,ae83515,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-15T09:48:30+01:00,GitHub,noreply@github.com,2026-12-15T00:48:30-08:00,Spark 4.1: Speed up storage-partitioned join and orphan file tests (#19542),"Spark 4.1: Backport speed up storage-partitioned join and orphan file tests
+
+Backports #19519 to Spark 4.1.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",022fc3adfd8fdb0c185439889bd51361c0094b5a,19542,false,Isaac,2,6,4,spark,3,3,6,base; co-authored; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Initial support for MERGE INTO schema evolution,- Spark 4.1: Speed up storage-partitioned join and orphan file tests (#19542) (Thanks Eduard Tudenhoefner and Isaac!)
+apache/iceberg,0083b11d17ce4858aafece4573ad047fa8df15ca,0083b11,Hyukjin Kwon,hyukjin.kwon@databricks.com,2026-12-12T07:07:50+09:00,GitHub,noreply@github.com,2026-12-11T14:07:50-08:00,"Spark 3.5, 4.0, 4.1: Backport: Fix rewrites to an older partition spec on sorted tables (#19481)","Backport #19431. Write requirements (distribution and ordering) now use the
+partition spec selected by output-spec-id instead of the table's current spec.
+
+Generated-by: Claude Code
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d0175af42555aa2d34a2bd550a5a765b4e252a04,19481,false,Isaac,12,531,54,spark,-4,8,4,base; fix; medium file count; medium churn; co-authored; downrank low-signal sync item; has PR number; LanceDB similarity 0.27,"Spark 3.4, 3.5, 4.0, 4.1: Don't Use table FileIO for Spark Checkpoints ( , )","- Spark 3.5, 4.0, 4.1: Backport: Fix rewrites to an older partition spec on sorted tables (#19481) (Thanks Hyukjin Kwon and Isaac!)"
+apache/iceberg,ca47ead319eb12732bf9169b6bae3fc22a681b6c,ca47ead,GuoYu,511955993@qq.com,2026-12-19T00:03:54+08:00,GitHub,noreply@github.com,2026-12-18T17:03:54+01:00,Flink: Backport avoid starting MiniCluster for pure maintenance operator tests (#19592),,e1be9aa11a19917a0d267dbd984bd18c2d6a3c56,19592,false,,24,128,75,flink,0,3,3,base; fix; important area: flink; large file count; medium churn; downrank docs/tests/benchmarks; downrank low-signal sync item; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Flink: Support Variant to Flink 2.1,- Flink: Backport avoid starting MiniCluster for pure maintenance operator tests (#19592) (Thanks GuoYu!)
+apache/iceberg,a1c7e0cb9d3205f45331c53b1a97a99193cc8ba6,a1c7e0c,Cappu7ino,56630005+Cappu7ino@users.noreply.github.com,2026-12-17T18:09:55+08:00,GitHub,noreply@github.com,2026-12-17T11:09:55+01:00,Docs: List Alibaba Cloud DLF as an Iceberg vendor (#19158),,b8c35c83b3aad4dab9dd069c79eed56fa0d761f0,19158,false,,1,4,0,site,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Fix Internal to Generic conversion of TIMESTAMP_NANO,- Docs: List Alibaba Cloud DLF as an Iceberg vendor (#19158) (Thanks Cappu7ino!)
+apache/iceberg,022fc3adfd8fdb0c185439889bd51361c0094b5a,022fc3a,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-15T08:33:05+01:00,GitHub,noreply@github.com,2026-12-15T08:33:05+01:00,Spark 4.2: Speed up storage-partitioned join and orphan file tests (#19519),,2a231eb24fce8859c591c0d67ed406915451c8e1,19519,false,,2,6,4,spark,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.27; capped LanceDB boost for routine/low-signal commit,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>",- Spark 4.2: Speed up storage-partitioned join and orphan file tests (#19519) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,1982803bd0f2eaf52effdf42287a6ca1230d3af2,1982803,GuoYu,511955993@qq.com,2026-12-19T00:17:17+08:00,GitHub,noreply@github.com,2026-12-18T17:17:17+01:00,Build: Restore defaultFlinkVersions to 2.3 (#19593),,ca47ead319eb12732bf9169b6bae3fc22a681b6c,19593,false,,1,1,1,gradle.properties,-3,3,0,base; downrank routine build/deps; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Refactor metadata column references to use asRef() method,- Build: Restore defaultFlinkVersions to 2.3 (#19593) (Thanks GuoYu!)
+apache/iceberg,a7d2285ab8a78d2a426ef1053e734c308bbec77d,a7d2285,Fei Wang,fwang12@ebay.com,2026-12-10T11:39:14-08:00,GitHub,noreply@github.com,2026-12-10T20:39:14+01:00,Flink: Backport per-key index generation debug log change (#19453),Backports #19169,998ad345a7df6506c2455b22b0689516c9ca6626,19453,false,,2,2,2,flink,-8,8,0,base; important area: flink; downrank low-signal sync item; has PR number; LanceDB similarity 0.26,Flink: Backport SQL support for dynamic iceberg sink,- Flink: Backport per-key index generation debug log change (#19453) (Thanks Fei Wang!)
+apache/iceberg,9dfede50018082767c7de19ee46c89066d28d300,9dfede5,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-21T11:18:16-08:00,GitHub,noreply@github.com,2026-12-21T11:18:16-08:00,"Spark 3.5, 4.0, 4.1: Backport repair_table procedure (#19303) (#19657)",Co-authored-by: Isaac <no-reply@databricks.com>,7c462032a764b034d54d3c74dd67f9cb7338f4e2,19657,false,Isaac,9,776,0,spark,-12,10,-2,base; medium file count; medium churn; co-authored; downrank low-signal sync item; has PR number; LanceDB similarity 0.32,"Spark 3.4, 3.5, 4.0, 4.1: Don't Use table FileIO for Spark Checkpoints ( , )","- Spark 3.5, 4.0, 4.1: Backport repair_table procedure (#19303) (#19657) (Thanks Rahul Shivu Mahadev and Isaac!)"
+apache/iceberg,5ea5fcddbef04e07b4172bc1bf9b2ff5a119ac42,5ea5fcd,gaborkaszab,gaborkaszab@gmail.com,2026-12-11T16:15:01+01:00,GitHub,noreply@github.com,2026-12-11T16:15:01+01:00,"Spark 3.5, 4.0, 4.1: Backport: Wire in InputFilesDecryptor into Spark readers (#19474)",Backport of #18486,8c916049b024c927638f90680d7701bd51bd4409,19474,false,,18,24,270,spark,-15,13,-2,base; medium file count; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.43,"Spark: Backport: Add Spark app name to env context for Spark v3.4, 3.5, 4.0 <Varun Lakhyani>","- Spark 3.5, 4.0, 4.1: Backport: Wire in InputFilesDecryptor into Spark readers (#19474) (Thanks gaborkaszab!)"
+apache/iceberg,e6bd7e75371b2b33f698db968ac375a5c5d72259,e6bd7e7,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-10T10:51:09+01:00,GitHub,noreply@github.com,2026-12-10T10:51:09+01:00,Spark 3.5: Backport fail reading stale views instead of returning wrong columns (#19442),,0e6923a7ef9cb2ca0eb026d8791edd9e298693a6,19442,false,,2,319,1,spark,-19,10,-9,base; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.32,Spark: Backport Add _row_id and _last_updated_sequence_number raeder in Orc to support lineage,- Spark 3.5: Backport fail reading stale views instead of returning wrong columns (#19442) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,0e6923a7ef9cb2ca0eb026d8791edd9e298693a6,0e6923a,Eduard Tudenhoefner,etudenhoefner@gmail.com,2026-12-10T10:50:55+01:00,GitHub,noreply@github.com,2026-12-10T10:50:55+01:00,Spark 4.0: Backport fail reading stale views instead of returning wrong columns (#19441),,0a35a5de6804439e0aa03ccfa412fdae680174ca,19441,false,,2,318,1,spark,-19,9,-10,base; medium churn; downrank low-signal sync item; has PR number; LanceDB similarity 0.31,Spark: Add Spark app name to env context <Stas Pak>,- Spark 4.0: Backport fail reading stale views instead of returning wrong columns (#19441) (Thanks Eduard Tudenhoefner!)
+apache/iceberg,cf901a7312316e1f8ad2598d327da61dd6293d34,cf901a7,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T03:36:10+09:00,GitHub,noreply@github.com,2026-12-27T10:36:10-08:00,Build: Bump com.google.cloud:libraries-bom from 26.96.0 to 26.97.0 (#19739),"Bumps [com.google.cloud:libraries-bom](https://github.com/googleapis/google-cloud-java) from 26.96.0 to 26.97.0.
+- [Release notes](https://github.com/googleapis/google-cloud-java/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-java/blob/main/java-document-ai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-java/compare/libraries-bom/v26.96.0...libraries-bom/v26.97.0)
+
+---
+updated-dependencies:
+- dependency-name: com.google.cloud:libraries-bom
+  dependency-version: 26.97.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",753820daf86e4dc45b85a4a2cd6c560d8a900027,19739,false,dependabot[bot],4,97,97,gcp-bundle; gradle; kafka-connect,-40,3,-37,base; multi-area change; co-authored; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Core: Fix row ID assignment for EXISTING entry during a manifest merge,- Build: Bump com.google.cloud:libraries-bom from 26.96.0 to 26.97.0 (#19739) (Thanks Yuya Ebihara and dependabot[bot]!)
+apache/iceberg,2b99ade5959554237e7dc90cd3423744e7762fcb,2b99ade,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T03:36:49+09:00,GitHub,noreply@github.com,2026-12-27T10:36:49-08:00,Build: Bump datamodel-code-generator from 0.111.0 to 0.114.0 (#19738),"Bumps [datamodel-code-generator](https://github.com/datamodel-code-generator/datamodel-code-generator) from 0.111.0 to 0.114.0.
+- [Release notes](https://github.com/datamodel-code-generator/datamodel-code-generator/releases)
+- [Commits](https://github.com/datamodel-code-generator/datamodel-code-generator/compare/0.111.0...0.114.0)
+
+---
+updated-dependencies:
+- dependency-name: datamodel-code-generator
+  dependency-version: 0.114.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",cf901a7312316e1f8ad2598d327da61dd6293d34,19738,false,dependabot[bot],2,10,1,open-api,-45,3,-42,base; co-authored; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Build: Bump datamodel-code-generator from 0.111.0 to 0.114.0 (#19738) (Thanks Yuya Ebihara and dependabot[bot]!)
+apache/iceberg,810f7d3acf6937e98ef406ea2845193fc19ca0c6,810f7d3,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-24T10:27:57-08:00,GitHub,noreply@github.com,2026-12-24T10:27:57-08:00,Build: Bump com.google.cloud:libraries-bom from 26.95.0 to 26.96.0 (#19626),"* Build: Bump com.google.cloud:libraries-bom from 26.95.0 to 26.96.0
+
+Bumps [com.google.cloud:libraries-bom](https://github.com/googleapis/google-cloud-java) from 26.95.0 to 26.96.0.
+- [Release notes](https://github.com/googleapis/google-cloud-java/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-java/blob/main/java-document-ai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-java/compare/libraries-bom/v26.95.0...libraries-bom/v26.96.0)
+
+---
+updated-dependencies:
+- dependency-name: com.google.cloud:libraries-bom
+  dependency-version: 26.96.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime-deps baselines
+
+* Accept duplicate OpenTelemetry classes from shared-resourcemapping 0.37
+
+shared-resourcemapping 0.37 bundles io.opentelemetry.common.ComponentLoader and
+ServiceLoaderComponentLoader, which are also in opentelemetry-common. The copies
+have the same signatures and behavior.
+
+Generated-by: Cursor
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@driesprong.frl>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>",5a1f5a508e55e42a183e03652129b3365f339adc,19626,false,dependabot[bot]; Fokko Driesprong; Huaxin Gao,6,159,145,gcp-bundle; gradle; kafka-connect,-57,3,-54,base; medium file count; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.38; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,"- Build: Bump com.google.cloud:libraries-bom from 26.95.0 to 26.96.0 (#19626) (Thanks dependabot[bot], Fokko Driesprong, and Huaxin Gao!)"
+apache/iceberg,213ae8eb5405bbcb2fce2a989773cc331b57e661,213ae8e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-13T09:04:42+01:00,GitHub,noreply@github.com,2026-12-13T09:04:42+01:00,Build: Bump software.amazon.awssdk:bom from 2.59.11 to 2.60.0 (#19497),"* Build: Bump software.amazon.awssdk:bom from 2.59.11 to 2.60.0
+
+Bumps software.amazon.awssdk:bom from 2.59.11 to 2.60.0.
+
+---
+updated-dependencies:
+- dependency-name: software.amazon.awssdk:bom
+  dependency-version: 2.60.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime dependency baselines for awssdk 2.60.0
+
+Generated-by: Cursor (Claude Opus 5.5)
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>
+Co-authored-by: Grok Build <cursoragent@cursor.com>",61a1289d08c16ecf22f3452c499c3ab8b6b9d2ce,19497,false,Grok Build; dependabot[bot]; Huaxin Gao,4,136,136,aws-bundle; gradle; kafka-connect,-61,3,-58,base; medium churn; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.31; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,"- Build: Bump software.amazon.awssdk:bom from 2.59.11 to 2.60.0 (#19497) (Thanks dependabot[bot], Grok Build, and Huaxin Gao!)"
+apache/iceberg,33db10cdfd944352720d026044662f64ec8e3c63,33db10c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-21T13:24:00-08:00,GitHub,noreply@github.com,2026-12-21T13:24:00-08:00,Build: Bump gradle-wrapper from 8.14.8 to 8.14.9 (#19613),"* Build: Bump gradle-wrapper from 8.14.8 to 8.14.9
+
+Bumps [gradle-wrapper](https://github.com/gradle/gradle) from 8.14.8 to 8.14.9.
+- [Release notes](https://github.com/gradle/gradle/releases)
+- [Commits](https://github.com/gradle/gradle/compare/v8.14.8...v8.14.9)
+
+---
+updated-dependencies:
+- dependency-name: gradle-wrapper
+  dependency-version: 8.14.9
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Restore Iceberg gradlew with wrapper download, bump jar URL to v8.14.9
+
+Generated-by: Cursor
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>",a161959a473293702c07f1ea983ed22f62c2d030,19613,false,dependabot[bot]; Huaxin Gao,2,3,3,gradle; gradlew,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.34; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump gradle-wrapper from 8.14.8 to 8.14.9 (#19613) (Thanks dependabot[bot] and Huaxin Gao!)
+apache/iceberg,5fea59b0c7052440be63d53cdd1fda4d04ca9b34,5fea59b,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T10:53:43-08:00,GitHub,noreply@github.com,2026-12-20T10:53:43-08:00,Build: Bump org.xerial:sqlite-jdbc from 3.54.1.0 to 3.55.0.0 (#19619),"* Build: Bump org.xerial:sqlite-jdbc from 3.54.1.0 to 3.55.0.0
+
+Bumps [org.xerial:sqlite-jdbc](https://github.com/xerial/sqlite-jdbc) from 3.54.1.0 to 3.55.0.0.
+- [Release notes](https://github.com/xerial/sqlite-jdbc/releases)
+- [Changelog](https://github.com/xerial/sqlite-jdbc/blob/master/CHANGELOG)
+- [Commits](https://github.com/xerial/sqlite-jdbc/compare/3.54.1.0...3.55.0.0)
+
+---
+updated-dependencies:
+- dependency-name: org.xerial:sqlite-jdbc
+  dependency-version: 3.55.0.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime-deps baselines
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@driesprong.frl>",a327f21a36ba659cca36c476d9a47f935a49366c,19619,false,dependabot[bot]; Fokko Driesprong,2,2,2,gradle; open-api,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.xerial:sqlite-jdbc from 3.54.1.0 to 3.55.0.0 (#19619) (Thanks dependabot[bot] and Fokko Driesprong!)
+apache/iceberg,c62b38f5fa8e98194e471839e99392801ec56215,c62b38f,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T10:52:03-08:00,GitHub,noreply@github.com,2026-12-20T10:52:03-08:00,Build: Bump org.mongodb:bson from 5.16.0 to 5.17.0 (#19623),"* Build: Bump org.mongodb:bson from 5.16.0 to 5.17.0
+
+Bumps [org.mongodb:bson](https://github.com/mongodb/mongo-java-driver) from 5.16.0 to 5.17.0.
+- [Release notes](https://github.com/mongodb/mongo-java-driver/releases)
+- [Commits](https://github.com/mongodb/mongo-java-driver/compare/r5.16.0...r5.17.0)
+
+---
+updated-dependencies:
+- dependency-name: org.mongodb:bson
+  dependency-version: 5.17.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime-deps baselines
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Fokko Driesprong <fokko@driesprong.frl>",fd2f3b6b02b5d02ebf64dc756c8e16116ecf6497,19623,false,dependabot[bot]; Fokko Driesprong,3,3,3,gradle; kafka-connect,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.mongodb:bson from 5.16.0 to 5.17.0 (#19623) (Thanks dependabot[bot] and Fokko Driesprong!)
+apache/iceberg,84c076246cbbd9074dddafd0bf7292d33d9deb1a,84c0762,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:03:03+01:00,GitHub,noreply@github.com,2026-12-20T09:03:03+01:00,Build: Bump jackson-bom from 2.23.0 to 2.23.1 (#19617),"Bumps `jackson-bom` from 2.23.0 to 2.23.1.
+
+Updates `com.fasterxml.jackson.core:jackson-databind` from 2.23.0 to 2.23.1
+- [Commits](https://github.com/FasterXML/jackson-databind/compare/jackson-databind-2.23.0...jackson-databind-2.23.1)
+
+Updates `com.fasterxml.jackson:jackson-bom` from 2.23.0 to 2.23.1
+- [Commits](https://github.com/FasterXML/jackson-bom/compare/jackson-bom-2.23.0...jackson-bom-2.23.1)
+
+Updates `com.fasterxml.jackson.core:jackson-core` from 2.23.0 to 2.23.1
+- [Commits](https://github.com/FasterXML/jackson-core/compare/jackson-core-2.23.0...jackson-core-2.23.1)
+
+---
+updated-dependencies:
+- dependency-name: com.fasterxml.jackson.core:jackson-databind
+  dependency-version: 2.23.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: com.fasterxml.jackson:jackson-bom
+  dependency-version: 2.23.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: com.fasterxml.jackson.core:jackson-core
+  dependency-version: 2.23.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",30ef4259af43ce8d48a666c2fb3e22a1e45b1c4a,19617,false,dependabot[bot],2,2,2,gradle; kafka-connect,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.36; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump jackson-bom from 2.23.0 to 2.23.1 (#19617) (Thanks dependabot[bot]!)
+apache/iceberg,61a1289d08c16ecf22f3452c499c3ab8b6b9d2ce,61a1289,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-13T09:02:28+01:00,GitHub,noreply@github.com,2026-12-13T09:02:28+01:00,Build: Bump com.google.cloud:libraries-bom from 26.94.0 to 26.95.0 (#19501),"* Build: Bump com.google.cloud:libraries-bom from 26.94.0 to 26.95.0
+
+Bumps [com.google.cloud:libraries-bom](https://github.com/googleapis/google-cloud-java) from 26.94.0 to 26.95.0.
+- [Release notes](https://github.com/googleapis/google-cloud-java/releases)
+- [Changelog](https://github.com/googleapis/google-cloud-java/blob/main/java-document-ai/CHANGELOG.md)
+- [Commits](https://github.com/googleapis/google-cloud-java/compare/libraries-bom/v26.94.0...libraries-bom/v26.95.0)
+
+---
+updated-dependencies:
+- dependency-name: com.google.cloud:libraries-bom
+  dependency-version: 26.95.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime dependency baselines for libraries-bom 26.95.0
+
+Generated-by: Cursor (Claude Opus 5.5)
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>
+Co-authored-by: Grok Build <cursoragent@cursor.com>",8384ceba2fc6f14de2e83a46c6c7033b17e0cee9,19501,false,Grok Build; dependabot[bot]; Huaxin Gao,4,97,100,gcp-bundle; gradle; kafka-connect,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,"- Build: Bump com.google.cloud:libraries-bom from 26.94.0 to 26.95.0 (#19501) (Thanks dependabot[bot], Grok Build, and Huaxin Gao!)"
+apache/iceberg,8384ceba2fc6f14de2e83a46c6c7033b17e0cee9,8384ceb,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-13T09:01:10+01:00,GitHub,noreply@github.com,2026-12-13T09:01:10+01:00,Build: Bump org.mongodb:bson from 5.15.0 to 5.16.0 (#19503),"* Build: Bump org.mongodb:bson from 5.15.0 to 5.16.0
+
+Bumps [org.mongodb:bson](https://github.com/mongodb/mongo-java-driver) from 5.15.0 to 5.16.0.
+- [Release notes](https://github.com/mongodb/mongo-java-driver/releases)
+- [Commits](https://github.com/mongodb/mongo-java-driver/compare/r5.15.0...r5.16.0)
+
+---
+updated-dependencies:
+- dependency-name: org.mongodb:bson
+  dependency-version: 5.16.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+
+* Update runtime dependency baselines for bson 5.16.0
+
+Generated-by: Cursor (Claude Opus 5.5)
+Co-authored-by: Grok Build <cursoragent@cursor.com>
+
+---------
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Co-authored-by: Huaxin Gao <huaxin.gao11@gmail.com>
+Co-authored-by: Grok Build <cursoragent@cursor.com>",9950c190ee342f6eac3dd819236a58ecf100c0cb,19503,false,Grok Build; dependabot[bot]; Huaxin Gao,3,3,3,gradle; kafka-connect,-65,3,-62,base; multi-area change; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,"- Build: Bump org.mongodb:bson from 5.15.0 to 5.16.0 (#19503) (Thanks dependabot[bot], Grok Build, and Huaxin Gao!)"
+apache/iceberg,a95d16dfc373bbced8160e62e1d406bc9dc51cee,a95d16d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-19T22:08:29-08:00,GitHub,noreply@github.com,2026-12-19T22:08:29-08:00,Build: Bump gradle/actions/setup-gradle from 6.4.1 to 6.5.0 (#19615),"Bumps [gradle/actions/setup-gradle](https://github.com/gradle/actions) from 6.4.1 to 6.5.0.
+- [Release notes](https://github.com/gradle/actions/releases)
+- [Commits](https://github.com/gradle/actions/compare/8da46b539cd8fe6ab27ca75128919a18d757604c...e8fca55a592a1b6a1217db26eec54c8faaf5aceb)
+
+---
+updated-dependencies:
+- dependency-name: gradle/actions/setup-gradle
+  dependency-version: 6.5.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d2b75d8ab15fdec91f67c902c4c745e61ed3b369,19615,false,dependabot[bot],13,17,17,.github,-66,3,-63,base; medium file count; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Convert metrics to Content Stats,- Build: Bump gradle/actions/setup-gradle from 6.4.1 to 6.5.0 (#19615) (Thanks dependabot[bot]!)
+apache/iceberg,753820daf86e4dc45b85a4a2cd6c560d8a900027,753820d,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:32:41-08:00,GitHub,noreply@github.com,2026-12-27T10:32:41-08:00,Build: Bump pymarkdownlnt from 0.9.42 to 0.9.43 (#19720),"Bumps [pymarkdownlnt](https://github.com/jackdewinter/pymarkdown) from 0.9.42 to 0.9.43.
+- [Release notes](https://github.com/jackdewinter/pymarkdown/releases)
+- [Changelog](https://github.com/jackdewinter/pymarkdown/blob/main/changelog.md)
+- [Commits](https://github.com/jackdewinter/pymarkdown/compare/v0.9.42...v0.9.43)
+
+---
+updated-dependencies:
+- dependency-name: pymarkdownlnt
+  dependency-version: 0.9.43
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d23d97e9f4a5e5c086efca2e48db111a7feefe40,19720,false,dependabot[bot],1,1,1,site,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,https://github.com/apache/iceberg/milestone/59,- Build: Bump pymarkdownlnt from 0.9.42 to 0.9.43 (#19720) (Thanks dependabot[bot]!)
+apache/iceberg,d23d97e9f4a5e5c086efca2e48db111a7feefe40,d23d97e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:32:19-08:00,GitHub,noreply@github.com,2026-12-27T10:32:19-08:00,Build: Bump mkdocs-material from 9.8.2 to 9.8.3 (#19722),"Bumps [mkdocs-material](https://github.com/squidfunk/mkdocs-material) from 9.8.2 to 9.8.3.
+- [Release notes](https://github.com/squidfunk/mkdocs-material/releases)
+- [Changelog](https://github.com/squidfunk/mkdocs-material/blob/master/CHANGELOG)
+- [Commits](https://github.com/squidfunk/mkdocs-material/compare/9.8.2...9.8.3)
+
+---
+updated-dependencies:
+- dependency-name: mkdocs-material
+  dependency-version: 9.8.3
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",ad948108cb6b7e4775813ddac0f4e58dadbdea6b,19722,false,dependabot[bot],1,1,1,site,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Spark 4.1: Rename expectedSchema to projection for clarity,- Build: Bump mkdocs-material from 9.8.2 to 9.8.3 (#19722) (Thanks dependabot[bot]!)
+apache/iceberg,ad948108cb6b7e4775813ddac0f4e58dadbdea6b,ad94810,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:31:55-08:00,GitHub,noreply@github.com,2026-12-27T10:31:55-08:00,Build: Bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.7 (#19724),"Build: Bump apache/infrastructure-actions/allowlist-check
+
+Bumps [apache/infrastructure-actions/allowlist-check](https://github.com/apache/infrastructure-actions) from 1.0.4 to 1.0.7.
+- [Commits](https://github.com/apache/infrastructure-actions/compare/47b297bbe90f580139129bee531bd84bd95b7f5d...1d6e74b9ba1fabe9acbb7d3746d5b511692e60a3)
+
+---
+updated-dependencies:
+- dependency-name: apache/infrastructure-actions/allowlist-check
+  dependency-version: 1.0.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",89039085a167cd430a7e28c8bceb6fbbbcc6d7bc,19724,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.43; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.7 (#19724) (Thanks dependabot[bot]!)
+apache/iceberg,c95f8c78910c700e66048e67984728bdb14e9a9f,c95f8c7,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:31:19-08:00,GitHub,noreply@github.com,2026-12-27T10:31:19-08:00,Build: Bump nessie from 0.110.1 to 0.110.2 (#19726),"Bumps `nessie` from 0.110.1 to 0.110.2.
+
+Updates `org.projectnessie.nessie:nessie-client` from 0.110.1 to 0.110.2
+
+Updates `org.projectnessie.nessie:nessie-jaxrs-testextension` from 0.110.1 to 0.110.2
+
+Updates `org.projectnessie.nessie:nessie-versioned-storage-inmemory-tests` from 0.110.1 to 0.110.2
+
+Updates `org.projectnessie.nessie:nessie-versioned-storage-testextension` from 0.110.1 to 0.110.2
+
+---
+updated-dependencies:
+- dependency-name: org.projectnessie.nessie:nessie-client
+  dependency-version: 0.110.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: org.projectnessie.nessie:nessie-jaxrs-testextension
+  dependency-version: 0.110.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: org.projectnessie.nessie:nessie-versioned-storage-inmemory-tests
+  dependency-version: 0.110.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: org.projectnessie.nessie:nessie-versioned-storage-testextension
+  dependency-version: 0.110.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",62540b4f8d61c10c28c4eb74ffed24c21c09e168,19726,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump nessie from 0.110.1 to 0.110.2 (#19726) (Thanks dependabot[bot]!)
+apache/iceberg,62540b4f8d61c10c28c4eb74ffed24c21c09e168,62540b4,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:31:00-08:00,GitHub,noreply@github.com,2026-12-27T10:31:00-08:00,Build: Bump com.aliyun:credentials-java from 1.0.8 to 1.0.9 (#19729),"Bumps [com.aliyun:credentials-java](https://github.com/aliyun/credentials-java) from 1.0.8 to 1.0.9.
+- [Release notes](https://github.com/aliyun/credentials-java/releases)
+- [Changelog](https://github.com/aliyun/credentials-java/blob/master/ChangeLog.txt)
+- [Commits](https://github.com/aliyun/credentials-java/commits)
+
+---
+updated-dependencies:
+- dependency-name: com.aliyun:credentials-java
+  dependency-version: 1.0.9
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",40eb145f2fba3e9468ce32c5cfdc0bb1c10e2720,19729,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,Flink: Support UUID type in Avro and Parquet readers and writers,- Build: Bump com.aliyun:credentials-java from 1.0.8 to 1.0.9 (#19729) (Thanks dependabot[bot]!)
+apache/iceberg,40eb145f2fba3e9468ce32c5cfdc0bb1c10e2720,40eb145,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:30:40-08:00,GitHub,noreply@github.com,2026-12-27T10:30:40-08:00,Build: Bump org.awaitility:awaitility from 4.4.0 to 4.4.1 (#19731),"Bumps [org.awaitility:awaitility](https://github.com/awaitility/awaitility) from 4.4.0 to 4.4.1.
+- [Changelog](https://github.com/awaitility/awaitility/blob/master/changelog.txt)
+- [Commits](https://github.com/awaitility/awaitility/compare/awaitility-4.4.0...awaitility-4.4.1)
+
+---
+updated-dependencies:
+- dependency-name: org.awaitility:awaitility
+  dependency-version: 4.4.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",27be1ac737756d4c34d63f1dd27c8a54f0ede4bd,19731,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Core: Unlink table metadata's last-updated timestamp from snapshot timestamp,- Build: Bump org.awaitility:awaitility from 4.4.0 to 4.4.1 (#19731) (Thanks dependabot[bot]!)
+apache/iceberg,27be1ac737756d4c34d63f1dd27c8a54f0ede4bd,27be1ac,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:30:22-08:00,GitHub,noreply@github.com,2026-12-27T10:30:22-08:00,Build: Bump com.google.errorprone:error_prone_annotations from 2.53.0 to 2.54.0 (#19732),"Build: Bump com.google.errorprone:error_prone_annotations
+
+Bumps [com.google.errorprone:error_prone_annotations](https://github.com/google/error-prone) from 2.53.0 to 2.54.0.
+- [Release notes](https://github.com/google/error-prone/releases)
+- [Commits](https://github.com/google/error-prone/compare/v2.53.0...v2.54.0)
+
+---
+updated-dependencies:
+- dependency-name: com.google.errorprone:error_prone_annotations
+  dependency-version: 2.54.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",3af126dd2b76d075c3efb8a87d2de1d18e67a9ac,19732,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump com.google.errorprone:error_prone_annotations from 2.53.0 to 2.54.0 (#19732) (Thanks dependabot[bot]!)
+apache/iceberg,a035a1cef665c13e18a3ea69ee440be2f4af7ba9,a035a1c,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T20:08:04-08:00,GitHub,noreply@github.com,2026-12-20T20:08:04-08:00,Build: Bump joda-time:joda-time from 2.15.1 to 2.15.2 (#19627),"Bumps [joda-time:joda-time](https://github.com/JodaOrg/joda-time) from 2.15.1 to 2.15.2.
+- [Release notes](https://github.com/JodaOrg/joda-time/releases)
+- [Changelog](https://github.com/JodaOrg/joda-time/blob/main/RELEASE-NOTES.txt)
+- [Commits](https://github.com/JodaOrg/joda-time/compare/v2.15.1...v2.15.2)
+
+---
+updated-dependencies:
+- dependency-name: joda-time:joda-time
+  dependency-version: 2.15.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a1066a468d3e648e2933fc3ff77f4a2577e5ec31,19627,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump joda-time:joda-time from 2.15.1 to 2.15.2 (#19627) (Thanks dependabot[bot]!)
+apache/iceberg,fd2f3b6b02b5d02ebf64dc756c8e16116ecf6497,fd2f3b6,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:16:58+01:00,GitHub,noreply@github.com,2026-12-20T09:16:58+01:00,Build: Bump io.netty:netty-buffer from 4.2.21.Final to 4.2.22.Final (#19625),"Bumps [io.netty:netty-buffer](https://github.com/netty/netty) from 4.2.21.Final to 4.2.22.Final.
+- [Release notes](https://github.com/netty/netty/releases)
+- [Commits](https://github.com/netty/netty/compare/netty-4.2.21.Final...netty-4.2.22.Final)
+
+---
+updated-dependencies:
+- dependency-name: io.netty:netty-buffer
+  dependency-version: 4.2.22.Final
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",76017fca3f1c8df4cafa9826b92523f12d9f742e,19625,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,AWS: Add scheduled refresh for the S3FileIO held storage credentials,- Build: Bump io.netty:netty-buffer from 4.2.21.Final to 4.2.22.Final (#19625) (Thanks dependabot[bot]!)
+apache/iceberg,76017fca3f1c8df4cafa9826b92523f12d9f742e,76017fc,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:16:53+01:00,GitHub,noreply@github.com,2026-12-20T09:16:53+01:00,Build: Bump at.yawk.lz4:lz4-java from 1.15.0 to 1.16.0 (#19624),"Bumps [at.yawk.lz4:lz4-java](https://github.com/yawkat/lz4-java) from 1.15.0 to 1.16.0.
+- [Release notes](https://github.com/yawkat/lz4-java/releases)
+- [Changelog](https://github.com/yawkat/lz4-java/blob/main/CHANGES.md)
+- [Commits](https://github.com/yawkat/lz4-java/compare/v1.15.0...v1.16.0)
+
+---
+updated-dependencies:
+- dependency-name: at.yawk.lz4:lz4-java
+  dependency-version: 1.16.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",aca6095b801cb5800600771a53b82a18c3150d79,19624,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump at.yawk.lz4:lz4-java from 1.15.0 to 1.16.0 (#19624) (Thanks dependabot[bot]!)
+apache/iceberg,aca6095b801cb5800600771a53b82a18c3150d79,aca6095,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:12:42+01:00,GitHub,noreply@github.com,2026-12-20T09:12:42+01:00,Build: Bump software.amazon.awssdk:bom from 2.60.0 to 2.60.4 (#19622),"Bumps software.amazon.awssdk:bom from 2.60.0 to 2.60.4.
+
+---
+updated-dependencies:
+- dependency-name: software.amazon.awssdk:bom
+  dependency-version: 2.60.4
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a57922ab93b8baab7aea9426ededdd09cc8edb49,19622,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump software.amazon.awssdk:bom from 2.60.0 to 2.60.4 (#19622) (Thanks dependabot[bot]!)
+apache/iceberg,a57922ab93b8baab7aea9426ededdd09cc8edb49,a57922a,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:08:26+01:00,GitHub,noreply@github.com,2026-12-20T09:08:26+01:00,Build: Bump delta-kernel from 4.4.1 to 4.5.0 (#19620),"Bumps `delta-kernel` from 4.4.1 to 4.5.0.
+
+Updates `io.delta:delta-kernel-api` from 4.4.1 to 4.5.0
+- [Release notes](https://github.com/delta-io/delta/releases)
+- [Commits](https://github.com/delta-io/delta/compare/v4.4.1...v4.5.0)
+
+Updates `io.delta:delta-kernel-defaults` from 4.4.1 to 4.5.0
+- [Release notes](https://github.com/delta-io/delta/releases)
+- [Commits](https://github.com/delta-io/delta/compare/v4.4.1...v4.5.0)
+
+---
+updated-dependencies:
+- dependency-name: io.delta:delta-kernel-api
+  dependency-version: 4.5.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+- dependency-name: io.delta:delta-kernel-defaults
+  dependency-version: 4.5.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",571cd0434123f994245f321541adb9fa517216d7,19620,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Fix Internal to Generic conversion of TIMESTAMP_NANO,- Build: Bump delta-kernel from 4.4.1 to 4.5.0 (#19620) (Thanks dependabot[bot]!)
+apache/iceberg,571cd0434123f994245f321541adb9fa517216d7,571cd04,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:05:14+01:00,GitHub,noreply@github.com,2026-12-20T09:05:14+01:00,Build: Bump org.apache.httpcomponents.client5:httpclient5 from 5.6.5 to 5.6.6 (#19618),"Build: Bump org.apache.httpcomponents.client5:httpclient5
+
+Bumps [org.apache.httpcomponents.client5:httpclient5](https://github.com/apache/httpcomponents-client) from 5.6.5 to 5.6.6.
+- [Changelog](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.6/RELEASE_NOTES.txt)
+- [Commits](https://github.com/apache/httpcomponents-client/compare/rel/v5.6.5...rel/v5.6.6)
+
+---
+updated-dependencies:
+- dependency-name: org.apache.httpcomponents.client5:httpclient5
+  dependency-version: 5.6.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",84c076246cbbd9074dddafd0bf7292d33d9deb1a,19618,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.apache.httpcomponents.client5:httpclient5 from 5.6.5 to 5.6.6 (#19618) (Thanks dependabot[bot]!)
+apache/iceberg,30ef4259af43ce8d48a666c2fb3e22a1e45b1c4a,30ef425,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T09:01:20+01:00,GitHub,noreply@github.com,2026-12-20T09:01:20+01:00,Build: Bump org.roaringbitmap:RoaringBitmap from 1.6.31 to 1.6.32 (#19616),"Bumps [org.roaringbitmap:RoaringBitmap](https://github.com/RoaringBitmap/RoaringBitmap) from 1.6.31 to 1.6.32.
+- [Release notes](https://github.com/RoaringBitmap/RoaringBitmap/releases)
+- [Commits](https://github.com/RoaringBitmap/RoaringBitmap/commits)
+
+---
+updated-dependencies:
+- dependency-name: org.roaringbitmap:RoaringBitmap
+  dependency-version: 1.6.32
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",a95d16dfc373bbced8160e62e1d406bc9dc51cee,19616,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.37; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.roaringbitmap:RoaringBitmap from 1.6.31 to 1.6.32 (#19616) (Thanks dependabot[bot]!)
+apache/iceberg,d2b75d8ab15fdec91f67c902c4c745e61ed3b369,d2b75d8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-19T22:08:00-08:00,GitHub,noreply@github.com,2026-12-19T22:08:00-08:00,Build: Bump the codeql-action group with 3 updates (#19614),"Bumps the codeql-action group with 3 updates: [github/codeql-action/init](https://github.com/github/codeql-action), [github/codeql-action/analyze](https://github.com/github/codeql-action) and [github/codeql-action/upload-sarif](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+Updates `github/codeql-action/analyze` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+Updates `github/codeql-action/upload-sarif` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/upload-sarif
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",9e2ff8ef8bf07e0435f37525cd815c688f155a07,19614,false,dependabot[bot],2,3,3,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- Build: Bump the codeql-action group with 3 updates (#19614) (Thanks dependabot[bot]!)
+apache/iceberg,9e2ff8ef8bf07e0435f37525cd815c688f155a07,9e2ff8e,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-19T22:07:26-08:00,GitHub,noreply@github.com,2026-12-19T22:07:26-08:00,Build: Bump datamodel-code-generator from 0.108.0 to 0.111.0 (#19612),"Bumps [datamodel-code-generator](https://github.com/datamodel-code-generator/datamodel-code-generator) from 0.108.0 to 0.111.0.
+- [Release notes](https://github.com/datamodel-code-generator/datamodel-code-generator/releases)
+- [Commits](https://github.com/datamodel-code-generator/datamodel-code-generator/compare/0.108.0...0.111.0)
+
+---
+updated-dependencies:
+- dependency-name: datamodel-code-generator
+  dependency-version: 0.111.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",d49ed39a5af3e57676e1516818e57ee189207535,19612,false,dependabot[bot],1,1,1,open-api,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.17; capped LanceDB boost for routine/low-signal commit,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- Build: Bump datamodel-code-generator from 0.108.0 to 0.111.0 (#19612) (Thanks dependabot[bot]!)
+apache/iceberg,d49ed39a5af3e57676e1516818e57ee189207535,d49ed39,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-19T22:07:02-08:00,GitHub,noreply@github.com,2026-12-19T22:07:02-08:00,Build: Bump net.snowflake:snowflake-jdbc from 4.4.1 to 4.4.2 (#19611),"Bumps [net.snowflake:snowflake-jdbc](https://github.com/snowflakedb/snowflake-jdbc) from 4.4.1 to 4.4.2.
+- [Release notes](https://github.com/snowflakedb/snowflake-jdbc/releases)
+- [Changelog](https://github.com/snowflakedb/snowflake-jdbc/blob/master/CHANGELOG.md)
+- [Commits](https://github.com/snowflakedb/snowflake-jdbc/compare/v4.4.1...v4.4.2)
+
+---
+updated-dependencies:
+- dependency-name: net.snowflake:snowflake-jdbc
+  dependency-version: 4.4.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",921060cd0a8a42aa4064d45626a1b3c974edb834,19611,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,https://github.com/apache/iceberg/milestone/59,- Build: Bump net.snowflake:snowflake-jdbc from 4.4.1 to 4.4.2 (#19611) (Thanks dependabot[bot]!)
+apache/iceberg,9950c190ee342f6eac3dd819236a58ecf100c0cb,9950c19,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:43:29-08:00,GitHub,noreply@github.com,2026-12-12T22:43:29-08:00,Build: Bump org.codehaus.jettison:jettison from 1.5.7 to 1.5.8 (#19504),"Bumps [org.codehaus.jettison:jettison](https://github.com/jettison-json/jettison) from 1.5.7 to 1.5.8.
+- [Release notes](https://github.com/jettison-json/jettison/releases)
+- [Commits](https://github.com/jettison-json/jettison/compare/jettison-1.5.7...jettison-1.5.8)
+
+---
+updated-dependencies:
+- dependency-name: org.codehaus.jettison:jettison
+  dependency-version: 1.5.8
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",2c25fe141a728de8dd04ce679b91b8c0dca84292,19504,false,dependabot[bot],1,1,1,kafka-connect,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- Build: Bump org.codehaus.jettison:jettison from 1.5.7 to 1.5.8 (#19504) (Thanks dependabot[bot]!)
+apache/iceberg,2c25fe141a728de8dd04ce679b91b8c0dca84292,2c25fe1,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:43:13-08:00,GitHub,noreply@github.com,2026-12-12T22:43:13-08:00,Build: Bump org.mock-server:mockserver-netty from 9.4.0 to 9.4.1 (#19502),"Bumps org.mock-server:mockserver-netty from 9.4.0 to 9.4.1.
+
+---
+updated-dependencies:
+- dependency-name: org.mock-server:mockserver-netty
+  dependency-version: 9.4.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",dff7d798660c01feddaca001617cd7a625369183,19502,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.26; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.mock-server:mockserver-netty from 9.4.0 to 9.4.1 (#19502) (Thanks dependabot[bot]!)
+apache/iceberg,dff7d798660c01feddaca001617cd7a625369183,dff7d79,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:42:58-08:00,GitHub,noreply@github.com,2026-12-12T22:42:58-08:00,Build: Bump jetty from 12.1.15 to 12.1.16 (#19500),"Bumps `jetty` from 12.1.15 to 12.1.16.
+
+Updates `org.eclipse.jetty.compression:jetty-compression-server` from 12.1.15 to 12.1.16
+
+Updates `org.eclipse.jetty.compression:jetty-compression-gzip` from 12.1.15 to 12.1.16
+
+Updates `org.eclipse.jetty.ee10:jetty-ee10-servlet` from 12.1.15 to 12.1.16
+
+---
+updated-dependencies:
+- dependency-name: org.eclipse.jetty.compression:jetty-compression-server
+  dependency-version: 12.1.16
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: org.eclipse.jetty.compression:jetty-compression-gzip
+  dependency-version: 12.1.16
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+- dependency-name: org.eclipse.jetty.ee10:jetty-ee10-servlet
+  dependency-version: 12.1.16
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",4a8fcf806d64cde3bc6391cf937ab264fb1e282a,19500,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump jetty from 12.1.15 to 12.1.16 (#19500) (Thanks dependabot[bot]!)
+apache/iceberg,4a8fcf806d64cde3bc6391cf937ab264fb1e282a,4a8fcf8,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:42:42-08:00,GitHub,noreply@github.com,2026-12-12T22:42:42-08:00,Build: Bump astral-sh/setup-uv from 10.4.0 to 10.4.2 (#19499),"Bumps [astral-sh/setup-uv](https://github.com/astral-sh/setup-uv) from 10.4.0 to 10.4.2.
+- [Release notes](https://github.com/astral-sh/setup-uv/releases)
+- [Commits](https://github.com/astral-sh/setup-uv/compare/1db35dd8eee11c5894872e0b383ae6c406cf738d...36300bab3f61b84e19f32b6bd26b7897f3c7e951)
+
+---
+updated-dependencies:
+- dependency-name: astral-sh/setup-uv
+  dependency-version: 10.4.2
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",19e8fcca498162aa4b073ff746d7cb71992fd13f,19499,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.29; capped LanceDB boost for routine/low-signal commit,Flink: Support Variant to Flink 2.1,- Build: Bump astral-sh/setup-uv from 10.4.0 to 10.4.2 (#19499) (Thanks dependabot[bot]!)
+apache/iceberg,19e8fcca498162aa4b073ff746d7cb71992fd13f,19e8fcc,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:42:22-08:00,GitHub,noreply@github.com,2026-12-12T22:42:22-08:00,Build: Bump datamodel-code-generator from 0.105.0 to 0.108.0 (#19498),"Bumps [datamodel-code-generator](https://github.com/datamodel-code-generator/datamodel-code-generator) from 0.105.0 to 0.108.0.
+- [Release notes](https://github.com/datamodel-code-generator/datamodel-code-generator/releases)
+- [Commits](https://github.com/datamodel-code-generator/datamodel-code-generator/compare/0.105.0...0.108.0)
+
+---
+updated-dependencies:
+- dependency-name: datamodel-code-generator
+  dependency-version: 0.108.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",7173b23b43561316f83e2e3f914d6e1a234d72a0,19498,false,dependabot[bot],1,1,1,open-api,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.18; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump datamodel-code-generator from 0.105.0 to 0.108.0 (#19498) (Thanks dependabot[bot]!)
+apache/iceberg,7173b23b43561316f83e2e3f914d6e1a234d72a0,7173b23,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-12T22:41:49-08:00,GitHub,noreply@github.com,2026-12-12T22:41:49-08:00,Build: Bump org.roaringbitmap:RoaringBitmap from 1.6.30 to 1.6.31 (#19505),"Bumps [org.roaringbitmap:RoaringBitmap](https://github.com/RoaringBitmap/RoaringBitmap) from 1.6.30 to 1.6.31.
+- [Release notes](https://github.com/RoaringBitmap/RoaringBitmap/releases)
+- [Commits](https://github.com/RoaringBitmap/RoaringBitmap/compare/1.6.30...1.6.31)
+
+---
+updated-dependencies:
+- dependency-name: org.roaringbitmap:RoaringBitmap
+  dependency-version: 1.6.31
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",f875c6ddde0a85b945ab7e0053d8f3f38199600e,19505,false,dependabot[bot],1,1,1,gradle,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.33; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump org.roaringbitmap:RoaringBitmap from 1.6.30 to 1.6.31 (#19505) (Thanks dependabot[bot]!)
+apache/iceberg,89039085a167cd430a7e28c8bceb6fbbbcc6d7bc,8903908,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T10:31:36-08:00,GitHub,noreply@github.com,2026-12-27T10:31:36-08:00,Build: Bump io.projectreactor:reactor-test from 3.9.0 to 3.9.1 (#19728),"Bumps [io.projectreactor:reactor-test](https://github.com/reactor/reactor-core) from 3.9.0 to 3.9.1.
+- [Release notes](https://github.com/reactor/reactor-core/releases)
+- [Commits](https://github.com/reactor/reactor-core/compare/v3.9.0...v3.9.1)
+
+---
+updated-dependencies:
+- dependency-name: io.projectreactor:reactor-test
+  dependency-version: 3.9.1
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",c95f8c78910c700e66048e67984728bdb14e9a9f,19728,false,dependabot[bot],1,1,1,gradle,-82,3,-79,base; co-authored; downrank bot; downrank dependency bump; downrank docs/tests/benchmarks; downrank routine build/deps; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,AWS: Add scheduled refresh for the S3FileIO held storage credentials,- Build: Bump io.projectreactor:reactor-test from 3.9.0 to 3.9.1 (#19728) (Thanks dependabot[bot]!)
+apache/iceberg,a327f21a36ba659cca36c476d9a47f935a49366c,a327f21,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-20T10:53:11-08:00,GitHub,noreply@github.com,2026-12-20T10:53:11-08:00,Build: Bump io.projectreactor:reactor-test from 3.8.7 to 3.9.0 (#19621),"Bumps [io.projectreactor:reactor-test](https://github.com/reactor/reactor-core) from 3.8.7 to 3.9.0.
+- [Release notes](https://github.com/reactor/reactor-core/releases)
+- [Commits](https://github.com/reactor/reactor-core/compare/v3.8.7...v3.9.0)
+
+---
+updated-dependencies:
+- dependency-name: io.projectreactor:reactor-test
+  dependency-version: 3.9.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",c62b38f5fa8e98194e471839e99392801ec56215,19621,false,dependabot[bot],1,1,1,gradle,-82,3,-79,base; co-authored; downrank bot; downrank dependency bump; downrank docs/tests/benchmarks; downrank routine build/deps; has PR number; LanceDB similarity 0.24; capped LanceDB boost for routine/low-signal commit,"Revert ""Move deleted files to Hadoop trash if configured """,- Build: Bump io.projectreactor:reactor-test from 3.8.7 to 3.9.0 (#19621) (Thanks dependabot[bot]!)

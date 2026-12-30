@@ -1,0 +1,474 @@
+repository,commit_sha,short_sha,author_name,author_email,author_date,committer_name,committer_email,committer_date,subject,body,parents,pr_number,is_merge_commit,co_authors,files_changed,insertions,deletions,top_level_paths,heuristic_score,lancedb_score,score,score_reasons,lancedb_match,summary_bullet
+apache/iceberg-cpp,48a10c7ffd12d049d27229527ae5606f14c985d7,48a10c7,Gang Wu,ustcwg@gmail.com,2026-12-10T17:19:47+08:00,GitHub,noreply@github.com,2026-12-10T17:19:47+08:00,fix(manifest): preserve temporal partition types on read (#1226),"A caller can pass a data file with an identity timestamp partition to `DeleteFileIndex::ForDataFile` and get `Mismatched partition tuples ((0), (0))` for a matching delete. The data file carries a timestamp literal, while the manifest reader decodes the same value as a long. Date partitions similarly come back as int literals, even though the partition field declares a date.
+
+Decode INT32 and INT64 partition values using the projected partition field type. Dates keep their day count, and time and timestamp fields keep their original microsecond or nanosecond count.
+
+The Avro manifest round-trip test checks both the logical type and the stored integer, including a date before the epoch and a timestamp of 1001 nanoseconds. Delete matching covers a v2 position delete and a v3 deletion vector, with an exact match and a one-microsecond mismatch.",4506dff0e792dfa795148b4621aba07c081ddf7b,1226,false,,3,61,20,src,99,7,106,"base; fix; important area: manifest; strategic: deletion vector, manifest, round-trip, v3; summary signal: deletion vector, round-trip; deletion vector signal; correctness signal; has PR number; LanceDB similarity 0.24",Core: Detect and merge duplicate DVs for a data file and merge them before committing,- fix(manifest): preserve temporal partition types on read (#1226) (Thanks Gang Wu!)
+apache/iceberg-cpp,8b40316427d81cc849956566810162059619717f,8b40316,Xinli Shang,xinlishang@gmail.com,2026-12-27T00:28:12+09:00,GitHub,noreply@github.com,2026-12-26T23:28:12+08:00,feat(encryption): add EncryptingFileIO (#1207),"EncryptingFileIO is the FileIO of an encrypted table: the catalog's
+FileIO paired with the table's EncryptionManager. Plain calls pass
+through unchanged (unencrypted files, and Parquet files, which are
+encrypted natively). AES GCM Stream files are handled as follows:
+
+- ForFile(io, key_metadata) / ForKeyMetadata(key_metadata): a decrypting
+  view for a file whose key metadata is known (manifests, Avro data
+  files, Puffin files). It wraps the raw file in an EncryptedInputFile
+  and decrypts it through EncryptionManager::Decrypt.
+- NewEncryptingOutputFile(path): wraps a new output file through
+  EncryptionManager::Encrypt and returns the EncryptedOutputFile, whose
+  key metadata the caller records once writing is complete. This mirrors
+  Java's EncryptingFileIO.newEncryptingOutputFile.
+
+The Arrow I/O adapter unwraps an EncryptingFileIO for plain reads and
+writes, so Arrow file systems keep their fast path.",5557a37c32d8e480edf5a908b89dd8fc2a0da75f,1207,false,,11,711,5,.github; src,88,6,94,"base; feature/api verb; strategic: catalog, encryption, manifest, puffin; community signal: fileio; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.18",Remove leaked transitive dependencies from Aliyun module runtime Jars,- feat(encryption): add EncryptingFileIO (#1207) (Thanks Xinli Shang!)
+apache/iceberg-cpp,993b072d7ad4ded5d7afcdc805fc4adf7000ad7b,993b072,Xiening Dai,xndai@users.noreply.github.com,2026-12-15T18:26:30-08:00,GitHub,noreply@github.com,2026-12-16T10:26:30+08:00,feat(util): add Mumbling bitmap writer (#1195),"Adds the write side of the [Mumbling bitmap format](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md) (a draft spec, apache/iceberg#16518) for v4 manifest deletion vectors (`manifest_info.dv`, `tracking.deleted_positions` and `tracking.replaced_positions`). It sits next to the reader from #1126 in `util/mumbling_bitmap_internal.h`.
+
+`MutableMumblingBitmap` matches Java's `MutableBitmap` (apache/iceberg#18138):
+- `Set(pos)` adds a position and reports whether it was new.
+- `Merge(view)` adds every position of an existing bitmap.
+- `Serialize()` writes format version 1.
+
+As in Java, containers with fewer than 32 positions are written sparse and the rest dense. `EncodePforBytes()` picks the PFOR bit widths ([Appendix A](https://github.com/apache/iceberg/blob/main/format/mumbling-spec.md#appendix-a-pfor-encoding-for-unsigned-bytes)) the way the Java encoder does, so the output matches Java byte for byte.
+
+Tests check the output against the Java-generated fixtures from #1126 (130 PFOR vectors and 6 bitmaps). They also round-trip empty, contiguous, clustered, random and maximum-size bitmaps through `MumblingBitmapView`, and cover merging bitmaps of different sizes and invalid positions. `BM_PforEncode`, `BM_Set` and `BM_Serialize` are added to `mumbling_bitmap_benchmark`.
+
+Benchmark against the Java writer on the same positions (Release; gcc-14 with Google Benchmark, JDK 17 with JMH; Xeon Platinum 8175M):
+
+| Operation | C++ | Java |
+|---|---:|---:|
+| `Set` 100,000 random positions | 0.92 ms | 6.85 ms |
+| `Set` all 2,097,152 positions | 16.2 ms | 120 ms |
+| `Serialize`, 1,000 random positions | 47 µs | 62 µs |
+| `Serialize`, 100,000 random positions | 594 µs | 428 µs |
+| `Serialize`, all 2,097,152 positions | 34 µs | 247 µs |
+
+C++ keeps each container as a bit set, so `Set` is constant-time but writing a sparse container needs a bit scan. Java keeps sparse containers as sorted lists, which is why it serializes the random 100,000-position bitmap faster.",7190c2bfc4c8fb542c862da2ca42f1db367fd11c,1195,false,,4,664,4,src,73,11,84,"base; feature/api verb; strategic: clustered, deletion vector, manifest, round-trip, v4; summary signal: clustered, round-trip; medium churn; has PR number; LanceDB similarity 0.36",REST Spec: Add unregister table endpoint,- feat(util): add Mumbling bitmap writer (#1195) (Thanks Xiening Dai!)
+apache/iceberg-cpp,9709606e8f5056e267d3c5e1f1d935052ed74399,9709606,wzhuo,wngzhuo@gmail.com,2026-12-16T14:38:25+08:00,GitHub,noreply@github.com,2026-12-16T14:38:25+08:00,fix: index added delete files per snapshot for DV validation (#1240),"Building one DeleteFileIndex over the whole validation window fails with
+""Can't index multiple DVs for <path>"" when a data file is referenced by a
+replacement deletion vector in more than one snapshot. DeleteFileIndex allows
+at most one DV per data file, which holds within a snapshot but not across
+snapshots.
+
+Build one index per snapshot in validation-history order and check every index
+in ValidateNoNewDeletesForDataFiles. ValidateNoNewDeleteFiles aggregates the
+referenced delete files across indexes, deduplicating by path while preserving
+first-seen order. This mirrors Java's addedDeleteFilesIndexedPerSnapshot.
+
+Remove the now-unused AddedDeleteFiles, which could only express the
+single-index behavior, and consolidate the location-formatting helpers.",272b3491e429e43853e231fd99801341bb569abd,1240,false,,3,238,152,src,76,7,83,base; fix; strategic: deletion vector; summary signal: deletion vector; deletion vector signal; medium churn; has PR number; LanceDB similarity 0.23,Fix incorrect partition bounds calculation in manifest on deletion,- fix: index added delete files per snapshot for DV validation (#1240) (Thanks wzhuo!)
+apache/iceberg-cpp,657fcd568424fcb11376fd1c9bbb5ff9fbcc70b8,657fcd5,Junwang Zhao,zhjwpku@gmail.com,2026-12-27T08:15:48+08:00,GitHub,noreply@github.com,2026-12-27T08:15:48+08:00,feat(rest): retry transient HTTP failures in the REST client (#1060),"feat(rest): retry transient HTTP failures in the REST client (#1060)
+
+A transient HTTP failure currently fails a REST catalog operation on the
+first attempt. Retrying a commit or a delete blindly can also hide an
+unknown outcome or remove a table recreated under the same name.
+
+Authenticate once and reuse the same request across synchronous
+cpr::Session attempts. Keep the existing connection and per-attempt
+timeout behavior.
+
+- GET and HEAD retry HTTP 408, 429, 500, 502, 503 and 504, and retry
+  recoverable I/O failures that occur before the final response headers
+  are complete.
+- POST retries only HTTP 429. A 503 with Retry-After still reaches the
+  error handler as an unknown commit outcome.
+- DELETE and form POSTs run once. OAuth token refresh manages its own
+  retries.
+- Status retries honor Retry-After or use exponential backoff with
+  jitter. I/O retries have no delay. Rejected proxy CONNECT responses
+  are not retried.
+
+Read rest.client.max-retries and rest.client.user-agent from catalog
+properties. The default retry limit is 5. Reject a table UUID change
+when refreshing metadata so a commit retry cannot apply updates to a
+replacement table.",d33007c0c6d6e67b6f233f8c0aeb655328345eb4,1060,false,,17,1286,356,mkdocs; src,72,10,82,"base; fix; important area: rest; strategic: catalog, occ; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.33",GCP: Add service account impersonation support for BigQueryMetastoreCatalog <Joy Haldar>,- feat(rest): retry transient HTTP failures in the REST client (#1060) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,902024ea5be5e02f024c32a2c4bd9efc01a5ccbb,902024e,Gang Wu,ustcwg@gmail.com,2026-12-17T13:34:58+08:00,GitHub,noreply@github.com,2026-12-17T13:34:58+08:00,fix: use deletion vector sizes in snapshot summaries (#1255),,9709606e8f5056e267d3c5e1f1d935052ed74399,1255,false,,2,24,10,src,72,7,79,base; fix; strategic: deletion vector; summary signal: deletion vector; deletion vector signal; has PR number; LanceDB similarity 0.23,"Core, REST: Add support for overwrite in RegisterTableRequest",- fix: use deletion vector sizes in snapshot summaries (#1255) (Thanks Gang Wu!)
+apache/iceberg-cpp,65a1c4436577f502511a6d141784b4a4f31687ba,65a1c44,Gang Wu,ustcwg@gmail.com,2026-12-24T22:57:30+08:00,GitHub,noreply@github.com,2026-12-24T22:57:30+08:00,feat(cli): add a basic iceberg-cli tool (#1274),,8ae3a11edae8e8a7cc841040323e29c09155b26a,1274,false,,16,1216,3,.github; CMakeLists.txt; README.md; tools,69,5,74,base; feature/api verb; important area: cli; medium file count; large churn; multi-area change; has PR number; LanceDB similarity 0.17,Fix NPE in `ParquetAvroWriter` when schema contains variant type,- feat(cli): add a basic iceberg-cli tool (#1274) (Thanks Gang Wu!)
+apache/iceberg-cpp,1facd6fc891dc4f67f00b332ca2e6c34988411be,1facd6f,Manu Zhang,OwenZhang1990@gmail.com,2026-12-10T10:56:55+08:00,GitHub,noreply@github.com,2026-12-10T10:56:55+08:00,feat(io): add a weighted cache for immutable file content (#1174),,0059e99033ee2342c7ad6f588b857850c273cfa9,1174,false,,15,2427,95,src,64,8,72,base; feature/api verb; important area: io; medium file count; large churn; has PR number; LanceDB similarity 0.26,GCP: Add service account impersonation support for BigQueryMetastoreCatalog <Joy Haldar>,- feat(io): add a weighted cache for immutable file content (#1174) (Thanks Manu Zhang!)
+apache/iceberg-cpp,766d50aa3bae7d5178281b55e242ae4e1893c5d5,766d50a,Manu Zhang,OwenZhang1990@gmail.com,2026-12-16T11:06:37+08:00,GitHub,noreply@github.com,2026-12-16T11:06:37+08:00,feat(metadata): add format v4 table metadata foundations (#1070),"Support v4 table metadata creation, loading, upgrades, and JSON round trips with root-manifest snapshot references. Keep the default table version at 2 and preserve legacy snapshots. Require a provided absolute v4 table location.
+
+Validate v4 schemas and snapshots and expose root manifests in snapshot inspection.
+
+Co-authored-by: Codex <codex@openai.com>",993b072d7ad4ded5d7afcdc805fc4adf7000ad7b,1070,false,Codex,13,698,40,src,65,3,68,"base; feature/api verb; strategic: manifest, v4; medium file count; medium churn; co-authored; correctness signal; downrank routine build/deps; has PR number; LanceDB similarity 0.38; capped LanceDB boost for routine/low-signal commit",Core: v4 table metadata location should be optional,- feat(metadata): add format v4 table metadata foundations (#1070) (Thanks Manu Zhang!)
+apache/iceberg-cpp,e1711b1cd38f1de2b29c9b632b36c181cfe6e769,e1711b1,Gang Wu,ustcwg@gmail.com,2026-12-11T15:34:00+08:00,GitHub,noreply@github.com,2026-12-11T15:34:00+08:00,refactor: simplify the manifest content cache (#1224),"The manifest list already records the full length of each manifest.
+ContentCache currently opens a second input file to verify that length
+and carries the result across opens. Trust the supplied manifest length
+and only query storage when the caller omits it. If the size is
+unavailable, return the underlying input file so callers can still read.
+
+Delegate whole-file cache misses to FileIO::ReadFile. Use a memory
+stream for cached bytes and return the storage stream directly on
+fallback. This removes the length verification state and the special
+handling for nested cache adapters.
+
+Resolve ContentCacheProperties once at cache creation and retain only
+the two byte limits. Keep the process-wide registry private to
+ContentCache and document how table and file eviction work.
+
+Remove tests tied to the old hint and nesting behavior. Cover size
+lookup failures, clearing the cache during a read, and releasing
+evicted bytes when the last reader closes.",5d083d5e1571f7da74b56860ebd501cb91c9cf2f,1224,false,,4,362,697,src,58,10,68,"base; strategic: manifest, storage; community signal: fileio; large churn; has PR number; LanceDB similarity 0.34",OpenAPI: Promote the S3 signing endpoint to the main spec,- refactor: simplify the manifest content cache (#1224) (Thanks Gang Wu!)
+apache/iceberg-cpp,5557a37c32d8e480edf5a908b89dd8fc2a0da75f,5557a37,wzhuo,wngzhuo@gmail.com,2026-12-26T23:21:56+08:00,GitHub,noreply@github.com,2026-12-26T23:21:56+08:00,fix: check fail-any-delete on filtered deleted files (#1258),"FailAnyDelete() pushed the strict-delete flag into both manifest filter managers,
+so the check ran while scanning entries. A manifest whose filtering result was
+cached from an earlier apply attempt skips ShouldDelete(), which could miss a
+deletion after the flag was enabled. The error also reported a partition path
+instead of the files Java reports.
+
+Keep the flag on MergingSnapshotUpdate and validate the data and delete managers'
+deleted-file sets after both FilterManifests() calls, before writing or merging
+manifests. Format locations deduplicated in first-seen order and use Java's
+distinct messages for data files and delete files. The manager-level
+FailAnyDelete() API remains for direct unit tests.
+
+Remove the ReplacePartitions translation that rewrote the error into a
+partition-conflict message; Java surfaces the delete error unchanged.",4681c91ebe058193fb067555514aa086910533ed,1258,false,,6,68,38,src,62,5,67,base; fix; strategic: manifest; community signal: manifest filter; medium file count; has PR number; LanceDB similarity 0.17,"Core, Hive: Detect if a view already exists when registering a table",- fix: check fail-any-delete on filtered deleted files (#1258) (Thanks wzhuo!)
+apache/iceberg-cpp,89d4cf91a6d574c576b16c7a46b7a86188cbed8c,89d4cf9,YangJie,yangjie01@baidu.com,2026-12-26T11:16:38-05:00,GitHub,noreply@github.com,2026-12-27T00:16:38+08:00,fix(catalog): return AlreadyExists when registering a duplicate table (#1282),,8b40316427d81cc849956566810162059619717f,1282,false,,2,24,4,src,55,8,63,base; fix; important area: catalog; strategic: catalog; has PR number; LanceDB similarity 0.26,"Core, Hive: Detect if a view already exists when registering a table",- fix(catalog): return AlreadyExists when registering a duplicate table (#1282) (Thanks YangJie!)
+apache/iceberg-cpp,b06b5f8cb111d142ad44c51645ac9e52ade772ab,b06b5f8,Manu Zhang,OwenZhang1990@gmail.com,2026-12-27T23:16:13+08:00,GitHub,noreply@github.com,2026-12-27T23:16:13+08:00,fix(manifest): decode UUID and fixed partition values (#1287),,48d30fad49a388a50003f804a0d77cc030ff5511,1287,false,,2,46,0,src,55,7,62,base; fix; important area: manifest; strategic: manifest; has PR number; LanceDB similarity 0.24,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- fix(manifest): decode UUID and fixed partition values (#1287) (Thanks Manu Zhang!)
+apache/iceberg-cpp,7f3c214131bb274f8db56837e765678c02499cb2,7f3c214,Gang Wu,ustcwg@gmail.com,2026-12-21T14:05:54+08:00,GitHub,noreply@github.com,2026-12-21T14:05:54+08:00,fix(rest): send the snapshots parameter only when configured (#1252),"The Iceberg REST API defaults to all snapshots. Some catalogs reject the
+explicit snapshots=all parameter, so only send snapshots=refs when
+requested.",2b437403b58a80b127e91e0f6991544f8e194c3d,1252,false,,2,22,4,src,55,5,60,base; fix; important area: rest; strategic: catalog; has PR number; LanceDB similarity 0.18,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(rest): send the snapshots parameter only when configured (#1252) (Thanks Gang Wu!)
+apache/iceberg-cpp,0c6cbbdd986758328ff2e68cce242b70abbd5d05,0c6cbbd,wzhuo,wngzhuo@gmail.com,2026-12-28T00:00:51+08:00,GitHub,noreply@github.com,2026-12-28T00:00:51+08:00,refactor: extract ReachableFileUtil from ExpireSnapshots (#1214),"Move the logic that locates files reachable from table metadata into a
+standalone ReachableFileUtil, so later maintenance actions can reuse it.
+The refactor preserves the existing cleanup behavior.
+
+Add ReachableFileUtil with:
+- MetadataFileLocations, ManifestListLocations and StatisticsFilesLocations
+  to collect the metadata, manifest list and statistics files of a table.
+  MetadataFileLocations can follow the metadata log into previous metadata
+  files when recursive is set.
+- ReachableManifests and ManifestsForSnapshots to read manifest lists and
+  deduplicate the manifests they reference by path.
+- LiveFileLocations and LiveFileLocationsForManifests to read the live
+  data and delete file paths of manifests, resolving each manifest's own
+  partition spec instead of building a map of all specs.
+
+ExpireSnapshots' reachable cleanup now reads manifests and live files
+through ReachableFileUtil, and its incremental cleanup resolves a single
+partition spec per manifest instead of all specs.",b06b5f8cb111d142ad44c51645ac9e52ade772ab,1214,false,,7,563,51,src,52,6,58,"base; strategic: maintenance, manifest; summary signal: maintenance; medium file count; medium churn; has PR number; LanceDB similarity 0.20",OpenAPI: Promote the S3 signing endpoint to the main spec,- refactor: extract ReachableFileUtil from ExpireSnapshots (#1214) (Thanks wzhuo!)
+apache/iceberg-cpp,ed57d4f8d6f7416ce5481c54f0c5c56386b84176,ed57d4f,Hyeonho Kim,jwalag87@gmail.com,2026-12-25T15:17:49+09:00,GitHub,noreply@github.com,2026-12-25T14:17:49+08:00,fix: allow missing field id when version is 1 and partition specs (#1272),"### Rationale for this change
+
+### What changes are included in this PR?
+
+In the v1, partition-specs can exist and field-id is optional. But current implementation ignore that field-id is optional in the v1. So my changes makes field-id is optional.
+
+As spec said, I assigned empty field-id starting from 1000.
+
+Additionally, I added validation of assigning field-id. current implementation doesn't.
+
+We can't distinguish field-id is valid or not. We can't decide what is valid between assigned field-id and. stored field-id. So I propose all partition specs has spec-id or all empty is valid.
+
+ref: [spec](https://iceberg.apache.org/spec/#partition-specs)
+
+#### Alternatives Considered
+
+I considered adding new field ""allow_field_id_missing"" to ""PartitionSpecFromJson"" like already did.
+But it is easy to misused. Because ""PartitionSpecFromJson"" is used other place. And later other place can use this.
+
+### How were these changes tested?
+
+Adding new test cases.
+
+### Are there any user-facing changes?
+
+Yes, When v1 partition spec has no field-id, it is ok after merged.
+
+### Was AI used for this PR?
+
+Opus 5.6.
+
+Finding source code, review code and review design how to fix. generate test code and comments.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",65a1c4436577f502511a6d141784b4a4f31687ba,1272,false,,2,206,31,src,49,6,55,base; feature/api verb; fix; medium churn; has PR number; LanceDB similarity 0.20,Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- fix: allow missing field id when version is 1 and partition specs (#1272) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,8d812906663a33bfd30a4abee4b951678a3ea263,8d81290,kamcheungting-db,91572897+kamcheungting-db@users.noreply.github.com,2026-12-09T07:46:00-08:00,GitHub,noreply@github.com,2026-12-09T23:46:00+08:00,feat(view): add metadata JSON serialization (#1196),,d5ecfcc6ee0c549c2038a7f39d8dbfc3909ef2a5,1196,false,,17,1915,182,src,49,6,55,base; feature/api verb; medium file count; large churn; has PR number; LanceDB similarity 0.22,Spark: Add Spark app name to env context <Stas Pak>,- feat(view): add metadata JSON serialization (#1196) (Thanks kamcheungting-db!)
+apache/iceberg-cpp,d5ecfcc6ee0c549c2038a7f39d8dbfc3909ef2a5,d5ecfcc,Hyeonho Kim,lani@daangn.com,2026-12-09T09:42:02+09:00,GitHub,noreply@github.com,2026-12-09T08:42:02+08:00,feat: puffin zstd compression/decompression (#1198),,2f392e72263b026b7a2ee8470260c6016d067d5e,1198,false,,15,637,17,README.md; cmake_modules; dev; mkdocs; src,45,6,51,base; strategic: puffin; medium file count; medium churn; multi-area change; has PR number; LanceDB similarity 0.21,REST Spec: Add unregister table endpoint,- feat: puffin zstd compression/decompression (#1198) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,2b437403b58a80b127e91e0f6991544f8e194c3d,2b43740,Manu Zhang,OwenZhang1990@gmail.com,2026-12-21T13:57:03+08:00,GitHub,noreply@github.com,2026-12-21T13:57:03+08:00,ci: add on-demand source archive RAT audit (#1246),,54a34457b7fc55f5dd8789d95493d7fb85435f73,1246,false,,3,51,2,.github; mkdocs,42,6,48,base; feature/api verb; multi-area change; has PR number; LanceDB similarity 0.21,"API, Core: Add overwrite-aware table registration",- ci: add on-demand source archive RAT audit (#1246) (Thanks Manu Zhang!)
+apache/iceberg-cpp,f84a645538e056a87dca89c5bb17bb6ff5e83705,f84a645,Manu Zhang,OwenZhang1990@gmail.com,2026-12-29T14:26:20+08:00,GitHub,noreply@github.com,2026-12-29T14:26:20+08:00,fix(avro): skip unmapped record fields during projection (#1109),"Keep unmapped fields in file order so the decoder can skip them.
+Only match fields with IDs during struct projection, preserving
+identity partition precedence and validation for projected lists and maps.
+
+Share ID lookup and parsing; preserve malformed attribute errors.
+Exercise both readers with an unmapped column between mapped fields
+and with a projected sibling of an incomplete array-backed map.
+
+Co-authored-by: Codex <codex@openai.com>",36f45921f8a20c49737cb8dfe995acd04c3469f2,1109,false,Codex,3,201,57,src,39,8,47,base; fix; medium churn; co-authored; correctness signal; has PR number; LanceDB similarity 0.28,Spark: Backport: Add ExecutorService support to RewriteTablePath,- fix(avro): skip unmapped record fields during projection (#1109) (Thanks Manu Zhang!)
+apache/iceberg-cpp,4681c91ebe058193fb067555514aa086910533ed,4681c91,YangJie,yangjie01@baidu.com,2026-12-26T04:25:30-05:00,GitHub,noreply@github.com,2026-12-26T17:25:30+08:00,fix(metadata): keep the partition spec when replaying a staged create (#1279),"### Rationale for this change
+
+A partitioned table created through `StageCreateTable` and `Commit()` ends up unpartitioned, with no error. When a create transaction starts, `ChangesForCreate` keeps the table's spec only if its spec id is not the initial id, but a new table's spec always has the initial id, so it is always replaced with `PartitionSpec::Unpartitioned()`. Every catalog's staged create goes through this path, and the REST catalog sends the unpartitioned spec to the server.
+
+Closes #1278.
+
+### What changes are included in this PR?
+
+`ChangesForCreate` now keeps the spec when `!spec->IsUnpartitioned()`, matching Java's [`RESTSessionCatalog.createChanges`](https://github.com/apache/iceberg/blob/main/core/src/main/java/org/apache/iceberg/rest/RESTSessionCatalog.java), which checks `spec.isPartitioned()`. A spec made only of void transforms still becomes unpartitioned, as before and as in Java.
+
+### How were these changes tested?
+
+`InMemoryCatalogTest.StageCreatePartitionedTable` stages a table partitioned by `bucket(8, x)`, commits it, reloads it, and checks that the committed spec equals the requested one (spec id, source id, field id, name and transform) and that `last_partition_id` is 1000. On main the reloaded spec is unpartitioned and `last_partition_id` is 999.
+
+### Are there any user-facing changes?
+
+Staged creates now keep the requested partition spec. Tables already created this way are not changed.",ed57d4f8d6f7416ce5481c54f0c5c56386b84176,1279,false,,2,27,1,src,40,6,46,base; fix; strategic: catalog; has PR number; LanceDB similarity 0.20,Introduce foundational types for V4 manifest support,- fix(metadata): keep the partition spec when replaying a staged create (#1279) (Thanks YangJie!)
+apache/iceberg-cpp,8ae3a11edae8e8a7cc841040323e29c09155b26a,8ae3a11,YangJie,yangjie01@baidu.com,2026-12-23T10:54:56-05:00,GitHub,noreply@github.com,2026-12-23T23:54:56+08:00,fix(expression): preserve transform predicates on identity partitions (#1239),"Transform::Project and Transform::ProjectStrict dispatched identity
+partition fields straight to IdentityProject without the Term::Kind::
+kTransform guard the bucket/truncate/temporal branches have, so a row
+filter on a transform of a source column (e.g. truncate(i,10) = 10)
+was rewritten as a predicate on the raw partition value i. The
+inclusive projection then skipped partitions that contain matching rows
+(truncate(i,10)=10 wrongly constrained i==10, dropping i=11..19), and
+the strict projection accepted files whose rows do not all match.
+Guard the identity branches like their siblings: project only when the
+term's transform is also identity, otherwise no projection (inclusive
+keeps all partitions, strict contributes nothing).
+
+Note: Iceberg Java's Identity.project has the same unguarded rewrite on
+main; this fix is a deliberate divergence, not a port. Matching
+transforms (identity(identity(x))) still project via RemoveTransform,
+which is byte-identical to IdentityProject for that case.",94cc03044451060eb5c36a7912cd37d50145cfae,1239,false,,8,161,115,src,40,6,46,base; fix; medium file count; medium churn; correctness signal; has PR number; LanceDB similarity 0.20,"Core, Spark: add the comment table property key",- fix(expression): preserve transform predicates on identity partitions (#1239) (Thanks YangJie!)
+apache/iceberg-cpp,7190c2bfc4c8fb542c862da2ca42f1db367fd11c,7190c2b,Junwang Zhao,zhjwpku@gmail.com,2026-12-16T10:07:00+08:00,GitHub,noreply@github.com,2026-12-16T10:07:00+08:00,chore: add a pull request template (#1211),"Add a PR template to help contributors explain the motivation,
+changes, tests, and user-facing impact of their PRs.
+
+Also ask contributors to disclose AI usage and indicate who
+reviewed the changes before submission.",bab66b695fb1f96fa3aee71d97fcc804162422f1,1211,false,,1,29,0,.github,37,7,44,base; feature/api verb; has PR number; LanceDB similarity 0.25,Kafka Connect: Fix CVE-2025-67721 in io.airlift:aircompressor by bumping to 2.0.3,- chore: add a pull request template (#1211) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,36f45921f8a20c49737cb8dfe995acd04c3469f2,36f4592,Manu Zhang,OwenZhang1990@gmail.com,2026-12-28T17:49:42+08:00,GitHub,noreply@github.com,2026-12-28T17:49:42+08:00,fix(avro): preserve map encodings when applying name mappings (#1283),"### Rationale for this change
+
+The Avro reader can reject a map in a file without field IDs even when the name mapping is complete. Rebuilding the schema adds a duplicate string key to native maps and drops the `map` logical type from arrays of key-value records.
+
+### What changes are included in this PR?
+
+- For native maps, keep the string key that Avro creates, add only the value node and store `key-id` and `value-id` together where projection reads them.
+- For array-backed maps, preserve the logical type so projection recognizes the entries as key-value pairs.
+
+### How were these changes tested?
+
+- `ApplyNameMappingToMap` and `ApplyNameMappingToArrayBackedMap` verify the rebuilt schemas and project both encodings.
+- `ReadNestedFieldsWithNameMappingWithoutFieldIds` reads populated and empty maps alongside structs and lists with both reader implementations.
+- `RejectMapWithUnmappedKeyOrValue` and `RejectArrayBackedMapWithUnmappedValue` check that a projected map with an incomplete child mapping still fails.
+
+### Are there any user-facing changes?
+
+Scans can read both map encodings from imported Avro files with complete name mappings.
+
+### Was AI used for this PR?
+
+Yes. AI generated the initial code. Codex helped revise it, write regression tests, run validation and draft this description.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",42bc77feb1e437fce94c50a648f8d805990b4724,1283,false,,3,273,15,src,36,7,43,base; fix; medium churn; correctness signal; has PR number; LanceDB similarity 0.24,"API, Spark: Optimize NOT IN and != predicate evaluation for fields containing a single-value <Joy Haldar>",- fix(avro): preserve map encodings when applying name mappings (#1283) (Thanks Manu Zhang!)
+apache/iceberg-cpp,284e2e6bbb231aca6b6ce6d1a222aa988edc9f26,284e2e6,wzhuo,wngzhuo@gmail.com,2026-12-27T17:15:24+08:00,GitHub,noreply@github.com,2026-12-27T17:15:24+08:00,perf: read the parent manifest list once per Apply (#1269),Share a SnapshotReader between data and delete filtering and pass manifest spans instead of temporary vectors of pointers. Verify that required-delete validation still runs with an empty manifest span.,657fcd568424fcb11376fd1c9bbb5ff9fbcc70b8,1269,false,,5,73,82,src,36,7,43,base; strategic: manifest; medium file count; has PR number; LanceDB similarity 0.23,Include key metadata in manifest tables (Spark 4.1),- perf: read the parent manifest list once per Apply (#1269) (Thanks wzhuo!)
+apache/iceberg-cpp,d33007c0c6d6e67b6f233f8c0aeb655328345eb4,d33007c,Gang Wu,ustcwg@gmail.com,2026-12-27T08:09:38+08:00,GitHub,noreply@github.com,2026-12-27T08:09:38+08:00,refactor(encryption)!: simplify the EncryptingFileIO API (#1285),"Follow-up to #1207. Validate both arguments in Combine and keep the
+downcast local to the Arrow adapter.",89d4cf91a6d574c576b16c7a46b7a86188cbed8c,1285,false,,5,70,66,src,36,6,42,base; strategic: encryption; medium file count; has PR number; LanceDB similarity 0.21,OpenAPI: Promote the S3 signing endpoint to the main spec,- refactor(encryption)!: simplify the EncryptingFileIO API (#1285) (Thanks Gang Wu!)
+apache/iceberg-cpp,0059e99033ee2342c7ad6f588b857850c273cfa9,0059e99,wzhuo,wngzhuo@gmail.com,2026-12-10T10:13:10+08:00,GitHub,noreply@github.com,2026-12-10T10:13:10+08:00,fix(rest): use the Iceberg pagination query parameter (#1213),,8d812906663a33bfd30a4abee4b951678a3ea263,1213,false,,3,76,31,src,35,6,41,base; fix; important area: rest; has PR number; LanceDB similarity 0.21,REST Spec: Add unregister table endpoint,- fix(rest): use the Iceberg pagination query parameter (#1213) (Thanks wzhuo!)
+apache/iceberg-cpp,272b3491e429e43853e231fd99801341bb569abd,272b349,Junwang Zhao,zhjwpku@gmail.com,2026-12-16T12:59:13+08:00,GitHub,noreply@github.com,2026-12-16T12:59:13+08:00,chore: exclude the PR template from RAT checks (#1250),"The PR template added in #1211 has no license header, so the RAT check
+fails when auditing the release archive. Exclude only the template to
+keep the rest of .github covered.",766d50aa3bae7d5178281b55e242ae4e1893c5d5,1250,false,,1,1,0,dev,32,8,40,base; release/security/notice signal; has PR number; LanceDB similarity 0.25,OpenAPI: Promote the S3 signing endpoint to the main spec,- chore: exclude the PR template from RAT checks (#1250) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,4c1e3e2374af7756147b6d0a35118b758502d293,4c1e3e2,Gang Wu,ustcwg@gmail.com,2026-12-14T10:08:03+08:00,GitHub,noreply@github.com,2026-12-14T10:08:03+08:00,fix: Preserve field defaults during schema projection (#1241),"When `Schema::Select` or `Schema::Project` prunes a sibling column, it drops the retained field's initial and write defaults. Selecting a newly added optional column from an older Parquet file can then return null for every row.
+
+Use `SchemaField::WithType` when rebuilding struct, list, and map fields so the projected fields retain their metadata.",9d773b26a9185e065815011004acfef16c405cd9,1241,false,,4,44,18,src,32,5,37,base; fix; correctness signal; has PR number; LanceDB similarity 0.18,"API, Core: Add FileIO to Scan API",- fix: Preserve field defaults during schema projection (#1241) (Thanks Gang Wu!)
+apache/iceberg-cpp,e44e8dd2f7517a59ad2cfa87893727ad738b445f,e44e8dd,Hyeonho Kim,lani@daangn.com,2026-12-17T16:05:44+09:00,GitHub,noreply@github.com,2026-12-17T15:05:44+08:00,fix: rename column with properties (#1254),,902024ea5be5e02f024c32a2c4bd9efc01a5ccbb,1254,false,,9,265,1,src,28,7,35,base; fix; medium file count; medium churn; has PR number; LanceDB similarity 0.24,AWS: Merge catalog properties with properties prefixed with client.credentials-provider. <Thomas Powell>,- fix: rename column with properties (#1254) (Thanks Hyeonho Kim!)
+apache/iceberg-cpp,42bc77feb1e437fce94c50a648f8d805990b4724,42bc77f,Manu Zhang,OwenZhang1990@gmail.com,2026-12-28T17:35:02+08:00,GitHub,noreply@github.com,2026-12-28T17:35:02+08:00,fix(avro): consume null union branches in the direct decoder (#1284),"Advance the resolving decoder past a null union branch before reading
+the next field. Cover a nullable name followed by a required ID using
+a complete name mapping in both reader modes.
+
+Co-authored-by: Codex <codex@openai.com>",e95ca6d2503df8953a53fe328a888d2465b21fc4,1284,false,Codex,2,33,0,src,23,6,29,base; fix; co-authored; has PR number; LanceDB similarity 0.20,"API, Core: Add FileIO to Scan API",- fix(avro): consume null union branches in the direct decoder (#1284) (Thanks Manu Zhang!)
+apache/iceberg-cpp,d39207af5933098497b7b580834b3c511f53fb71,d39207a,Manu Zhang,OwenZhang1990@gmail.com,2026-12-23T23:30:39+08:00,GitHub,noreply@github.com,2026-12-23T23:30:39+08:00,fix(metadata): require a table UUID starting with format v2 (#1230),"### Rationale for this change
+
+The Iceberg spec requires a table UUID starting in v2. Iceberg C++ could still load v2 and v3 metadata with an omitted or null `table-uuid`.
+
+### What changes are included in this PR?
+
+Shared table metadata validation enforces the UUID requirement. A v1 table without a UUID can still load. When it upgrades, the builder records `assign-uuid` before `upgrade-format-version` so the catalog receives both updates.
+
+### How were these changes tested?
+
+Regression tests cover omitted and null UUIDs in on-disk metadata across v1–v3, UUIDv7 generation on creation and upgrade, and retention of an existing UUIDv4 during an upgrade. All 343 tests in `table_test` and the applicable pre-commit hooks passed locally. GitHub skipped the checks on the current draft head.
+
+### Are there any user-facing changes?
+
+Reading or writing v2 and v3 metadata requires a table UUID. Automatically assigned table UUIDs use UUIDv7.
+
+### Was AI used for this PR?
+
+Codex assisted with implementation and testing and reviewed the changes.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",0730fd155170ba131711caecfd6a38b160078c97,1230,false,,4,68,6,src,25,3,28,"base; fix; strategic: catalog, v3, v4; downrank routine build/deps; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit",Kafka Connect: fix table UUID check,- fix(metadata): require a table UUID starting with format v2 (#1230) (Thanks Manu Zhang!)
+apache/iceberg-cpp,d25cddf84ff4bfc878fdca400f03f776b8e1830a,d25cddf,Gang Wu,ustcwg@gmail.com,2026-12-17T16:38:43+08:00,GitHub,noreply@github.com,2026-12-17T16:38:43+08:00,refactor(metadata)!: separate snapshot validation from format checks (#1251),"A table upgraded to v4 can retain snapshots with manifest lists. Only
+the builder knows when a snapshot is being added and must have a root
+manifest. Check that requirement in AddSnapshot and reject roots on
+older tables before changing the builder state.
+
+Let Snapshot validate its own fields without a table version. Reuse
+those checks when parsing legacy snapshots so an invalid added-rows
+still fails before it can be discarded.
+
+Group the minimum format versions in constants.h. Skip identifier
+fields when parsing v4 schemas to avoid copying each schema just to
+remove one field.",32f196cac00af78451acf404dcfa8324af3e389d,1251,false,,10,114,134,src,25,3,28,"base; strategic: manifest, v4; medium file count; medium churn; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit",Include key metadata in manifest tables (Spark 4.1),- refactor(metadata)!: separate snapshot validation from format checks (#1251) (Thanks Gang Wu!)
+apache/iceberg-cpp,effe0bf34b9c8a6dc909d7b9fe9790740f60781e,effe0bf,Junwang Zhao,zhjwpku@gmail.com,2026-12-11T09:07:56+08:00,GitHub,noreply@github.com,2026-12-11T09:07:56+08:00,docs: add a downloads page for C++ releases (#1231),,95f121bae98f4c94c9572dc7f8d1fd5a937cc745,1231,false,,4,38,1,mkdocs,25,3,28,base; feature/api verb; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.30; capped LanceDB boost for routine/low-signal commit,GCP: Add service account impersonation support for BigQueryMetastoreCatalog <Joy Haldar>,- docs: add a downloads page for C++ releases (#1231) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,4e250342c28168c1cc047d0ec5f01ca07e967f66,4e25034,Junwang Zhao,zhjwpku@gmail.com,2026-12-29T01:11:04-08:00,GitHub,noreply@github.com,2026-12-29T17:11:04+08:00,fix: reject four-byte timestamp bounds during deserialization (#1157),"Reading epoch days as microseconds or nanoseconds can prune files
+that contain matching rows. Return NotSupported for four-byte
+timestamp and timestamp_ns bounds until date promotion is supported
+by schema updates and data file readers.
+
+Keep int-to-long promotion and report invalid widths for time and
+zoned timestamps. Leave the independent MIN/MAX changes out of this
+fix.",f84a645538e056a87dca89c5bb17bb6ff5e83705,1157,false,,3,40,8,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.24,Core: Add properties to InMemoryFileIO,- fix: reject four-byte timestamp bounds during deserialization (#1157) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,8332a267d7ec8bc96eb4ffe83d071af4004ba47c,8332a26,Gang Wu,ustcwg@gmail.com,2026-12-21T20:18:03+08:00,GitHub,noreply@github.com,2026-12-21T20:18:03+08:00,fix(scan): use the current schema when a snapshot has no schema ID (#1267),,7f3c214131bb274f8db56837e765678c02499cb2,1267,false,,2,26,1,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.23,Core: populate manifest created/replaced/kept count when commit a snapshot,- fix(scan): use the current schema when a snapshot has no schema ID (#1267) (Thanks Gang Wu!)
+apache/iceberg-cpp,4506dff0e792dfa795148b4621aba07c081ddf7b,4506dff,Haoxiang Meng,52441206+fairytale0828@users.noreply.github.com,2026-12-10T17:05:33+08:00,GitHub,noreply@github.com,2026-12-10T17:05:33+08:00,fix(parquet): validate Arrow list widths only for projected fields (#1219),,1ed335d30528fa10dae4e11a97b76ae4b2b740e0,1219,false,,2,137,21,src,20,7,27,base; fix; has PR number; LanceDB similarity 0.22,Add runtime dependency guard for all bundled shadow JAR artifacts,- fix(parquet): validate Arrow list widths only for projected fields (#1219) (Thanks Haoxiang Meng!)
+apache/iceberg-cpp,49ad2c89f6eba5ea75081414f2cb920fb12a3870,49ad2c8,Junwang Zhao,zhjwpku@gmail.com,2026-12-14T18:54:25+08:00,GitHub,noreply@github.com,2026-12-14T18:54:25+08:00,fix: reject column additions under fields deleted in the same update (#1244),"* fix: reject column additions under fields deleted in the same update
+
+UpdateSchema records an addition under its parent struct ID. For a list
+or map, this is the element or value ID. DeleteColumn records the ID
+of the field being removed. Comparing these IDs directly let an update
+add points.z and delete points in either order. Commit could then
+succeed and silently drop the new column.
+
+Walk the parent chain by field ID for both checks. Reject an addition
+when its parent or an ancestor is marked for deletion, and reject a
+deletion when the field contains a pending addition. Both checks use
+the existing builder errors so Apply and Commit report kValidationFailed.
+
+Cover both orders for lists, maps and nested structs, including explicit
+element and value paths. Reload the table after a failed Commit to check
+the schema ID, last-column-id and original fields. Before the fix, all
+10 conflicting combinations passed Apply and the invalid Commit succeeded.
+With the fix, all 140 UpdateSchema tests passed. The full table_update_test
+target had 1049 passes and 33 skips.
+
+Java reference: https://github.com/apache/iceberg/pull/19463
+AI assistance: OpenAI Codex (GPT-6) helped write the fix, regression
+tests and commit message.
+
+* test: use designated initializers for schema update paths",01f01dba9a1c9f2d2c03e853c21fefbc364b0d37,1244,false,,3,110,3,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.21,Spark 4.1: Fix async microbatch plan bugs,- fix: reject column additions under fields deleted in the same update (#1244) (Thanks Junwang Zhao!)
+apache/iceberg-cpp,9d773b26a9185e065815011004acfef16c405cd9,9d773b2,YangJie,yangjie01@baidu.com,2026-12-11T23:07:03+08:00,GitHub,noreply@github.com,2026-12-11T23:07:03+08:00,fix(scan): make snapshot pinning unavailable on incremental scan builders (#1236),"## What
+
+`UseSnapshot`, `UseRef` and `AsOfTime` were callable on incremental append and changelog scan builders, but incremental range resolution never reads the snapshot they set. A builder over A → B → C with `UseSnapshot(A)` built without error and planned the files of A, B and C. This PR removes the three methods from incremental builders. Java has the same split: they exist only on `TableScan` and `BatchScan`.
+
+Closes #1235.
+
+## How
+
+- The three methods get `requires(!IsIncrementalScan<ScanType>)`, the inverse of the `requires IsIncrementalScan<ScanType>` already on `FromSnapshot`, `ToSnapshot` and `UseBranch`. Because the check is at compile time, it also applies to `RestIncrementalAppendScanBuilder`, whose `Build()` override would skip a check placed in `TableScanBuilder::Build()`.
+- `IsIncrementalScan` now compares types with `std::same_as` instead of `std::is_base_of_v`. `Table::NewScan()` returns `DataTableScanBuilder` while `DataTableScan` is only forward-declared in `type_fwd.h`, and `is_base_of_v` on an incomplete type is a hard error. With the old concept, a file that includes only `table.h` could no longer call `NewScan()->UseSnapshot()`.
+
+Code that calls these methods on an incremental builder stops compiling. Those calls had no effect on the planned files.
+
+## Testing
+
+`incremental_append_scan_test.cc` adds compile-time checks:
+
+- the three methods exist on `DataTableScanBuilder` and do not exist on either incremental builder;
+- `IsIncrementalScan` and `HasUseSnapshot<TableScanBuilder<T>>` evaluate for a forward-declared `T`.
+
+Removing the constraints fails the six negative asserts. Restoring the `is_base_of_v` concept, or adding an `is_base_of_v` check to the `UseSnapshot` constraint, fails the forward-declared asserts with ""incomplete type used in type trait expression"".
+
+The fix, the tests and this description were written with Claude Opus. I reviewed the diff and the tests, reran the repro on main (`UseSnapshot(A)` on an incremental append scan over A → B → C plans the files of all three snapshots), and checked that a file including only `table.h` still compiles `NewScan()->UseSnapshot()`. One assumption to look at: `IsIncrementalScan` now matches the two incremental scan types by name, so a new incremental scan type has to be added there.",e1711b1cd38f1de2b29c9b632b36c181cfe6e769,1236,false,,3,66,10,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.19,"CI: Make CVE scan blocking on PRs, informational on main",- fix(scan): make snapshot pinning unavailable on incremental scan builders (#1236) (Thanks YangJie!)
+apache/iceberg-cpp,ea4e2a1b73ce5da17d076e0d707820f4ff30ec5e,ea4e2a1,wzhuo,wngzhuo@gmail.com,2026-12-10T15:32:59+08:00,GitHub,noreply@github.com,2026-12-10T15:32:59+08:00,fix: reject required unknown fields in Schema::Make (#1145),"The spec requires a field of type unknown to be optional and forbids an
+unknown map key. Schema::Validate already checked this, but only table
+metadata parsing and schema updates call it, so SchemaFromJson and other
+Schema::Make callers accepted such schemas.
+
+Run the nullability check in both Schema::Make overloads. Java does the
+same check when it constructs a NestedField.
+
+Closes #1141.",1facd6fc891dc4f67f00b332ca2e6c34988411be,1145,false,,3,47,1,src,20,6,26,base; fix; has PR number; LanceDB similarity 0.21,Flink: Support UUID type in Avro and Parquet readers and writers,- fix: reject required unknown fields in Schema::Make (#1145) (Thanks wzhuo!)
+apache/iceberg-cpp,32f196cac00af78451acf404dcfa8324af3e389d,32f196c,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2026-12-17T16:36:29+08:00,GitHub,noreply@github.com,2026-12-17T16:36:29+08:00,fix(metadata): validate current-snapshot-id and main branch consistency (#1223),,e44e8dd2f7517a59ad2cfa87893727ad738b445f,1223,false,,3,92,0,src,20,5,25,base; fix; has PR number; LanceDB similarity 0.17,Flink: Fix HashKeyGenerator SelectorKey cache ignoring writeParallelism and distributionMode,- fix(metadata): validate current-snapshot-id and main branch consistency (#1223) (Thanks 龙骑士k!)
+apache/iceberg-cpp,b8b48ba6a0d3ef3c9f9500b18e07496823dc5bcc,b8b48ba,Gang Wu,ustcwg@gmail.com,2026-12-11T13:58:40+08:00,GitHub,noreply@github.com,2026-12-11T13:58:40+08:00,ci: show individual module jobs in PR checks (#1234),"Today `/ci` jobs are hard to find while they run. Show the requested module in PR Checks and keep the existing path filters for automatic CI.
+
+On a README-only PR, all three entries skipped without a runner. `/ci aws` started only the AWS jobs. [Fork test](https://github.com/wgtmac/iceberg-cpp/pull/13/checks)",1e7bc4e9f2b18721a278873d4ba0e4218f7dbbad,1234,false,,7,168,61,.github,20,5,25,base; medium file count; medium churn; has PR number; LanceDB similarity 0.15,Core: Fix data loss in partial variant shredding,- ci: show individual module jobs in PR checks (#1234) (Thanks Gang Wu!)
+apache/iceberg-cpp,01f01dba9a1c9f2d2c03e853c21fefbc364b0d37,01f01db,Gang Wu,ustcwg@gmail.com,2026-12-14T17:19:54+08:00,GitHub,noreply@github.com,2026-12-14T17:19:54+08:00,fix(rest): build OAuth2 token type views on demand (#1247),,3fa1758e4f90d3dbce4a1c1fbaff8e7f22649a64,1247,false,,1,9,8,src,20,3,23,base; fix; important area: rest; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,OpenAPI: Add SetPartitionStatisticsUpdate/RemovePartitionStatisticsUpdate to TableUpdate,- fix(rest): build OAuth2 token type views on demand (#1247) (Thanks Gang Wu!)
+apache/iceberg-cpp,bab66b695fb1f96fa3aee71d97fcc804162422f1,bab66b6,Gang Wu,ustcwg@gmail.com,2026-12-14T22:33:09+08:00,GitHub,noreply@github.com,2026-12-14T22:33:09+08:00,revert(release): remove the extra artifact download before signing (#1248),"The extra download before signing was too slow during [0.5.0 RC1](https://github.com/apache/iceberg-cpp/actions/runs/49266520334). Even when resuming with the tarball and checksum already on disk, `release_rc.sh` downloads the entire Actions artifact again just to read its checksum.
+
+This reverts #1096 in full. The script still waits for the RC workflow to succeed, but it no longer checks the run identity against the tag and commit or compares the release files with the workflow checksum before signing.",49ad2c89f6eba5ea75081414f2cb920fb12a3870,1248,false,,1,1,40,dev,12,7,19,base; has PR number; LanceDB similarity 0.25,Site: Updates for 1.10.1 Release <Huaxin Gao>,- revert(release): remove the extra artifact download before signing (#1248) (Thanks Gang Wu!)
+apache/iceberg-cpp,be699fc823b088decd619d73f9dfb276e84927df,be699fc,Manu Zhang,OwenZhang1990@gmail.com,2026-12-14T11:41:32+08:00,GitHub,noreply@github.com,2026-12-14T11:41:32+08:00,chore: prepare 0.5.0 release version (#1243),,4c1e3e2374af7756147b6d0a35118b758502d293,1243,false,,1,1,1,cmake_modules,12,6,18,base; has PR number; LanceDB similarity 0.20,Fix incorrect partition bounds calculation in manifest on deletion,- chore: prepare 0.5.0 release version (#1243) (Thanks Manu Zhang!)
+apache/iceberg-cpp,3fa1758e4f90d3dbce4a1c1fbaff8e7f22649a64,3fa1758,Manu Zhang,OwenZhang1990@gmail.com,2026-12-14T15:21:28+08:00,GitHub,noreply@github.com,2026-12-14T15:21:28+08:00,chore: exclude CLAUDE.md from RAT checks (#1245),,be699fc823b088decd619d73f9dfb276e84927df,1245,false,,1,1,0,dev,12,5,17,base; has PR number; LanceDB similarity 0.15,Add runtime dependency guard for all bundled shadow JAR artifacts,- chore: exclude CLAUDE.md from RAT checks (#1245) (Thanks Manu Zhang!)
+apache/iceberg-cpp,1e7bc4e9f2b18721a278873d4ba0e4218f7dbbad,1e7bc4e,Gang Wu,ustcwg@gmail.com,2026-12-11T11:49:51+08:00,GitHub,noreply@github.com,2026-12-11T11:49:51+08:00,fix(build): link the Arrow S3 module when S3 is enabled (#1233),,effe0bf34b9c8a6dc909d7b9fe9790740f60781e,1233,false,,3,23,1,cmake_modules; src,10,3,13,base; fix; multi-area change; downrank routine build/deps; has PR number; LanceDB similarity 0.20; capped LanceDB boost for routine/low-signal commit,OpenAPI: Promote the S3 signing endpoint to the main spec,- fix(build): link the Arrow S3 module when S3 is enabled (#1233) (Thanks Gang Wu!)
+apache/iceberg-cpp,c5920985485ade3cd890ee08cfc5b59f48a78907,c592098,Gang Wu,ustcwg@gmail.com,2026-12-17T21:42:13+08:00,GitHub,noreply@github.com,2026-12-17T21:42:13+08:00,fix(test): initialize current_snapshot_id in the snapshot validation test (#1257),,d25cddf84ff4bfc878fdca400f03f776b8e1830a,1257,false,,1,1,0,src,8,3,11,base; fix; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- fix(test): initialize current_snapshot_id in the snapshot validation test (#1257) (Thanks Gang Wu!)
+apache/iceberg-cpp,94cc03044451060eb5c36a7912cd37d50145cfae,94cc030,Manu Zhang,OwenZhang1990@gmail.com,2026-12-23T23:42:30+08:00,GitHub,noreply@github.com,2026-12-23T23:42:30+08:00,docs: clarify testing guidance in PR template (#1275),,d39207af5933098497b7b580834b3c511f53fb71,1275,false,,1,5,0,.github,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Add 404 response for REST catalog config endpoint when warehouse is missing,- docs: clarify testing guidance in PR template (#1275) (Thanks Manu Zhang!)
+apache/iceberg-cpp,54a34457b7fc55f5dd8789d95493d7fb85435f73,54a3445,Manu Zhang,OwenZhang1990@gmail.com,2026-12-21T13:22:17+08:00,GitHub,noreply@github.com,2026-12-21T13:22:17+08:00,docs: remove Not reviewed option from PR template (#1265),,caf1ea9b10611d38354228472fbbc7c933a63673,1265,false,,1,0,1,.github,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.16; capped LanceDB boost for routine/low-signal commit,Core: Remove deprecation from ViewProperties.WRITE_METADATA_LOCATION,- docs: remove Not reviewed option from PR template (#1265) (Thanks Manu Zhang!)
+apache/iceberg-cpp,68dc2e767b4cb28bb6967c7fdd76401538efa950,68dc2e7,Manu Zhang,OwenZhang1990@gmail.com,2026-12-20T23:48:30+08:00,GitHub,noreply@github.com,2026-12-20T23:48:30+08:00,docs: update the C++ site for Iceberg 0.5.0 (#1260),,c5920985485ade3cd890ee08cfc5b59f48a78907,1260,false,,2,19,6,mkdocs,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.23; capped LanceDB boost for routine/low-signal commit,"Spark, Arrow, Parquet: Add vectorized read support for parquet BYTE_STREAM_SPLIT encoding",- docs: update the C++ site for Iceberg 0.5.0 (#1260) (Thanks Manu Zhang!)
+apache/iceberg-cpp,5d083d5e1571f7da74b56860ebd501cb91c9cf2f,5d083d5,Gang Wu,ustcwg@gmail.com,2026-12-11T14:52:41+08:00,GitHub,noreply@github.com,2026-12-11T14:52:41+08:00,docs: group library pages under Documentation (#1237),,b8b48ba6a0d3ef3c9f9500b18e07496823dc5bcc,1237,false,,2,6,5,mkdocs,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.19; capped LanceDB boost for routine/low-signal commit,Remove leaked transitive dependencies from Aliyun module runtime Jars,- docs: group library pages under Documentation (#1237) (Thanks Gang Wu!)
+apache/iceberg-cpp,1ed335d30528fa10dae4e11a97b76ae4b2b740e0,1ed335d,Manu Zhang,OwenZhang1990@gmail.com,2026-12-10T16:51:25+08:00,GitHub,noreply@github.com,2026-12-10T16:51:25+08:00,test(view): expect invalid argument for required unknown fields (#1225),"Schema::Make now rejects required unknown fields before view metadata validation. Keep the duplicate-name assertion unchanged.
+
+Generated-by: OpenAI ChatGPT",ea4e2a1b73ce5da17d076e0d707820f4ff30ec5e,1225,false,,1,1,1,src,0,3,3,base; downrank docs/tests/benchmarks; has PR number; LanceDB similarity 0.22; capped LanceDB boost for routine/low-signal commit,"Core, REST: Add support for overwrite in RegisterTableRequest",- test(view): expect invalid argument for required unknown fields (#1225) (Thanks Manu Zhang!)
+apache/iceberg-cpp,95f121bae98f4c94c9572dc7f8d1fd5a937cc745,95f121b,Gang Wu,ustcwg@gmail.com,2026-12-11T07:52:46+08:00,GitHub,noreply@github.com,2026-12-11T07:52:46+08:00,chore: upgrade Arrow to 26.0.1 and zstd to 1.6.0 (#1232),,48a10c7ffd12d049d27229527ae5606f14c985d7,1232,false,,1,11,17,cmake_modules,-3,3,0,base; downrank routine build/deps; has PR number; LanceDB similarity 0.28; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore: upgrade Arrow to 26.0.1 and zstd to 1.6.0 (#1232) (Thanks Gang Wu!)
+apache/iceberg-cpp,0730fd155170ba131711caecfd6a38b160078c97,0730fd1,Manu Zhang,OwenZhang1990@gmail.com,2026-12-21T22:08:43+08:00,GitHub,noreply@github.com,2026-12-21T22:08:43+08:00,chore: bump version to 0.6.0-SNAPSHOT (#1266),,8332a267d7ec8bc96eb4ffe83d071af4004ba47c,1266,false,,2,2,2,CMakeLists.txt; cmake_modules,-43,3,-40,base; multi-area change; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.21; capped LanceDB boost for routine/low-signal commit,Bump to Parquet 1.17.0,- chore: bump version to 0.6.0-SNAPSHOT (#1266) (Thanks Manu Zhang!)
+apache/iceberg-cpp,e95ca6d2503df8953a53fe328a888d2465b21fc4,e95ca6d,Yuya Ebihara,ebyhry@gmail.com,2026-12-28T10:48:57+09:00,GitHub,noreply@github.com,2026-12-28T09:48:57+08:00,Build: Bump apache/infrastructure-actions/allowlist-check to 1.0.8 (#1296),,0c6cbbdd986758328ff2e68cce242b70abbd5d05,1296,false,,1,1,1,.github,-48,3,-45,base; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.34; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- Build: Bump apache/infrastructure-actions/allowlist-check to 1.0.8 (#1296) (Thanks Yuya Ebihara!)
+apache/iceberg-cpp,48d30fad49a388a50003f804a0d77cc030ff5511,48d30fa,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T17:42:10+08:00,GitHub,noreply@github.com,2026-12-27T17:42:10+08:00,chore(deps): bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.7 (#1289),"chore(deps): bump apache/infrastructure-actions/allowlist-check
+
+Bumps [apache/infrastructure-actions/allowlist-check](https://github.com/apache/infrastructure-actions) from 1.0.4 to 1.0.7.
+- [Commits](https://github.com/apache/infrastructure-actions/compare/47b297bbe90f580139129bee531bd84bd95b7f5d...1d6e74b9ba1fabe9acbb7d3746d5b511692e60a3)
+
+---
+updated-dependencies:
+- dependency-name: apache/infrastructure-actions/allowlist-check
+  dependency-version: 1.0.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",b8a874770966ffcbaed726dd3a1147b84c7a0a42,1289,false,dependabot[bot],1,1,1,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.25; capped LanceDB boost for routine/low-signal commit,Build: Bump roaringbitmap from 1.3.0 to 1.6.0,- chore(deps): bump apache/infrastructure-actions/allowlist-check from 1.0.4 to 1.0.7 (#1289) (Thanks dependabot[bot]!)
+apache/iceberg-cpp,b8a874770966ffcbaed726dd3a1147b84c7a0a42,b8a8747,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-27T17:41:35+08:00,GitHub,noreply@github.com,2026-12-27T17:41:35+08:00,chore(deps): bump the codeql-action group with 2 updates (#1288),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.6 to 4.39.7
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)
+
+Updates `github/codeql-action/analyze` from 4.39.6 to 4.39.7
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/819595899d1cfe1cc8699600736abce75d59edb3...536ab0cf61cdc964bbc218ac93b5274e7c297b2c)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.7
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",284e2e6bbb231aca6b6ce6d1a222aa988edc9f26,1288,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- chore(deps): bump the codeql-action group with 2 updates (#1288) (Thanks dependabot[bot]!)
+apache/iceberg-cpp,caf1ea9b10611d38354228472fbbc7c933a63673,caf1ea9,dependabot[bot],49699333+dependabot[bot]@users.noreply.github.com,2026-12-21T10:07:14+08:00,GitHub,noreply@github.com,2026-12-21T10:07:14+08:00,chore(deps): bump the codeql-action group with 2 updates (#1261),"Bumps the codeql-action group with 2 updates: [github/codeql-action/init](https://github.com/github/codeql-action) and [github/codeql-action/analyze](https://github.com/github/codeql-action).
+
+
+Updates `github/codeql-action/init` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+Updates `github/codeql-action/analyze` from 4.39.5 to 4.39.6
+- [Release notes](https://github.com/github/codeql-action/releases)
+- [Changelog](https://github.com/github/codeql-action/blob/main/CHANGELOG.md)
+- [Commits](https://github.com/github/codeql-action/compare/915412ff23e8b7659517e607487dbeae018f2934...819595899d1cfe1cc8699600736abce75d59edb3)
+
+---
+updated-dependencies:
+- dependency-name: github/codeql-action/init
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+- dependency-name: github/codeql-action/analyze
+  dependency-version: 4.39.6
+  dependency-type: direct:production
+  update-type: version-update:semver-patch
+  dependency-group: codeql-action
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",68dc2e767b4cb28bb6967c7fdd76401538efa950,1261,false,dependabot[bot],1,2,2,.github,-70,3,-67,base; co-authored; downrank bot; downrank dependency bump; downrank routine build/deps; has PR number; LanceDB similarity 0.15; capped LanceDB boost for routine/low-signal commit,"Spark: fix NPE thrown for MAP/LIST columns on DELETE, UPDATE, and MERGE operations",- chore(deps): bump the codeql-action group with 2 updates (#1261) (Thanks dependabot[bot]!)
