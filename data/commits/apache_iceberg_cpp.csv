@@ -11126,3 +11126,98 @@ by schema updates and data file readers.
 Keep int-to-long promotion and report invalid widths for time and
 zoned timestamps. Leave the independent MIN/MAX changes out of this
 fix.",f84a645538e056a87dca89c5bb17bb6ff5e83705,1157,false,,3,40,8,src
+apache/iceberg-cpp,51ab957ec40e0d17952c3c6896bd3afec2c363fe,51ab957,Manu Zhang,OwenZhang1990@gmail.com,2026-12-29T23:07:48+08:00,GitHub,noreply@github.com,2026-12-29T23:07:48+08:00,feat(inspect): add partitions metadata table (#1122),"### Rationale for this change
+
+The `partitions` metadata table lets callers inspect file counts, record counts, and data size per partition without reading data files. A snapshot can contain files written with different partition specs, so the scan needs to group values consistently across spec changes.
+
+### What changes are included in this PR?
+
+- Add `PartitionsTable`, which returns one row per partition in the selected snapshot with file and record counts, total data file size, and the timestamp and snapshot ID of the last update.
+- Add `Stream<T>::ForEach()` and use it to implement `ToVector()`.
+- Use `ForEach()` to consume `ManifestReader::LiveEntriesStream()` one entry at a time in `PartitionsTable`. Read only the four file fields needed for aggregation and project partition values by field ID.
+- Aggregate live data files, position deletes, and equality deletes by partition. Return the results in projected Arrow batches using the existing metadata scan API.
+
+### How were these changes tested?
+
+- Added `StreamTest.ForEachVisitsRemainingValuesInOrder`, `StreamTest.ForEachStopsOnCallbackErrorWithoutReadingAhead`, and `StreamTest.ForEachPropagatesTerminalReadError` for move-only values, resuming after a callback error, and terminal read errors.
+- Added `MetadataPartitionTest.ProjectsAcrossPartitionSpecEvolution` and `MetadataPartitionTest.DisambiguatesNamesReusedAcrossSpecs` for field promotion, missing fields, and reused names.
+- Added `MetadataPartitionTest.RejectsNestedVoidPartitionField` and `MetadataPartitionTest.ProjectsPrimitiveVoidFieldAsTypedNull` to verify that `void` over a struct is rejected and a missing primitive `void` field projects to a typed null.
+- Added `PartitionsTableTest.AggregatesLiveDataAndDeleteFiles` to verify counts, data size, and last-update metadata while excluding deleted entries.
+- Added `PartitionsTableTest.DistinguishesMissingAndNullFieldsAcrossManifests` and `PartitionsTableTest.PropagatesManifestReadFailures` to cover mixed partition specs and a missing second manifest.
+- Added `PartitionsTableTest.TasksRetainProjectionAndMetadataWithCustomBatchSize` and `PartitionsTableTest.ScansRefreshedSchemaAndPartitionSpec` for task reuse, projection, batching, and table refresh.
+
+### Are there any user-facing changes?
+
+Yes. `Table::Inspect(MetadataTableKind::kPartitions)` now returns a `PartitionsTable` for the selected snapshot. `Stream<T>::ForEach()` accepts callbacks returning `void` or `Status`.
+
+### Was AI used for this PR?
+
+Codex helped implement the table and helpers, adapt them to the current scan API, and write tests.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",4e250342c28168c1cc047d0ec5f01ca07e967f66,1122,false,,21,1861,273,src
+apache/iceberg-cpp,08ed52cbb458f2e290ead148ee88bfbf6ade5321,08ed52c,Manu Zhang,OwenZhang1990@gmail.com,2026-12-30T11:32:24+08:00,GitHub,noreply@github.com,2026-12-30T11:32:24+08:00,feat(metadata): support omitted v4 table locations (#1163),"### Rationale for this change
+
+V4 metadata may omit `location` when the table location is supplied separately, typically by the catalog. [Table Location Specification](https://iceberg.apache.org/spec/#table-location-specification)
+
+Appendix F provides implementation guidance for deriving write destinations from the table location or using absolute write paths directly. [Appendix F, Path Construction](https://iceberg.apache.org/spec/#path-construction)
+
+### What changes are included in this PR?
+
+- Allow an absent v4 table location in metadata validation and omit the field when serializing an unlocated table. A provided v4 location still requires an absolute URI.
+- For v4 tables without a location, require `write.metadata.path` for metadata file generation and an absolute `write.data.path` for the default data provider. The object-store provider requires a table location to derive its path context.
+
+### How were these changes tested?
+
+- Added `MetadataSerdeTest.V4OptionalLocation` to check that v4 JSON keeps supplied locations and omits empty ones, and `MetadataSerdeTest.EarlierVersionsRequireLocation` to check that v1–v3 emit the field and reject missing or `null` values on read.
+- Updated `TableMetadataBuilderTest.V4OptionalLocation` to validate v4 metadata with an empty location and after setting a catalog URI.
+- Added `LocationProviderTest.MissingTableLocationRequiresAnExplicitDataLocation` for the default provider’s absolute `write.data.path` requirement and `LocationProviderTest.ObjectStoreRequiresTableLocationForPathContext` for the object-store provider’s table location requirement, even when `write.data.path` is set.
+- Added `TableTest.LocationProviderWithEmptyTableLocation` to verify that the table entry point keeps v1–v3 default data paths and rejects an empty v4 location when `write.data.path` is unset.
+- Added `TableMetadataTest.MetadataWritePathWithEmptyTableLocation` to check the v1–v3 default path and verify that a v4 write with an empty table location requires and uses `write.metadata.path`.
+
+### Are there any user-facing changes?
+
+V1–v3 tables keep their existing location and write-path behavior. V4 tables can omit `location` from their metadata once v4 reads and creation are enabled.
+
+### Was AI used for this PR?
+
+Codex helped implement the change, resolve rebase conflicts, adapt the tests, and review the rebased diff.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",51ab957ec40e0d17952c3c6896bd3afec2c363fe,1163,false,,19,417,56,src
+apache/iceberg-cpp,62a12b85972c886813e9d24c2558b973a74f23f1,62a12b8,Junwang Zhao,zhjwpku@gmail.com,2026-12-29T20:48:59-08:00,GitHub,noreply@github.com,2026-12-30T12:48:59+08:00,fix(expression): prune files for multi-value IN using the upper bound alone (#1156),"When a column has an upper bound of 50 but no lower bound, `InclusiveMetricsEvaluator` keeps the file for `id IN (51, 70)` even though neither value can match. This came up while reviewing #1153.
+
+For a direct column reference with no lower bound, skip the file only if every candidate is non-NaN and strictly above a valid upper bound. Keep the file for `id IN (50, 70)` because the bound is inclusive, and for `x IN (51, NaN)` because bounds exclude NaNs.
+
+Transformed terms retain their existing behavior. A single-value `IN` already binds to equality, which checks the upper bound independently.",08ed52cbb458f2e290ead148ee88bfbf6ade5321,1156,false,,2,41,1,src
+apache/iceberg-cpp,56a3d356c6fbf2de9d3254a687c4490d717ae416,56a3d35,Gang Wu,ustcwg@gmail.com,2026-12-30T13:10:01+08:00,GitHub,noreply@github.com,2026-12-30T13:10:01+08:00,fix: drain TaskGroup when Executor::Submit throws (#1291),,62a12b85972c886813e9d24c2558b973a74f23f1,1291,false,,2,60,1,src
+apache/iceberg-cpp,8755ccc29765b99d83fe7f27106d279b9e47add6,8755ccc,LI SHANGXI,2260020538@student.must.edu.mo,2026-12-30T14:03:34+08:00,GitHub,noreply@github.com,2026-12-30T14:03:34+08:00,fix(util): format pre-epoch millisecond timestamps correctly (#1297),"### Rationale for this change
+
+`FormatTimePointMs` produced `1970-01-01 00:00:00.-1 UTC` for -1 ms instead of `1969-12-31 23:59:59.999 UTC`. `std::chrono::system_clock::to_time_t` truncates toward zero, so the second component stayed at the Unix epoch, and C++ `%` left the millisecond remainder negative. It also overflowed for very old timestamps and returned a null `tm` on Windows for pre-epoch values. This string is used in snapshot expiration messages, so a pre-epoch timestamp prints a broken date.
+
+### What changes are included in this PR?
+
+Format the time point with `std::format(""{:%F %T} UTC"", time_point_ms)` in `src/iceberg/util/timepoint.cc` instead of via `to_time_t` and `gmtime`. Add `TemporalUtilTest.FormatTimePointMsAcrossUnixEpoch` in `temporal_util_test.cc` covering -9223372036854, -43200001, -1001, -1, 0 and 1 ms.
+
+### How were these changes tested?
+
+`clang-format --dry-run --Werror` passes on both files. The expected strings were checked against Python's UTC conversion, and the formatting was run with GCC 16.2 on all six values. The full `util_test` target will run in CI.
+
+### Are there any user-facing changes?
+
+Only the error message text for pre-epoch timestamps in snapshot expiration; positive timestamps are unchanged.
+
+### Was AI used for this PR?
+
+No.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",56a3d356c6fbf2de9d3254a687c4490d717ae416,1297,false,,2,15,14,src
+apache/iceberg-cpp,aa901531968c57db880a6b494793ee97e2f67ef6,aa90153,Gang Wu,ustcwg@gmail.com,2026-12-30T14:30:44+08:00,GitHub,noreply@github.com,2026-12-30T14:30:44+08:00,fix(expression): reject NaN literals in predicates (#1304),"Reject NaN before binding IN or NOT IN and when constructing bound predicates directly. File bounds exclude NaNs, so strict evaluation could otherwise mark a partially matching file for deletion.",8755ccc29765b99d83fe7f27106d279b9e47add6,1304,false,,7,51,36,src
+apache/iceberg-cpp,bfd05ea7043bac99bd6534422464381cd1900f28,bfd05ea,Gang Wu,ustcwg@gmail.com,2026-12-30T18:07:44+08:00,GitHub,noreply@github.com,2026-12-30T18:07:44+08:00,perf(inspect): reuse partition projections per spec in PartitionsTable (#1301),Build the field-to-position mapping once per spec in each scan. Use the cached field IDs for grouping so that missing fields and explicit nulls stay distinct across spec changes.,aa901531968c57db880a6b494793ee97e2f67ef6,1301,false,,6,324,42,src

@@ -37903,3 +37903,66 @@ the API with Java and PyIceberg in an appendix.
 * docs: clarify scan deletes and writer abort in the File Format API RFC
 
 Use ReaderBuilder consistently, keep delete application in the scan, and describe cleanup for active writers and completed files. Leave the shared delete API and optional pushdown to the scan RFC.",86c808f9c889eca55732aad5060f11e81c5c0298,3958,false,,1,354,0,docs
+apache/iceberg-rust,432033a84be193a49475f0f0cca92039df880a6b,432033a,Jaideep Pyne,jaideeppyne1997@gmail.com,2026-12-29T17:17:50Z,GitHub,noreply@github.com,2026-12-29T17:17:50Z,test: add a pinned Iceberg verification fixture harness (#4016),"* test: add a pinned Iceberg verification fixture harness
+
+* ci: run verification fixtures in the workspace test step
+
+* test: split CaseRecorder and run_surface for multi-subdir verification
+
+* test: preserve Iceberg verification output in Nextest
+
+* test: address verification harness review feedback
+
+Pin the fixture revision in the test docs, fail on a missing fixture directory in CI, map decoded types to the fixture JSON shape, print decoded mismatches as JSON, and cover blank skip reasons.",0084126445178790b431e41f27f5a0968d7061e9,4016,false,,3,519,0,.config; .github; crates
+apache/iceberg-rust,f855786632783f64213cdd199627959d4072f388,f855786,JeonDaehong,90895144+JeonDaehong@users.noreply.github.com,2026-12-30T09:19:25Z,GitHub,noreply@github.com,2026-12-30T09:19:25Z,fix(spec): format and parse dates and timestamps outside chrono's range (#3916),"* fix(spec): format and parse dates and timestamps outside chrono's range
+
+* fix(spec): reject unsigned 5+ digit years and say what failed to parse
+
+The fallback date parser now requires a sign on years past 9999, like main and iceberg-java 1.10.0. Parse errors name the type and its i32 day or i64 microsecond range, and a round-trip test covers the fallback parsers.
+
+* test(spec): cover the fallback date parser's digit and year length checks
+
+* fix(spec): name the zone offset in the timestamp parse error and read years as i32",432033a84be193a49475f0f0cca92039df880a6b,3916,false,,4,350,28,crates
+apache/iceberg-rust,aac13626f546d0a1d16d60ecffca3c2d1297a08e,aac1362,Ethan Woodbury,woodburyethan60@gmail.com,2026-12-30T09:35:12Z,GitHub,noreply@github.com,2026-12-30T09:35:12Z,perf(manifest): parse a large manifest in parallel (#3957),"* perf(manifest): parse a large manifest in parallel
+
+* perf(manifest): size parts by cpu workers, split on the cpu runtime, refuse unsafe splits
+
+* test(manifest): name the part-failure test for what it checks
+
+* perf(manifest): share parse tasks by manifest size, read parts without copying
+
+* test(scan): add a plan_files benchmark; pass the manifest total when purging
+
+* fix(manifest): saturate manifest length totals; describe the split limit accurately
+
+* refactor(manifest): split inline, fold the named-type part test, move the benchmark out
+
+* docs(manifest): state the part share accurately; name split tests like the rest
+
+* perf(manifest): cap parse tasks with a semaphore, check parts before walking blocks
+
+* test(scan): pin the scan's parse task limit; explain the parse_parts cast
+
+* chore(manifest): log split fallbacks and test parse task release
+
+* perf(manifest): release unused parse permits after split and test Java fixture",f855786632783f64213cdd199627959d4072f388,3957,false,,10,794,50,crates
+apache/iceberg-rust,c21ac7e8b3bf6f4795a16238e47eec490b68b1ed,c21ac7e,茵符草,49604095+INFO-studio@users.noreply.github.com,2026-12-30T09:43:18Z,GitHub,noreply@github.com,2026-12-30T09:43:18Z,fix(expr): do not fold IS NULL/NOT NULL when nested required field has optional ancestor (#3833),"* fix(expr): do not fold IS NULL/NOT NULL when nested required field has optional ancestor
+
+A required field nested inside an optional struct can produce nulls when any ancestor struct is null. Check that all ancestor fields are required before folding IS NULL to AlwaysFalse or NOT NULL to AlwaysTrue, and return Ok(None) from StructAccessor::get when a parent struct is null.
+
+Closes #3124
+
+* Address review feedback: simplify never_null binding and port nested metrics pruning tests
+
+* Add doc comment on all_ancestors_required and reader test for nested IS NULL
+
+* Include predicate in reader row_filter test assertions
+
+---------
+
+Co-authored-by: INFO-studio <INFO-studio@users.noreply.github.com>",aac13626f546d0a1d16d60ecffca3c2d1297a08e,3833,false,INFO-studio,5,385,20,crates
+apache/iceberg-rust,6e49dc62433a5adc579e94b1c65157ebd0337cac,6e49dc6,Christian,christian@vakamo.com,2026-12-30T09:48:21Z,GitHub,noreply@github.com,2026-12-30T09:48:21Z,fix(spec): store the commit time as last-updated-ms (#4059),"* fix(spec)!: store the commit time as last-updated-ms
+
+* fix(spec): log only the snapshot main ends on, and set the commit time with a setter
+
+* docs(spec): say when build refuses the time from set_last_updated_ms",c21ac7e8b3bf6f4795a16238e47eec490b68b1ed,4059,false,,5,338,132,CHANGELOG.md; crates

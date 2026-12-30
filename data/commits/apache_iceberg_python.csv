@@ -14412,3 +14412,277 @@ apache/iceberg-python,1385b71035544c65e1224cfcdf511384331d1f45,1385b71,ZEESHAN  
 apache/iceberg-python,275a15f7848bbb48276d23337d50091ab85f799f,275a15f,Yuya Ebihara,ebyhry@gmail.com,2026-12-29T12:27:13Z,GitHub,noreply@github.com,2026-12-29T12:27:13Z,Core: Add a read-only Mumbling bitmap reader (#5128),"* Core: Add a read-only Mumbling bitmap reader
 
 * fixup! Core: Add a read-only Mumbling bitmap reader",1385b71035544c65e1224cfcdf511384331d1f45,5128,false,,4,533,0,pyiceberg; tests
+apache/iceberg-python,f357187d75e5da69945ea43a8abec88a62a5f71a,f357187,Jignesh Patel,231610683+neo-bumblebee-ai@users.noreply.github.com,2026-12-29T17:22:00Z,GitHub,noreply@github.com,2026-12-29T17:22:00Z,Read upsert matches with the current schema (#4680),"* Read upsert matches with the current schema
+
+A schema update does not create a snapshot, so the branch tip still
+names the previous schema. Upsert projected that schema and rejected
+rows that used a column added or renamed since the last write.
+
+* Read branch refs with the current table schema
+
+use_ref set only the snapshot id, so projection() read the branch tip's
+schema. A schema update does not create a snapshot, so reading a branch
+after add_column or rename_column dropped or misnamed columns.
+
+Match Java's SnapshotUtil.schemaFor(table, ref): a branch reads with the
+table schema, a tag or explicit snapshot id with the snapshot's schema.
+Upsert reads through use_ref, so it no longer needs its own projection.
+
+* Re-run CI
+
+---------
+
+Co-authored-by: Jignesh Patel <neo-bumblebee-ai@users.noreply.github.com>",275a15f7848bbb48276d23337d50091ab85f799f,4680,false,Jignesh Patel,3,110,3,pyiceberg; tests
+apache/iceberg-python,5c7dcd469332a69a560387a796daf356f75cf4cd,5c7dcd4,Krishna Singh,krishnasingh97857@gmail.com,2026-12-29T20:58:20Z,GitHub,noreply@github.com,2026-12-29T20:58:20Z,Hive: Log Thrift unlock failures instead of masking commit errors (#5138),,f357187d75e5da69945ea43a8abec88a62a5f71a,5138,false,,2,78,1,pyiceberg; tests
+apache/iceberg-python,1b6877348a0efe14350622ba7a29a7275e993002,1b68773,ssabu-xai,ssabu@x.ai,2026-12-29T21:47:12Z,GitHub,noreply@github.com,2026-12-29T21:47:12Z,REST: Let `ssl.cabundle` take precedence over `REQUESTS_CA_BUNDLE` (#5093),"* REST: Let ssl.cabundle take precedence over REQUESTS_CA_BUNDLE
+
+requests lets REQUESTS_CA_BUNDLE and CURL_CA_BUNDLE override
+`Session.verify`, so a configured `ssl.cabundle`, including `false`, was
+ignored when one of them was set. The sessions of the catalog and the S3
+remote signer now pass their `verify` with every request, which the
+environment does not override. It still applies when `ssl.cabundle` is
+empty or not set.
+
+* Parametrize the ssl.cabundle precedence test
+
+Review feedback: a failure now names the `cabundle` case.
+
+* Let an explicit `cabundle: true` take precedence as well
+
+Review feedback: requests replaces `verify=True` from the environment, so
+`true` now names the default CA bundle. The override moved from `request`
+to `merge_environment_settings`, which keeps the signature of `request`.
+
+* Use _RestSession for the token session as well
+
+Review feedback: every session that the catalog creates now behaves the
+same. The token request already passes its `verify`, so nothing changes.
+
+---------
+
+Co-authored-by: Shreya Sabu <332224447+ssabu-xai@users.noreply.github.com>",5c7dcd469332a69a560387a796daf356f75cf4cd,5093,false,Shreya Sabu,5,46,9,mkdocs; pyiceberg; tests
+apache/iceberg-python,d90d9a90f56e8ed525252930ea8126c0105a76b1,d90d9a9,Krishna Singh,krishnasingh97857@gmail.com,2026-12-29T21:48:45Z,GitHub,noreply@github.com,2026-12-29T21:48:45Z,SQL: Use normalized parent namespace in list_namespaces filter (#5096),,1b6877348a0efe14350622ba7a29a7275e993002,5096,false,,2,24,2,pyiceberg; tests
+apache/iceberg-python,c222aaea4911858926b399a7a384807416696e21,c222aae,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-29T21:50:46Z,GitHub,noreply@github.com,2026-12-29T21:50:46Z,Rescale decimal literals to the column's scale when binding (#5107),"* Rescale decimal literals to the column's scale when binding
+
+price > 9.5 on a decimal(10, 2) column raised ""Could not convert 9.5 into a
+decimal(10, 2)"": DecimalLiteral and StringLiteral required the exact scale.
+Rescale the literal when that is exact (9.5 to 9.50), so bucket and truncate
+see the column's unscaled value, and keep raising when it would round.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Satisfy ruff RUF rules
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Rescale with localcontext and keep huge exponents on the error path
+
+Use the localcontext pattern of _float_to_decimal instead of a full Context.
+A zero with a huge exponent, such as 0E+999999999999999999, needs one digit
+and rescales to 0.00. A nonzero value above Emax, such as 1E+99999999999,
+now raises the usual ""Could not convert"" ValueError before quantize, which
+would first build all of its digits and run out of memory. Drop the
+caller-context check and test_invalid_decimal_conversion_scale, whose case
+test_decimal_to_decimal_conversion already covers. Suggested by Fokko in
+review.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",d90d9a90f56e8ed525252930ea8126c0105a76b1,5107,false,Isaac,3,101,24,pyiceberg; tests
+apache/iceberg-python,7ed6dcfe01107c785a1d2584fd05b23b5488efe4,7ed6dcf,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-29T21:52:09Z,GitHub,noreply@github.com,2026-12-29T21:52:09Z,Handle string bounds that are not valid UTF-8 in the metrics evaluators (#5108),"* Handle string bounds that are not valid UTF-8 in the metrics evaluators
+
+Files written before a binary column changed to string keep binary bounds cut at 16 bytes, and older DuckDB
+versions wrote string lower bounds cut the same way. The evaluators decoded them as strings, so filters on the
+column raised UnicodeDecodeError. Bounds are now decoded in _lower_bound() and _upper_bound(): a lower bound that
+is not valid UTF-8 is trimmed to its longest valid prefix, and an upper bound that is not valid UTF-8 is unknown.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Satisfy ruff SIM102 rules
+
+Collapse the seven nested bound checks that ruff's SIM102 flags on current main into single if statements.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Test a string lower bound cut inside a character by another writer
+
+Older versions of DuckDB's Iceberg extension cut string lower bounds at 16
+bytes, also inside a character (duckdb/duckdb-iceberg#1334). Cover that case on
+a plain string table, without a schema change: scan, count() and delete() work,
+and the lower bound trimmed to whole characters still prunes the file.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Check the decoded bounds instead of the raw bytes
+
+_lower_bound and _upper_bound return None for a missing bound, so the
+inclusive visit_not_starts_with and the strict visit_equal and visit_in check
+the decoded values directly. In the strict visitors this makes it explicit
+that a dropped upper bound skips the bounds check, instead of relying on
+None != literal. Suggested by Fokko in review.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",c222aaea4911858926b399a7a384807416696e21,5108,false,Isaac,2,272,109,pyiceberg; tests
+apache/iceberg-python,0ca28bbb40279a4c19e0c541444dbc9d6ae41d58,0ca28bb,Rahul Shivu Mahadev,51690557+rahulsmahadev@users.noreply.github.com,2026-12-29T21:52:32Z,GitHub,noreply@github.com,2026-12-29T21:52:32Z,Read plain Avro null fields written by Java (#5106),"* Read plain Avro null fields written by Java
+
+Java writes an optional field of the unknown type, such as a partition field whose source column was
+dropped, as a plain Avro ""null"" without a union branch. The conversion read it as a required field,
+which #4798 now rejects, so scans of such tables failed. Read it as optional, as Java's
+AvroSchemaUtil.isOptional does, and pass these fields to the resolver so it reads no union branch.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Read plain null map values and pass the null ids to construct_reader
+
+A native Avro map with a plain null value still became a required unknown value, and construct_reader
+could not take the ids of plain null fields, so readers built from a converted schema misread the fields
+after one. Convert map values through _convert_field, add null_field_ids to construct_reader, and read the
+ids in AvroFile from the cached conversion instead of through two new header methods.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+* Keep null_field_ids off construct_reader and make it keyword-only
+
+AvroFile reads only through resolve_reader, and the construct_reader callers
+pass fixed schemas without a plain null, so construct_reader keeps its
+signature. resolve_reader takes null_field_ids as a keyword-only argument.
+Suggested by Fokko in review.
+
+Co-authored-by: Isaac <no-reply@databricks.com>
+
+---------
+
+Co-authored-by: Isaac <no-reply@databricks.com>",7ed6dcfe01107c785a1d2584fd05b23b5488efe4,5106,false,Isaac,6,243,13,pyiceberg; tests
+apache/iceberg-python,4ac74dfb2644a715e47cdc737493c791bc246fc1,4ac74df,Jugal Panchal,jugalpanchal@gmail.com,2026-12-29T21:57:09Z,GitHub,noreply@github.com,2026-12-29T21:57:09Z,Docs: Document the copy-on-write delete fallback (#5122),"* Docs: Document the copy-on-write delete fallback
+
+* Docs: Clarify the delete mode warning on overwrites",0ca28bbb40279a4c19e0c541444dbc9d6ae41d58,5122,false,,1,1,0,mkdocs
+apache/iceberg-python,1a53710997e14ae9fb932959afd8819303069c67,1a53710,digit50,93092234+digit50@users.noreply.github.com,2026-12-29T21:58:46Z,GitHub,noreply@github.com,2026-12-29T21:58:46Z,Fix lost values of structs in nested lists and maps (#5130),"* Fix lost values of structs in nested lists and maps
+
+ArrowProjectionVisitor cast the original list or map unless its direct
+element or value was a struct, which dropped the projected children. Arrow
+then matched the struct fields below by name, so a renamed field, or one
+whose name is sanitized on write, became null. Nanosecond values in lists
+and maps failed to downcast for the same reason. Rebuild every list and map
+around the projected children instead.
+
+PyArrow before 26 aborts when it casts a map whose keys have a validity
+bitmap (apache/arrow#51029), so drop it from primitive and struct keys.
+
+* Keep the length of structs without projected fields
+
+A struct array built from zero fields takes its length from the mask, so
+dropping the mask when there are no nulls made it empty. Lists and maps
+around it then failed. Keep the mask when no field is projected, which
+also covers a struct whose fields were all dropped from the table schema.",4ac74dfb2644a715e47cdc737493c791bc246fc1,5130,false,,2,193,33,pyiceberg; tests
+apache/iceberg-python,6f72a481eb8869aa094923a4782c67ddb060d7f9,6f72a48,YanivBer1,109018054+YanivBer1@users.noreply.github.com,2026-12-29T21:59:43Z,GitHub,noreply@github.com,2026-12-29T21:59:43Z,Core: Drop field IDs from to_arrow_batch_reader() output (#5133),"Core: Drop field IDs from to_arrow_batch_reader() output (#5132)
+
+scan().to_arrow_batch_reader() returned the source table's field IDs, so
+appending or overwriting that reader into another table matched columns by
+those IDs and could put values in the wrong columns. Drop the field IDs, as
+to_arrow() and __arrow_c_stream__ already do, so writes match columns by name.",1a53710997e14ae9fb932959afd8819303069c67,5133,false,,2,44,2,pyiceberg; tests
+apache/iceberg-python,13d5f9fd1e5840f6c00d554c188ebe06b4f214c8,13d5f9f,Zhiyan Chang,168114072+zhiyan-chang@users.noreply.github.com,2026-12-29T22:24:11Z,GitHub,noreply@github.com,2026-12-29T22:24:11Z,Core: Check the type of implementation classes named in properties (#5104),"`py-io-impl`, `write.py-location-provider.impl`, `s3.retry-strategy-impl`
+and `py-catalog-impl` import a dotted name and call it without checking
+what it is. The first three can come from table metadata, so loading a
+table could pass its properties, credentials included, to any importable
+class or function.
+
+Raise a ValueError before calling it when it is not a subclass of the
+expected base class.
+
+
+Claude-Session: https://claude.ai/code/session_01EpDi34KpJnF1FZn5vE6oYn
+
+Co-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",6f72a481eb8869aa094923a4782c67ddb060d7f9,5104,false,Claude Opus 5.6,9,64,5,mkdocs; pyiceberg; tests
+apache/iceberg-python,513a0c59c039f753b0f0ae7a7fb384d6585da5e9,513a0c5,Yuya Ebihara,ebyhry@gmail.com,2026-12-29T22:32:27Z,GitHub,noreply@github.com,2026-12-29T22:32:27Z,Build: Bump apache/infrastructure-actions/allowlist-check to 1.0.8 (#5098),,13d5f9fd1e5840f6c00d554c188ebe06b4f214c8,5098,false,,1,1,1,.github
+apache/iceberg-python,fe07d880ab9e03459fdc9574152d3521cb0ef328,fe07d88,Greg Lum,62226188+greglum@users.noreply.github.com,2026-12-29T22:33:33Z,GitHub,noreply@github.com,2026-12-29T22:33:33Z,Reject stale partition updates that reuse field IDs (#5089),"* Check partition spec updates against their original IDs to prevent field ID reuse
+
+* Exercise stale partition spec updates on both format versions",513a0c59c039f753b0f0ae7a7fb384d6585da5e9,5089,false,,2,19,9,pyiceberg; tests
+apache/iceberg-python,40841d3dfb2d6f9f28522dd40c92a662895056d1,40841d3,ADARSH AHER,aheradarsh6@gmail.com,2026-12-29T22:34:00Z,GitHub,noreply@github.com,2026-12-29T22:34:00Z,SqlCatalog: fail v1 migration if ALTER TABLE fails and column is missing (#5087),Fail SqlCatalog v1 migration when ALTER TABLE fails and column is still missing,fe07d880ab9e03459fdc9574152d3521cb0ef328,5087,false,,2,70,4,pyiceberg; tests
+apache/iceberg-python,755b5ff3c5dbeedff7e07c21172b978175e28109,755b5ff,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-12-29T22:34:40Z,GitHub,noreply@github.com,2026-12-29T22:34:40Z,Do not drop non-Iceberg tables from Hive and Glue catalogs (#5075),"* Do not drop non-Iceberg tables from Hive and Glue catalogs
+
+* Add regression tests for non-Iceberg drop rejection
+
+---------
+
+Co-authored-by: TEJA P C <pcteja@users.noreply.github.com>",40841d3dfb2d6f9f28522dd40c92a662895056d1,5075,false,TEJA P C,4,83,4,pyiceberg; tests
+apache/iceberg-python,50fea32b683ecec80c5f05081ad15ce1dbbcd65d,50fea32,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-29T22:36:29Z,GitHub,noreply@github.com,2026-12-29T22:36:29Z,Remove mypy in favor of ty (#5011),"Remove the mirrors-mypy pre-commit hook and [tool.mypy] configuration now that ty and Ruff ANN0/ANN2 handle type checking in CI, and update AGENTS.md and contributing.md to reference make typecheck. Keeps mypy-boto3-glue and mypy-boto3-dynamodb in dev dependencies since catalog modules import types from them.",755b5ff3c5dbeedff7e07c21172b978175e28109,5011,false,,4,10,27,.pre-commit-config.yaml; AGENTS.md; mkdocs; pyproject.toml
+apache/iceberg-python,4752fe91fd4b59920a79464719405cf876e83f3e,4752fe9,Xin Xu,127476761+xinxuxin@users.noreply.github.com,2026-12-29T22:38:08Z,GitHub,noreply@github.com,2026-12-29T22:38:08Z,Only read the row filter columns in DataScan.count() (#5097),"* Only read the row filter columns in DataScan.count()
+
+* Commit real position deletes in the count test
+
+* Reject invalid selected fields before counting
+
+* Test invalid selected fields for metadata-only counts",50fea32b683ecec80c5f05081ad15ce1dbbcd65d,5097,false,,2,83,1,pyiceberg; tests
+apache/iceberg-python,a1004ef5198b549aee469991327bbc20421d540c,a1004ef,TEJA P C,39472754+PCTEJA@users.noreply.github.com,2026-12-29T23:06:11Z,GitHub,noreply@github.com,2026-12-29T23:06:11Z,DynamoDB: Refuse to drop non-Iceberg tables (#5127),"* DynamoDB: Refuse to drop non-Iceberg tables
+
+drop_table deleted the catalog entry without checking table_type, so an entry that load_table and rename_table refuse as non-Iceberg could still be deleted through drop_table. Validate the entry before deleting it, and condition the delete on the version that was read so a concurrently replaced entry is not removed.
+
+* DynamoDB: Keep drop_table check to table_type
+
+* DynamoDB: Drop unused pylint disable comments",4752fe91fd4b59920a79464719405cf876e83f3e,5127,false,,2,82,5,pyiceberg; tests
+apache/iceberg-python,c665a2c6312a183edf8342aa2f7381ee6e7e4e3b,c665a2c,Arka Prabha,arka9135@gmail.com,2026-12-29T23:06:23Z,GitHub,noreply@github.com,2026-12-29T23:06:23Z,Core: Infer Hive-style partitions from backslash paths in add_files (#5117),"* Core: Infer Hive-style partitions from backslash paths in add_files
+
+add_files only split the file path on ""/"", so a local Windows path such
+as C:\data\region=eu\file.parquet was not recognised as Hive-style and
+the partition was recorded as null. Normalise the separator of local
+paths before inferring the partition.
+
+* Cover backslash paths in the void-field add_files test
+
+Also rename the new test to say what it covers.
+
+* Move the backslash comment next to the line it describes",a1004ef5198b549aee469991327bbc20421d540c,5117,false,,2,25,2,pyiceberg; tests
+apache/iceberg-python,7e5f0f37bdb71b592b111c5ad5677fb8e0ce5437,7e5f0f3,Anurag Singh,anuragsingh2313@gmail.com,2026-12-29T23:17:52Z,GitHub,noreply@github.com,2026-12-29T23:17:52Z,Core: Decode dictionary columns when concatenating scan batches (#4342),"* Decode dictionary columns when concatenating scan batches
+
+* Core: Cast the schema metadata for the type checker",c665a2c6312a183edf8342aa2f7381ee6e7e4e3b,4342,false,,2,60,3,pyiceberg; tests
+apache/iceberg-python,253831490de249f28b772fa23e2b803e7978d4aa,2538314,Chetan Sahney,84283700+Chetansahney@users.noreply.github.com,2026-12-29T23:20:08Z,GitHub,noreply@github.com,2026-12-29T23:20:08Z,Fix the type of removed V1 partition fields in inspect tables (#5068),"* Fix the type of removed V1 partition fields in inspect tables
+
+A V1 table keeps a removed partition field as a void field, whose result
+type is the type of the source column. specs_struct() now takes the type
+from the last spec in which the field is not void, like Java.
+
+* Look for the type of a removed partition field in all specs
+
+A snapshot can have only files of the last spec, for example after a full
+overwrite. The partition field is void there, so its type has to come from
+a spec that is not selected.
+
+* Compare the whole struct in the partition type test",7e5f0f37bdb71b592b111c5ad5677fb8e0ce5437,5068,false,,3,91,8,pyiceberg; tests
+apache/iceberg-python,321b5959c8e7e1eba884f2bb37d0771b60c913bd,321b595,Jugal Panchal,jugalpanchal@gmail.com,2026-12-29T23:28:02Z,GitHub,noreply@github.com,2026-12-29T23:28:02Z,Test CLI JSON output for nanosecond timestamp defaults (#5143),"* Test CLI JSON output for nanosecond timestamp defaults
+
+* Strengthen the CLI JSON nanosecond default test",253831490de249f28b772fa23e2b803e7978d4aa,5143,false,,1,27,1,tests
+apache/iceberg-python,578b2edeb078387d06a6d1a89d5f19a68daa691b,578b2ed,Prince Nzamuwe,princenzmw@gmail.com,2026-12-29T23:38:36Z,GitHub,noreply@github.com,2026-12-29T23:38:36Z,Core: Handle empty and 0-byte tables in bin_pack_arrow_table() (#5099),"* Core: Handle empty and 0-byte tables in bin_pack_arrow_table()
+
+* Core: Simplify 0-byte return in bin_pack_arrow_table()",321b5959c8e7e1eba884f2bb37d0771b60c913bd,5099,false,,2,17,0,pyiceberg; tests
+apache/iceberg-python,58e3f5021cfeb8beeedb3711d03532541bbe93d5,58e3f50,ZEESHAN  ALI,117429681+zeeshanalico@users.noreply.github.com,2026-12-29T23:42:38Z,GitHub,noreply@github.com,2026-12-29T23:42:38Z,PyArrow: Use the HDFS user and Kerberos ticket when the location has a host (#5146),,578b2edeb078387d06a6d1a89d5f19a68daa691b,5146,false,,2,25,6,pyiceberg; tests
+apache/iceberg-python,c9d714e88a7730d3dff10735260ee605cf491743,c9d714e,Yuya Ebihara,ebyhry@gmail.com,2026-12-29T23:46:16Z,GitHub,noreply@github.com,2026-12-29T23:46:16Z,Run the iceberg-verification types fixtures (#4991),"* Run the iceberg-verification types fixtures
+
+* fixup! Run the iceberg-verification types fixtures
+
+* fixup! Run the iceberg-verification types fixtures
+
+* fixup! Run the iceberg-verification types fixtures",58e3f5021cfeb8beeedb3711d03532541bbe93d5,4991,false,,5,149,1,.github; .gitignore; Makefile; mkdocs; tests
+apache/iceberg-python,d6ed51c8b49dc8cf1edecba76e5235ee416ca821,d6ed51c,Sanjay Azhagan,109814291+Sanjayazhagan@users.noreply.github.com,2026-12-30T00:21:48Z,GitHub,noreply@github.com,2026-12-30T00:21:48Z,Check that a table does not exist before create_table writes metadata (#5047),"create_table wrote the metadata file and only then asked the catalog to
+register the table, so every call for an existing table, including
+create_table_if_not_exists, left an orphan metadata file behind.
+
+
+Claude-Session: https://claude.ai/code/session_01AJLxaUujR8UoFbddKqJ66u
+
+Co-authored-by: Claude Opus 5.6 <noreply@anthropic.com>
+Co-authored-by: Fokko Driesprong <fokko@apache.org>
+Co-authored-by: Isaac <no-reply@databricks.com>",c9d714e88a7730d3dff10735260ee605cf491743,5047,false,Claude Opus 5.6; Fokko Driesprong; Isaac,11,83,36,pyiceberg; tests
+apache/iceberg-python,e232d8cdddb4b942489823f91bafa55345369dee,e232d8c,Alex Stephen,1325798+rambleraptor@users.noreply.github.com,2026-12-30T08:22:16Z,GitHub,noreply@github.com,2026-12-30T08:22:16Z,Fail on ty warnings by removing --exit-zero-on-warning (#5157),"Drop --exit-zero-on-warning from make typecheck so ty warnings fail CI, remove the 60 unused # type: ignore comments left over from mypy, and fix the 2 remaining warnings in pyiceberg/catalog/glue.py and pyiceberg/io/pyarrow.py.",d6ed51c8b49dc8cf1edecba76e5235ee416ca821,5157,false,,18,70,73,Makefile; pyiceberg
+apache/iceberg-python,6a413a4bc0f4bac140db2e7da41f5f59d2b953ef,6a413a4,Yuya Ebihara,ebyhry@gmail.com,2026-12-30T08:25:20Z,GitHub,noreply@github.com,2026-12-30T08:25:20Z,Allow whitespace in fixed type parameters (#5155),,e232d8cdddb4b942489823f91bafa55345369dee,5155,false,,2,8,4,pyiceberg; tests
+apache/iceberg-python,77c1ab367a50c42fc28d126ec74f3b9acfe7e50e,77c1ab3,withopenWaigua,78366438+withopenWaigua@users.noreply.github.com,2026-12-30T08:26:30Z,GitHub,noreply@github.com,2026-12-30T08:26:30Z,Core: Preserve In and NotIn values from single-pass iterables (#5154),"Reuse the literals collected in __new__ so a second pass cannot exhaust a shared cursor.
+
+Codex helped implement and test this change.",6a413a4bc0f4bac140db2e7da41f5f59d2b953ef,5154,false,,2,19,9,pyiceberg; tests
+apache/iceberg-python,b7da6672809e296969e47d2d56fb2f86f3c0ee4b,b7da667,gaurika-analyst,gaurikadogra1357@gmail.com,2026-12-30T08:26:55Z,GitHub,noreply@github.com,2026-12-30T08:26:55Z,Reject invalid UTC offsets in timestamptz parsing (#5161),Reject invalid UTC offsets before datetime normalizes them,77c1ab367a50c42fc28d126ec74f3b9acfe7e50e,5161,false,,2,24,1,pyiceberg; tests
+apache/iceberg-python,560b037ea86bf6b748f42b153139ac652ac71fa4,560b037,gaurika-analyst,gaurikadogra1357@gmail.com,2026-12-30T08:27:06Z,GitHub,noreply@github.com,2026-12-30T08:27:06Z,Avro: Write raw DEFLATE blocks without trailing checksum bytes (#5162),,b7da6672809e296969e47d2d56fb2f86f3c0ee4b,5162,false,,2,14,3,pyiceberg; tests
+apache/iceberg-python,f5e6df97d44831c204d385ac623b551e657a55b3,f5e6df9,gaurika-analyst,gaurikadogra1357@gmail.com,2026-12-30T08:56:18Z,GitHub,noreply@github.com,2026-12-30T08:56:18Z,Include epoch snapshots in rollback timestamp lookup (#5174),,560b037ea86bf6b748f42b153139ac652ac71fa4,5174,false,,2,13,3,pyiceberg; tests
+apache/iceberg-python,a3c2859b5db62342dab6cc587b0d993b80e39cc5,a3c2859,Dhruv Shaswat,dhruvshaswat25@gmail.com,2026-12-30T09:11:11Z,GitHub,noreply@github.com,2026-12-30T09:11:11Z,Stop ty from honoring type: ignore comments (#5175),,f5e6df97d44831c204d385ac623b551e657a55b3,5175,false,,9,27,21,pyiceberg; pyproject.toml
