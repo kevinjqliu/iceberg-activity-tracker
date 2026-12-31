@@ -11221,3 +11221,22 @@ No.
 - [x] AI",56a3d356c6fbf2de9d3254a687c4490d717ae416,1297,false,,2,15,14,src
 apache/iceberg-cpp,aa901531968c57db880a6b494793ee97e2f67ef6,aa90153,Gang Wu,ustcwg@gmail.com,2026-12-30T14:30:44+08:00,GitHub,noreply@github.com,2026-12-30T14:30:44+08:00,fix(expression): reject NaN literals in predicates (#1304),"Reject NaN before binding IN or NOT IN and when constructing bound predicates directly. File bounds exclude NaNs, so strict evaluation could otherwise mark a partially matching file for deletion.",8755ccc29765b99d83fe7f27106d279b9e47add6,1304,false,,7,51,36,src
 apache/iceberg-cpp,bfd05ea7043bac99bd6534422464381cd1900f28,bfd05ea,Gang Wu,ustcwg@gmail.com,2026-12-30T18:07:44+08:00,GitHub,noreply@github.com,2026-12-30T18:07:44+08:00,perf(inspect): reuse partition projections per spec in PartitionsTable (#1301),Build the field-to-position mapping once per spec in each scan. Use the cached field IDs for grouping so that missing fields and explicit nulls stay distinct across spec changes.,aa901531968c57db880a6b494793ee97e2f67ef6,1301,false,,6,324,42,src
+apache/iceberg-cpp,60edfbcc492e069fdebc259d73fc12d5131c39ec,60edfbc,Gang Wu,ustcwg@gmail.com,2026-12-31T12:13:51+08:00,GitHub,noreply@github.com,2026-12-31T12:13:51+08:00,fix: preserve Puffin files with live DVs during snapshot expiration (#1293),"### Rationale for this change
+
+When two deletion vectors (DVs) share a Puffin file, incremental snapshot expiration can delete the entire file after only one DV is replaced. The retained snapshot then points to a missing file.
+
+### What changes are included in this PR?
+
+Collect delete manifests during the existing scan of retained snapshots. Only when there are DV candidates, use `ReachableFileUtil` to exclude paths still referenced by live entries. If that check fails, skip DV deletion and continue cleaning up other files.
+
+### How were these changes tested?
+
+A v3 test replaces A's original DV with one that shares a Puffin file with B's DV at a different offset. It then replaces only A's DV, appends C, and expires older snapshots. The test checks that only the latest snapshot remains and that the delete callback receives the original path but never the shared path.
+
+### Are there any user-facing changes?
+
+Yes. Snapshot expiration preserves Puffin files needed to read retained snapshots. No API changes.
+
+### Was AI used for this PR?
+
+Codex implemented the fix and regression test, ran the checks, reviewed the diff, and drafted this PR.",bfd05ea7043bac99bd6534422464381cd1900f28,1293,false,,2,119,23,src
