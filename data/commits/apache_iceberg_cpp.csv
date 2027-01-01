@@ -11240,3 +11240,59 @@ Yes. Snapshot expiration preserves Puffin files needed to read retained snapshot
 ### Was AI used for this PR?
 
 Codex implemented the fix and regression test, ran the checks, reviewed the diff, and drafted this PR.",bfd05ea7043bac99bd6534422464381cd1900f28,1293,false,,2,119,23,src
+apache/iceberg-cpp,6736e439edb36426e245f17c2978e742323a3302,6736e43,Gang Wu,ustcwg@gmail.com,2027-01-01T00:08:17+08:00,GitHub,noreply@github.com,2027-01-01T00:08:17+08:00,fix: skip incremental cleanup if a retained manifest list is unreadable (#1292),,60edfbcc492e069fdebc259d73fc12d5131c39ec,1292,false,,2,32,6,src
+apache/iceberg-cpp,f33f328a5c9646dc34bd318ae1712b1ce27ba9ec,f33f328,Xinli Shang,xinlishang@gmail.com,2027-01-01T10:38:32+09:00,GitHub,noreply@github.com,2027-01-01T09:38:32+08:00,feat(encryption): read encrypted manifest lists (#1286),"Add EncryptionManager::DecryptManifestListKeyMetadata as a virtual hook and
+internal::FileIOForManifestList, which resolves a snapshot's key-id through
+the EncryptingFileIO's manager and returns a FileIO pinned to the manifest
+list. ManifestListReader::Make(snapshot, io) uses it, and SnapshotReader and
+ManifestFilterManager now read manifest lists by snapshot.",6736e439edb36426e245f17c2978e742323a3302,1286,false,,23,361,24,src
+apache/iceberg-cpp,f15a568b359cf3d7512fcf9224f9b05f17ca7425,f15a568,Manu Zhang,OwenZhang1990@gmail.com,2027-01-01T09:39:42+08:00,GitHub,noreply@github.com,2027-01-01T09:39:42+08:00,ci: retry Windows vcpkg installation (#1303),,f33f328a5c9646dc34bd318ae1712b1ce27ba9ec,1303,false,,2,26,2,.github
+apache/iceberg-cpp,4523b9b811a69ff2976e2b5bd9200570dc98148a,4523b9b,Xinli Shang,xinlishang@gmail.com,2027-01-01T13:04:07+09:00,GitHub,noreply@github.com,2027-01-01T12:04:07+08:00,feat(kms): add an AWS KMS client built on the AWS SDK for C++ (#1208),"Part of #988 (step 17 of the task breakdown). Independent of the other encryption steps, this PR only builds on the `KmsRegistry` merged in #1031.
+
+Engines need a built-in KMS client to use `encryption.kms-type=aws` without writing their own. This adds the optional `iceberg_kms` library (CMake option `ICEBERG_BUILD_KMS`, off by default) with `AwsKeyManagementClient`, the C++ counterpart of Java's `AwsKeyManagementClient`, registered as the `aws` KMS type.
+
+- Built on aws-sdk-cpp, like the Java client is built on the AWS SDK for Java: wrap, unwrap and generate use the KMS Encrypt, Decrypt and GenerateDataKey APIs.
+- Supports the same region, endpoint and key settings as Java via `client.region`, `kms.endpoint`, `kms.encryption-algorithm-spec`, `kms.data-key-spec`.
+- Credentials come from the SDK default provider chain. Signing, region endpoints (including China regions) and retries come from the SDK.
+
+Dependency limits
+
+- `ICEBERG_BUILD_KMS` needs a system AWS SDK for C++ 1.11.179 or later with the `kms` component. The AWS SDK that Arrow bundles for S3 does not build it, so `ICEBERG_S3` with the bundled SDK is rejected at configure time.
+- No Google Cloud KMS or Azure Key Vault client. Java ships them on those clouds' SDKs. Here that would add google-cloud-cpp and azure-sdk-for-cpp. Engines can register clients backed by those SDKs with `KmsRegistry::Register`.
+
+CI: a separate KMS workflow (system AWS SDK from vcpkg), triggered by changes to the KMS sources or `aws_key_management_client_test.cc` and on demand with `/ci kms`, following the AWS/Hive/SQL pattern.
+
+Tests: `aws_key_management_client_test` routes the SDK's HTTP client to a fake and checks the request target, body, endpoint, signing region and session token, plus error mapping, property validation registry lookup and SDK lifecycle. Verified locally against aws-sdk-cpp 1.11.778 with static and shared-only (`ICEBERG_BUILD_STATIC=OFF`) Iceberg builds.",f15a568b359cf3d7512fcf9224f9b05f17ca7425,1208,false,,21,1141,15,.github; CMakeLists.txt; README.md; cmake_modules; mkdocs; src
+apache/iceberg-cpp,a0f05d88989b6b97ebad5afd76184b886fdc2f67,a0f05d8,Manu Zhang,OwenZhang1990@gmail.com,2027-01-01T20:01:30+08:00,GitHub,noreply@github.com,2027-01-01T20:01:30+08:00,feat(inspect): add files metadata table (#876),"### Rationale for this change
+
+The `manifests` and `partitions` metadata tables summarize a snapshot. Callers also need to inspect individual files, their sizes, record counts, and column bounds without reading manifests themselves.
+
+### What changes are included in this PR?
+
+- Add `FilesTable` with one row per live file, partition values across evolved specs, and typed column bounds in `readable_metrics`.
+- Read live manifest entries on demand into Arrow batches. Each stream retains the metadata, projection, and `FileIO` captured by the scan.
+
+### How were these changes tested?
+
+Added `FilesTableTest` coverage for format versions 2 and 3.
+
+- `FilesTableTest.FilesScanReadsManifestsOnDemand` verifies that a missing second manifest fails only when the reader requests the next batch.
+- `FilesTableTest.MainTimestampSelectionUsesSnapshotLogAfterRollback` checks snapshot selection after a rollback.
+- `FilesTableTest.TasksRetainProjectionAndMetadataWithCustomBatchSize` checks projection, batch boundaries, and task reuse after a table refresh.
+- `FilesTableTest.ScansDecimalPartitionsAndReadableBounds` checks decimal partition values and both metric bounds.
+- `FilesTableTest.ReadableDateBoundsAreConvertedAfterTimestampPromotion` checks timestamp units and overflow in v3.
+
+### Are there any user-facing changes?
+
+Yes. `Table::Inspect(MetadataTableKind::kFiles)` now returns a `FilesTable`. Callers can select a snapshot by ID, branch, tag, or timestamp and project whole columns.
+
+### Was AI used for this PR?
+
+Codex helped implement and test `FilesTable`, adapt it to the current scan APIs, and review the rebased diff.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",4523b9b811a69ff2976e2b5bd9200570dc98148a,876,false,,17,1135,146,src
+apache/iceberg-cpp,5337f233e9c51ce30c4fbb8b1ba0df352228f5c0,5337f23,Gang Wu,ustcwg@gmail.com,2027-01-01T20:14:21+08:00,GitHub,noreply@github.com,2027-01-01T20:14:21+08:00,fix(avro): propagate read failures instead of reporting EOF (#1308),,a0f05d88989b6b97ebad5afd76184b886fdc2f67,1308,false,,4,126,7,src
+apache/iceberg-cpp,aeec6b4ab2844349c6da3937f63f974c4320e7ee,aeec6b4,Junwang Zhao,zhjwpku@gmail.com,2027-01-01T04:35:48-08:00,GitHub,noreply@github.com,2027-01-01T20:35:48+08:00,fix: preserve object store context for sibling data paths (#1295),,5337f233e9c51ce30c4fbb8b1ba0df352228f5c0,1295,false,,2,61,3,src
