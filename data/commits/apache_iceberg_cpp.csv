@@ -11296,3 +11296,85 @@ Codex helped implement and test `FilesTable`, adapt it to the current scan APIs,
 - [x] AI",4523b9b811a69ff2976e2b5bd9200570dc98148a,876,false,,17,1135,146,src
 apache/iceberg-cpp,5337f233e9c51ce30c4fbb8b1ba0df352228f5c0,5337f23,Gang Wu,ustcwg@gmail.com,2027-01-01T20:14:21+08:00,GitHub,noreply@github.com,2027-01-01T20:14:21+08:00,fix(avro): propagate read failures instead of reporting EOF (#1308),,a0f05d88989b6b97ebad5afd76184b886fdc2f67,1308,false,,4,126,7,src
 apache/iceberg-cpp,aeec6b4ab2844349c6da3937f63f974c4320e7ee,aeec6b4,Junwang Zhao,zhjwpku@gmail.com,2027-01-01T04:35:48-08:00,GitHub,noreply@github.com,2027-01-01T20:35:48+08:00,fix: preserve object store context for sibling data paths (#1295),,5337f233e9c51ce30c4fbb8b1ba0df352228f5c0,1295,false,,2,61,3,src
+apache/iceberg-cpp,dec3a1224f12b3658ff6dc4d54d7cae427c37b0e,dec3a12,YinZheng-Sun,57469177+YinZheng-Sun@users.noreply.github.com,2027-01-01T22:38:41+08:00,GitHub,noreply@github.com,2027-01-01T22:38:41+08:00,feat(data): roll data files at the target size between record batches (#1280),"### Rationale for this change
+
+`DataWriter` writes a single file. Callers that want to honor `write.target-file-size-bytes` have to manage file paths, rotate writers, and collect metadata themselves.
+
+### What changes are included in this PR?
+
+Add `RollingFileWriter` for a single partition. Before each non-empty batch, it starts a new file if the current length exceeds the target. It keeps each batch intact and returns the finalized files in write order. Parquet accounts for buffered row group data while the file is open and reports the exact length after close.
+
+### How were these changes tested?
+
+Parquet and Avro tests verify batch boundaries, file metadata, and readback. Additional cases cover empty input, an exact size match, an oversized batch, invalid settings, and failure to open the next file.
+
+A separate in-memory catalog check used `FastAppend` to commit the returned files. Scanning the reloaded partitioned and unpartitioned tables returned the original rows for both formats. Remote catalog integration and CI were not run.
+
+### Are there any user-facing changes?
+
+Yes. `RollingFileWriter::MakeDataWriter` generates paths through a `LocationProvider` and defaults to 512 MiB per file. A large batch can exceed the target. Callers still commit the files separately. Existing `DataWriter::Make` calls continue to write a single file.
+
+### Was AI used for this PR?
+
+Yes. Codex assisted with implementation, tests, documentation, code review, and this description.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)",aeec6b4ab2844349c6da3937f63f974c4320e7ee,1280,false,,12,735,9,src
+apache/iceberg-cpp,954189824aa75866208ce6fb07d302f65ddb5d66,9541898,龙骑士k,37928252+dragonknightk@users.noreply.github.com,2027-01-01T22:46:32+08:00,GitHub,noreply@github.com,2027-01-01T22:46:32+08:00,fix(metadata): reject stale sequence numbers for parentless snapshots (#1259),"### Rationale for this change
+
+On v2+ tables, `TableMetadataBuilder::AddSnapshot()` skipped the stale sequence number check for parentless v2 and v3 snapshots and overwrote `last_sequence_number` unconditionally. This breaks concurrent parentless commits, such as `StageOnly()` writes or writes to a new branch. If another writer had already advanced `last_sequence_number`, an equal positive sequence number was silently reused. A lower sequence number lowered `last_sequence_number`, causing `Build()` to fail permanently with `kValidationFailed` instead of retrying.
+
+The Iceberg specification defines v2+ sequence numbers as monotonically increasing and reassigned on retry. Iceberg Java's `TableMetadata.Builder.addSnapshot` still exempts `parentId == null` for its replace-table retry path (tracked in `apache/iceberg` issue 19364). In contrast, `iceberg-cpp` recomputes sequence numbers on transaction replay and already checks parentless v4 snapshots strictly.
+
+For sequence zero, v1 tables keep `0` valid because v1 does not assign positive sequence numbers. On v2 and v3 tables at `last_sequence_number = 0`, commits start at `NextSequenceNumber() = 1`. Rejecting `sequence_number = 0` with `kRetryableValidationFailed` makes that initialization rule explicit and lets a concurrent v1-to-v2 upgrade retry with a v2 sequence number. On v4 tables, `ValidateSnapshot()` still rejects `sequence_number = 0` earlier with `kValidationFailed`.
+
+### What changes are included in this PR?
+
+- Remove the parent-or-root-manifest guard from the stale sequence check in `TableMetadataBuilder::Impl::AddSnapshot()`. On v2+ tables, every snapshot that passes `ValidateSnapshot()` must now satisfy `snapshot->sequence_number > metadata_.last_sequence_number`. Stale snapshots return `kRetryableValidationFailed` before mutating `last_sequence_number`, `snapshots`, or `changes`.
+- Update existing v2 builder tests that relied on default-initialized `sequence_number = 0` to pass positive sequence numbers.
+
+### How were these changes tested?
+
+- Verified parentless v2 snapshots with lower or equal positive sequence numbers fail with `kRetryableValidationFailed` and leave `last_sequence_number`, `snapshots`, and `changes` unchanged. Confirmed a strictly higher sequence number succeeds.
+- Verified `sequence_number = 0` succeeds on v1 tables and fails with `kRetryableValidationFailed` on v2 and v3 tables at `last_sequence_number = 0`, where `sequence_number = 1` succeeds.
+- Verified `sequence_number = 0` on an advanced v2 table with no retained snapshots fails with `kRetryableValidationFailed` and does not lower `last_sequence_number`.
+
+### Are there any user-facing changes?
+
+Yes. On v2 and v3 tables, adding a parentless snapshot with `sequence_number <= last_sequence_number` (including `0` at initial `last_sequence_number = 0`) now returns `kRetryableValidationFailed` instead of succeeding or failing later in `Build()` with `kValidationFailed`.
+
+Signed-off-by: DragonKnightK <37928252+dragonknightk@users.noreply.github.com>",dec3a1224f12b3658ff6dc4d54d7cae427c37b0e,1259,false,,6,133,21,src
+apache/iceberg-cpp,15bb7004e3587b1b9d541f8a34477807d5c1c22a,15bb700,Hyeonho Kim,lani@daangn.com,2027-01-02T00:43:42+09:00,GitHub,noreply@github.com,2027-01-01T23:43:42+08:00,feat: read theta sketch blob from puffin (#1299),"### Rationale for this change
+
+issue: https://github.com/apache/iceberg-cpp/issues/1192
+
+This is PR3.
+
+At first I try to include serialization, But for the easy review, I divide read part and write part.
+
+### What changes are included in this PR?
+
+1. New deps for datasketches. I tried include as small as possible.
+2. Introduce ThetaSketch class.
+3. test cases from java fixtures.
+
+### How were these changes tested?
+
+As i design doc wrote, empty, single, exact mode, estimation mode, union case included.
+
+### Are there any user-facing changes?
+
+Currently No usage here.
+
+### Was AI used for this PR?
+
+Yes. Test cases, cmake file changes.
+
+**Reviewed before submission by:**
+
+- [x] Human (PR author)
+- [x] AI",954189824aa75866208ce6fb07d302f65ddb5d66,1299,false,,17,379,1,README.md; cmake_modules; dev; mkdocs; src
+apache/iceberg-cpp,7c511098bbfcbe4cba21b435915537d2362cd276,7c51109,Hyeonho Kim,lani@daangn.com,2027-01-02T11:46:52+09:00,GitHub,noreply@github.com,2027-01-02T10:46:52+08:00,docs: clarify CMAKE_BUILD_TYPE requirements when embedding iceberg-cpp (#1306),,15bb7004e3587b1b9d541f8a34477807d5c1c22a,1306,false,,2,10,0,README.md; mkdocs
+apache/iceberg-cpp,f5e8c359058fd06d2ed784f4773b81152c5db7f3,f5e8c35,Hyeonho Kim,lani@daangn.com,2027-01-02T19:42:58+09:00,GitHub,noreply@github.com,2027-01-02T18:42:58+08:00,fix: return date literals from day transform (#1312),,7c511098bbfcbe4cba21b435915537d2362cd276,1312,false,,6,181,60,src
+apache/iceberg-cpp,2e1f005975ab622a28ab9b4268f459901379f631,2e1f005,Gang Wu,ustcwg@gmail.com,2027-01-02T20:22:08+08:00,GitHub,noreply@github.com,2027-01-02T20:22:08+08:00,fix(build): hide third-party symbols in Iceberg shared libraries (#1309),,f5e8c359058fd06d2ed784f4773b81152c5db7f3,1309,false,,2,39,3,cmake_modules; src
